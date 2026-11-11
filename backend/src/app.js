@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { pool } from './db/pool.js';
 import rutChatbot from './routes/chatbot.js';
 import { rutTidakAda, penangananGalat } from './middleware/penangananGalat.js';
+import rutAuth from './routes/auth.js';
 
 const app = express();
 app.use(helmet());
@@ -21,7 +22,7 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/api', rutChatbot);
-
+app.use('/api', rutAuth);
 // Harus paling bawah
 app.use(rutTidakAda);
 app.use(penangananGalat);

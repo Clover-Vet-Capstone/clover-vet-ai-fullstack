@@ -14,6 +14,8 @@ export const galat = {
     new GalatAplikasi(401, 'KUNCI_LAYANAN_SALAH', 'Kunci layanan salah atau tidak ada'),
   tokenTidakValid: () =>
     new GalatAplikasi(401, 'TOKEN_TIDAK_VALID', 'Token tidak valid atau sudah kedaluwarsa'),
+  kredensialSalah: () =>
+    new GalatAplikasi(401, 'KREDENSIAL_SALAH', 'Nama pengguna atau kata sandi salah'),
   aksesDitolak: () =>
     new GalatAplikasi(403, 'AKSES_DITOLAK', 'Peran Anda tidak berhak mengakses ini'),
   tidakDitemukan: (pesan = 'Data tidak ditemukan') =>
