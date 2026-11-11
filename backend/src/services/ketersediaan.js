@@ -70,3 +70,32 @@ export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Dat
     slots: hitungSlot({ tanggal, terisi, tanpaKapasitas: !jalur, sekarang }),
   };
 }
+
+// Pemeriksaan jadwal untuk membuat booking. Mengembalikan daftar masalah ([] kalau aman).
+// lewatiBatasWaktu: true untuk admin (batas minimal 2 jam dan maksimal 14 hari tidak berlaku)
+export function cekJadwal({ tanggal, jam, sekarang = new Date(), lewatiBatasWaktu = false }) {
+  const masalah = [];
+  const jamValid = buatDaftarSlot().includes(jam);
+  if (!jamValid) {
+    masalah.push({
+      field: 'jam_kedatangan',
+      pesan: 'Jam di luar jam operasional atau bukan kelipatan 30 menit',
+    });
+  }
+  if (!lewatiBatasWaktu) {
+    const alasan = cekRentangTanggal(tanggal, sekarang);
+    if (alasan) {
+      masalah.push({ field: 'tanggal_kedatangan', pesan: alasan });
+    } else if (
+      jamValid
+      && waktuSlot(tanggal, jam).getTime()
+        < sekarang.getTime() + aturanBooking.batasMinimalJam * 3600 * 1000
+    ) {
+      masalah.push({
+        field: 'jam_kedatangan',
+        pesan: `Minimal ${aturanBooking.batasMinimalJam} jam sebelum kedatangan`,
+      });
+    }
+  }
+  return masalah;
+}

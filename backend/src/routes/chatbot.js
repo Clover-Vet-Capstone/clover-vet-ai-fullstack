@@ -3,8 +3,11 @@ import { z } from 'zod';
 import { kunciLayanan } from '../middleware/kunciLayanan.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
-import { tanggalAda } from '../validasi/skemaBooking.js';
+import {
+  tanggalAda, validasiBookingChatbot, petaBalik,
+} from '../validasi/skemaBooking.js';
 import { ambilKetersediaan } from '../services/ketersediaan.js';
+import { buatBooking } from '../services/booking.js';
 
 const router = Router();
 
@@ -29,6 +32,30 @@ router.get('/availability', kunciLayanan, bungkusAsync(async (req, res) => {
     );
   }
   res.json(await ambilKetersediaan(hasil.data.service, hasil.data.date));
+}));
+
+// Error dari logika booking memakai nama field DS; chatbot memakai nama AE
+function keNamaChatbot(err) {
+  if (err?.kode === 'DATA_TIDAK_VALID' && Array.isArray(err.detail?.fields)) {
+    err.detail.fields = err.detail.fields.map((f) => ({ ...f, field: petaBalik[f.field] ?? f.field }));
+  }
+  return err;
+}
+
+router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
+  const validasi = validasiBookingChatbot(req.body);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+
+  try {
+    const booking = await buatBooking(validasi.data);
+    res.status(booking.dibuatBaru ? 201 : 200).json({
+      booking_id: booking.booking_id,
+      booking_code: booking.booking_id,
+      status: booking.status_booking,
+    });
+  } catch (err) {
+    throw keNamaChatbot(err);
+  }
 }));
 
 export default router;

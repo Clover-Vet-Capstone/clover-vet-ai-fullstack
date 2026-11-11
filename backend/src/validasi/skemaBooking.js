@@ -101,7 +101,7 @@ const petaChatbot = {
   jenis_kelamin: 'jenis_kelamin', warna_bulu: 'warna_bulu', pet_age: 'umur',
   service: 'keperluan', date: 'tanggal_kedatangan', time: 'jam_kedatangan', notes: 'notes',
 };
-const petaBalik = Object.fromEntries(Object.entries(petaChatbot).map(([a, b]) => [b, a]));
+export const petaBalik = Object.fromEntries(Object.entries(petaChatbot).map(([a, b]) => [b, a]));
 const saluranChatbot = { whatsapp: 'chatbot_whatsapp', web: 'chatbot_web' };
 
 const skemaPembungkusChatbot = z.object({
