@@ -14,7 +14,7 @@ const teksWajib = (maks) =>
 const teksOpsional = (maks) =>
   opsional(z.string().trim().max(maks, `Maksimal ${maks} karakter`));
 
-function tanggalAda(teks) {
+export function tanggalAda(teks) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(teks)) return false;
   const [t, b, h] = teks.split('-').map(Number);
   const d = new Date(Date.UTC(t, b - 1, h));

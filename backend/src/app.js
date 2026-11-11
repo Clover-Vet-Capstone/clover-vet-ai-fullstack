@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { pool } from './db/pool.js';
-import { kunciLayanan } from './middleware/kunciLayanan.js';
+import rutChatbot from './routes/chatbot.js';
 import { rutTidakAda, penangananGalat } from './middleware/penangananGalat.js';
 
 const app = express();
@@ -20,10 +20,7 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Untuk AE mengecek bahwa kunci layanan mereka benar
-app.get('/api/chatbot/ping', kunciLayanan, (req, res) => {
-  res.json({ status: 'ok', pesan: 'Kunci layanan benar' });
-});
+app.use('/api', rutChatbot);
 
 // Harus paling bawah
 app.use(rutTidakAda);
