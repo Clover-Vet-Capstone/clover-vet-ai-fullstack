@@ -17,7 +17,7 @@ CREATE TABLE hewan (
   jenis_kelamin VARCHAR(10) CHECK (jenis_kelamin IN ('Jantan','Betina')),
   warna_bulu    VARCHAR(50),
   dibuat_pada   TIMESTAMPTZ NOT NULL DEFAULT now(),
-  UNIQUE (pemilik_id, nama_hewan)
+  UNIQUE (pemilik_id, nama_hewan, jenis_hewan)
 );
 
 CREATE TABLE layanan (

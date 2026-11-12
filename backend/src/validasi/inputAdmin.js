@@ -17,7 +17,7 @@ function daftarGalat(error) {
 }
 
 // ---------- Admin membuat booking ----------
-const SALURAN_ADMIN = ['admin_whatsapp', 'datang_langsung'];
+export const SALURAN_ADMIN = ['admin_whatsapp', 'datang_langsung'];
 const STATUS_AWAL = ['menunggu', 'dikonfirmasi'];
 
 const skemaTambahanAdmin = z.object({

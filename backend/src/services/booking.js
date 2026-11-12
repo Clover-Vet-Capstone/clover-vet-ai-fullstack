@@ -1,7 +1,7 @@
 import { pool } from '../db/pool.js';
 import { aturanBooking } from '../config/aturan.js';
 import { galat } from '../utils/galat.js';
-import { cekJadwal } from './ketersediaan.js';
+import { cekJadwal, mulaiSlot } from './ketersediaan.js';
 
 // ::text supaya tanggal dan jam kembali sebagai teks (bukan objek Date JavaScript)
 async function cariBerdasarkanKunci(db, kunci) {
@@ -84,10 +84,13 @@ export async function buatBooking(data, { sekarang = new Date(), lewatiBatasWakt
   try {
     await klien.query('BEGIN');
 
+
+    const awalSlot = mulaiSlot(data.jam_kedatangan);
+
     // Kunci per slot: dua request untuk slot yang sama diproses bergantian, bukan bersamaan
     if (layanan.jalur) {
       await klien.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
-        `slot:${data.tanggal_kedatangan}:${layanan.jalur}:${data.jam_kedatangan}`,
+        `slot:${data.tanggal_kedatangan}:${layanan.jalur}:${awalSlot}`,
       ]);
     }
 
@@ -100,31 +103,27 @@ export async function buatBooking(data, { sekarang = new Date(), lewatiBatasWakt
       [data.nama_owner, data.no_hp, data.alamat],
     );
 
-    // Hewan: cari, atau buat kalau belum ada
+    // Hewan: dikenali dari pemilik + nama + jenis (nama sama dengan jenis berbeda = hewan berbeda)
     const { rows: [hewan] } = await klien.query(
       `INSERT INTO hewan (pemilik_id, nama_hewan, jenis_hewan, ras_hewan, jenis_kelamin, warna_bulu)
        VALUES ($1, $2, $3, $4, $5, $6)
-       ON CONFLICT (pemilik_id, nama_hewan)
+       ON CONFLICT (pemilik_id, nama_hewan, jenis_hewan)
        DO UPDATE SET
          ras_hewan     = COALESCE(EXCLUDED.ras_hewan, hewan.ras_hewan),
          jenis_kelamin = COALESCE(EXCLUDED.jenis_kelamin, hewan.jenis_kelamin),
          warna_bulu    = COALESCE(EXCLUDED.warna_bulu, hewan.warna_bulu)
-       RETURNING id, jenis_hewan`,
+       RETURNING id`,
       [pemilik.id, data.nama_hewan, data.jenis_hewan, data.ras_hewan, data.jenis_kelamin, data.warna_bulu],
     );
-    if (hewan.jenis_hewan !== data.jenis_hewan) {
-      throw galat.dataTidakValid([{
-        field: 'jenis_hewan',
-        pesan: 'Hewan dengan nama ini sudah terdaftar dengan jenis yang berbeda',
-      }]);
-    }
 
-    // Hewan yang sama sudah punya booking aktif di jam itu?
+    // Hewan yang sama sudah punya booking aktif di slot itu?
     const { rows: kembar } = await klien.query(
       `SELECT 1 FROM booking
-        WHERE hewan_id = $1 AND tanggal_kedatangan = $2 AND jam_kedatangan = $3
+        WHERE hewan_id = $1 AND tanggal_kedatangan = $2
+          AND jam_kedatangan >= $3::time
+          AND jam_kedatangan < $3::time + make_interval(mins => $4::int)
           AND status_booking <> 'dibatalkan'`,
-      [hewan.id, data.tanggal_kedatangan, data.jam_kedatangan],
+      [hewan.id, data.tanggal_kedatangan, awalSlot, aturanBooking.durasiSlotMenit],
     );
     if (kembar.length > 0) throw galat.duplikatBooking();
 
@@ -133,9 +132,11 @@ export async function buatBooking(data, { sekarang = new Date(), lewatiBatasWakt
       const { rows: [hitung] } = await klien.query(
         `SELECT COUNT(*)::int AS jumlah
            FROM booking b JOIN layanan l ON l.id = b.layanan_id
-          WHERE b.tanggal_kedatangan = $1 AND b.jam_kedatangan = $2
-            AND b.status_booking <> 'dibatalkan' AND l.jalur = $3`,
-        [data.tanggal_kedatangan, data.jam_kedatangan, layanan.jalur],
+          WHERE b.tanggal_kedatangan = $1
+            AND b.jam_kedatangan >= $2::time
+            AND b.jam_kedatangan < $2::time + make_interval(mins => $3::int)
+            AND b.status_booking <> 'dibatalkan' AND l.jalur = $4`,
+        [data.tanggal_kedatangan, awalSlot, aturanBooking.durasiSlotMenit, layanan.jalur],
       );
       if (hitung.jumlah >= aturanBooking.kapasitasPerSlot) throw galat.slotPenuh();
     }

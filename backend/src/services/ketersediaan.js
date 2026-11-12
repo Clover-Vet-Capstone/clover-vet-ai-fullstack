@@ -15,6 +15,21 @@ export function buatDaftarSlot() {
   return daftar;
 }
 
+// Jam kedatangan boleh menit berapa pun, selama di dalam jam operasional
+// (dari jam buka sampai akhir slot terakhir)
+export function jamDalamOperasional(jam) {
+  const menit = jamKeMenit(jam);
+  return menit >= jamKeMenit(aturanBooking.jamBuka)
+    && menit < jamKeMenit(aturanBooking.slotTerakhir) + aturanBooking.durasiSlotMenit;
+}
+
+// Jam awal slot tempat sebuah jam kedatangan jatuh: "14:12" -> "14:00"
+export function mulaiSlot(jam) {
+  const buka = jamKeMenit(aturanBooking.jamBuka);
+  const durasi = aturanBooking.durasiSlotMenit;
+  return menitKeJam(buka + Math.floor((jamKeMenit(jam) - buka) / durasi) * durasi);
+}
+
 // Mengembalikan teks alasan kalau tanggal di luar rentang, atau null kalau boleh
 export function cekRentangTanggal(tanggal, sekarang = new Date()) {
   const hariIni = tanggalHariIni(sekarang);
@@ -25,7 +40,7 @@ export function cekRentangTanggal(tanggal, sekarang = new Date()) {
   return null;
 }
 
-// terisi: { "10:30": 1 } = jumlah booking aktif per jam pada jalur layanan itu
+// terisi: { "10:30": 1 } = jumlah booking aktif per slot (kunci = jam awal slot) pada jalur layanan itu
 // tanpaKapasitas: true untuk layanan berjalur kosong (kapasitas tidak dicek)
 export function hitungSlot({ tanggal, terisi = {}, tanpaKapasitas = false, sekarang = new Date() }) {
   const batasPalingAwal = sekarang.getTime() + aturanBooking.batasMinimalJam * 3600 * 1000;
@@ -51,17 +66,21 @@ export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Dat
   const jalur = layanan[0].jalur;
   let terisi = {};
   if (jalur) {
+    // Setiap booking dikelompokkan ke jam awal slotnya (misalnya 14:12 masuk slot 14:00)
     const { rows } = await pool.query(
-      `SELECT left(b.jam_kedatangan::text, 5) AS jam, COUNT(*)::int AS jumlah
+      `SELECT ((EXTRACT(HOUR FROM b.jam_kedatangan)::int * 60
+                + EXTRACT(MINUTE FROM b.jam_kedatangan)::int - $3::int) / $4::int) * $4::int + $3::int
+                AS menit_slot,
+              COUNT(*)::int AS jumlah
          FROM booking b
          JOIN layanan l ON l.id = b.layanan_id
         WHERE b.tanggal_kedatangan = $1
           AND b.status_booking <> 'dibatalkan'
           AND l.jalur = $2
         GROUP BY 1`,
-      [tanggal, jalur],
+      [tanggal, jalur, jamKeMenit(aturanBooking.jamBuka), aturanBooking.durasiSlotMenit],
     );
-    terisi = Object.fromEntries(rows.map((r) => [r.jam, r.jumlah]));
+    terisi = Object.fromEntries(rows.map((r) => [menitKeJam(r.menit_slot), r.jumlah]));
   }
 
   return {
@@ -75,12 +94,9 @@ export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Dat
 // lewatiBatasWaktu: true untuk admin (batas minimal 2 jam dan maksimal 14 hari tidak berlaku)
 export function cekJadwal({ tanggal, jam, sekarang = new Date(), lewatiBatasWaktu = false }) {
   const masalah = [];
-  const jamValid = buatDaftarSlot().includes(jam);
+  const jamValid = jamDalamOperasional(jam);
   if (!jamValid) {
-    masalah.push({
-      field: 'jam_kedatangan',
-      pesan: 'Jam di luar jam operasional atau bukan kelipatan 30 menit',
-    });
+    masalah.push({ field: 'jam_kedatangan', pesan: 'Jam di luar jam operasional' });
   }
   if (!lewatiBatasWaktu) {
     const alasan = cekRentangTanggal(tanggal, sekarang);
