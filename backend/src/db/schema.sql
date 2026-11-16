@@ -88,5 +88,4 @@ INSERT INTO layanan (kode, nama, jalur, aktif) VALUES
   ('antar_jemput',           'Antar Jemput',             NULL,       TRUE),
   ('cek_laboratorium',       'Cek Laboratorium',         NULL,       FALSE),
   ('dental_scaling',         'Dental Scaling',           NULL,       FALSE);
-
 INSERT INTO dokter (nama) VALUES ('DrH. Indra Permana'), ('DrH. Syaiful Islam Tzar M. Yahya');
