@@ -20,7 +20,7 @@ const layananList = [
     { id: 'O5', nama: 'Elizabeth Collar', kategori: 'Obat/Alat', harga: 40000 },
 ]
 
-// DUMMY HAPUS SEBELOM PUSH
+// DUMMY
 const dokterList = [
     { id: 1, nama: 'DrH. Indra Permana', aktif: true },
     { id: 2, nama: 'DrH. Syaiful Islam Tzar M. Yahya', aktif: true },
