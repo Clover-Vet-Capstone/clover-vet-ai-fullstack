@@ -49,7 +49,8 @@ function Tagihan() {
         const cocokKata =
             t.invoice_no.toLowerCase().includes(kata) ||
             t.patient_name.toLowerCase().includes(kata) ||
-            t.owner_phone.includes(kata)
+            t.owner_phone.includes(kata) ||
+            (t.dokter_nama || '').toLowerCase().includes(kata)
         const cocokStatus = filterStatus === 'semua' || t.status === filterStatus
         return cocokKata && cocokStatus
     })
@@ -105,7 +106,7 @@ function Tagihan() {
                         <FiSearch />
                         <input
                             type="text"
-                            placeholder="Cari no. tagihan, nama hewan, atau no. HP"
+                            placeholder="Cari no. tagihan, nama hewan, no. HP, atau dokter"
                             value={keyword}
                             onChange={(e) => setKeyword(e.target.value)}
                         />
@@ -130,6 +131,7 @@ function Tagihan() {
                                 <th>No. Tagihan</th>
                                 <th>Tanggal</th>
                                 <th>Pasien</th>
+                                <th>Dokter</th>
                                 <th className="kanan">Total</th>
                                 <th>Status</th>
                                 <th></th>
@@ -137,10 +139,10 @@ function Tagihan() {
                         </thead>
                         <tbody>
                             {loading && (
-                                <tr><td colSpan="6" className="kosong">Memuat data...</td></tr>
+                                <tr><td colSpan="7" className="kosong">Memuat data...</td></tr>
                             )}
                             {!loading && listTampil.length === 0 && (
-                                <tr><td colSpan="6" className="kosong">
+                                <tr><td colSpan="7" className="kosong">
                                     {list.length === 0 ? 'Belum ada tagihan' : 'Tidak ada tagihan yang cocok'}
                                 </td></tr>
                             )}
@@ -152,6 +154,7 @@ function Tagihan() {
                                         <div className="tebal">{t.patient_name}</div>
                                         <small>{t.owner_phone}</small>
                                     </td>
+                                    <td>{t.dokter_nama || '-'}</td>
                                     <td className="kanan">{formatRupiah(t.total)}</td>
                                     <td><StatusBadge status={t.status} /></td>
                                     <td className="kanan">
@@ -211,6 +214,10 @@ function DetailTagihan({ tagihan, onClose, onTandaiDibayar }) {
                     <div>
                         <small>No. HP Pemilik</small>
                         <p className="tebal">{tagihan.owner_phone}</p>
+                    </div>
+                    <div>
+                        <small>Dokter yang Menangani</small>
+                        <p className="tebal">{tagihan.dokter_nama || '-'}</p>
                     </div>
                     <div>
                         <small>Status</small>

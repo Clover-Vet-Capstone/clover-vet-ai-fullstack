@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FiArrowLeft, FiPlus, FiTrash2 } from 'react-icons/fi'
 import {
-    getPasienList, getLayananList, tambahPasien, createTagihan,
+    getPasienList, getLayananList, getDokterList, tambahPasien, createTagihan,
     hitungSubtotal, hitungTotal, STATUS, JENIS_HEWAN,
 } from '../services/tagihanService'
 import { formatRupiah, normalisasiNoHp, noHpValid } from '../utils/format'
@@ -15,8 +15,10 @@ function TagihanForm() {
 
     const [pasienList, setPasienList] = useState([])
     const [layananList, setLayananList] = useState([])
+    const [dokterList, setDokterList] = useState([])
 
     const [pasienId, setPasienId] = useState('')
+    const [dokterId, setDokterId] = useState('')
     const [modePasienBaru, setModePasienBaru] = useState(false)
     const [pasienBaru, setPasienBaru] = useState(PASIEN_KOSONG)
     const [errorPasien, setErrorPasien] = useState('')
@@ -28,9 +30,10 @@ function TagihanForm() {
     const [menyimpan, setMenyimpan] = useState(false)
 
     useEffect(() => {
-        Promise.all([getPasienList(), getLayananList()]).then(([pasien, layanan]) => {
+        Promise.all([getPasienList(), getLayananList(), getDokterList()]).then(([pasien, layanan, dokter]) => {
             setPasienList(pasien)
             setLayananList(layanan)
+            setDokterList(dokter)
         })
     }, [])
 
@@ -103,12 +106,14 @@ function TagihanForm() {
         setError('')
 
         if (!pasienId) return setError('Pilih pasien terlebih dahulu')
+        if (!dokterId) return setError('Pilih dokter yang menangani')
         if (items.length === 0) return setError('Tambahkan minimal 1 item tagihan')
         if (items.some((i) => Number(i.qty) < 1)) return setError('Qty setiap item minimal 1')
 
         setMenyimpan(true)
         const hasil = await createTagihan({
             patient_id: pasienId,
+            dokter_id: Number(dokterId),
             items: items.map((i) => ({
                 nama: i.nama,
                 kategori: i.kategori,
@@ -132,7 +137,7 @@ function TagihanForm() {
             <div className="page-header">
                 <div>
                     <h1>Buat Tagihan Baru</h1>
-                    <p>Pilih pasien, tambahkan item layanan, lalu simpan</p>
+                    <p>Pilih pasien dan dokter, tambahkan item layanan, lalu simpan</p>
                 </div>
             </div>
 
@@ -206,6 +211,17 @@ function TagihanForm() {
                                 </div>
                             </div>
                         )}
+
+                        <label className="field field-dokter">
+                            Dokter yang Menangani *
+                            <select value={dokterId} onChange={(e) => setDokterId(e.target.value)}>
+                                <option value="">-- Pilih dokter --</option>
+                                {dokterList.map((d) => (
+                                    <option key={d.id} value={d.id}>{d.nama}</option>
+                                ))}
+                            </select>
+                            <small>Dipakai untuk rekap omzet per dokter di Laporan Gaji</small>
+                        </label>
                     </div>
 
                     {/* ===== Status Pembayaran ===== */}

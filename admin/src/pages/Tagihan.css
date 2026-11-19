@@ -339,7 +339,7 @@ small {
 
 .detail-pasien {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 12px;
     background: var(--color-bg);
     border-radius: 8px;
@@ -385,6 +385,9 @@ small {
 }
 
 /* ===== Form ===== */
+.field-dokter {
+    margin-top: 16px;
+}
 .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;

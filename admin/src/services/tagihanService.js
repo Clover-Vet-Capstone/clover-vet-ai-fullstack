@@ -20,6 +20,12 @@ const layananList = [
     { id: 'O5', nama: 'Elizabeth Collar', kategori: 'Obat/Alat', harga: 40000 },
 ]
 
+// DUMMY HAPUS SEBELOM PUSH
+const dokterList = [
+    { id: 1, nama: 'DrH. Indra Permana', aktif: true },
+    { id: 2, nama: 'DrH. Syaiful Islam Tzar M. Yahya', aktif: true },
+]
+
 let pasienList = []
 let tagihanList = []
 
@@ -76,6 +82,10 @@ export function getLayananList() {
     return respon(layananList)
 }
 
+export function getDokterList() {
+    return respon(dokterList.filter((d) => d.aktif))
+}
+
 export function getPasienList() {
     return respon(pasienList)
 }
@@ -88,6 +98,7 @@ export function tambahPasien(data) {
 
 export function createTagihan(data) {
     const pasien = pasienList.find((p) => p.id === data.patient_id)
+    const dokter = dokterList.find((d) => d.id === data.dokter_id)
     const tanggal = hariIni()
 
     const tagihanBaru = {
@@ -97,6 +108,8 @@ export function createTagihan(data) {
         patient_id: pasien.id,
         patient_name: pasien.name,
         owner_phone: pasien.owner_phone,
+        dokter_id: dokter.id,
+        dokter_nama: dokter.nama,
         items: data.items.map((item) => ({ ...item, subtotal: hitungSubtotal(item) })),
         total: hitungTotal(data.items),
         status: data.status,
