@@ -1,9 +1,6 @@
 // Data masih dummy
 // Nama field ngikut modul AI clovervet_ai
 // Endpoint juga masih konfirmasi ke AE & BE
-
-import { resolvePath } from "react-router-dom"
-
 export const PENGIRIM = {
     pelanggan: 'Pelanggan',
     ai: 'AI',
@@ -26,7 +23,7 @@ export const ALASAN_HANDOVER = {
 export function labelAlasan(reason) {
     if (!reason) return '-'
     if (ALASAN_HANDOVER[reason]) return ALASAN_HANDOVER[reason]
-    if (reason.starstWith('keperluan_')) return 'Keperluan perlu dibantu admin'
+    if (reason.startsWith('keperluan_')) return 'Keperluan perlu dibantu admin'
     return reason
 }
 

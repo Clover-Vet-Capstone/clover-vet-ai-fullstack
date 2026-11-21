@@ -1,0 +1,79 @@
+.filter-periode {
+    display: flex;
+    gap: 8px;
+}
+
+.filter-periode select {
+    min-width: 120px;
+}
+
+.badge-peran {
+    margin-top: 4px;
+    font-weight: 500;
+    background: #eef1ee;
+    color: #5a6b60;
+}
+
+.peran-dokter {
+    background: #e3f1e6;
+    color: #2e7d4f;
+}
+
+.penyesuaian {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    font-size: 13px;
+}
+
+.teks-hijau {
+    color: #2e7d4f;
+}
+
+.catatan-sementara {
+    margin-top: 14px;
+    font-size: 12px;
+    color: #9a9a9a;
+}
+
+.judul-bagian {
+    font-size: 16px;
+    margin-bottom: 10px;
+}
+
+.baris-redup td {
+    color: #aaa;
+}
+
+.form-penyesuaian {
+    border-top: 1px solid var(--color-border);
+    padding-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.form-penyesuaian .field {
+    margin-bottom: 0;
+}
+
+.rincian-gaji {
+    width: 100%;
+    max-width: 380px;
+    background: var(--color-bg);
+    border-radius: 8px;
+    padding: 12px 16px;
+}
+
+.rincian-gaji .baris-total {
+    border-top: 1px solid var(--color-border);
+    padding-top: 8px;
+    margin-top: 4px;
+    align-items: center;
+}
+
+.rincian-gaji .baris-total strong {
+    font-size: 18px;
+    color: var(--color-primary);
+}
