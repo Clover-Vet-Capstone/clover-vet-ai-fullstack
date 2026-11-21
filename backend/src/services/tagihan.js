@@ -229,7 +229,7 @@ export async function daftarBarang({ aktif, jenis } = {}) {
   return { data: rows };
 }
 
-// Sengaja tanpa gaji_pokok dan komisi: itu data laporan gaji, bukan dropdown
+
 export async function daftarKaryawan({ aktif, jabatan } = {}) {
   const kondisi = [];
   const nilai = [];
