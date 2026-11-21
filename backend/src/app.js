@@ -7,6 +7,7 @@ import { rutTidakAda, penangananGalat } from './middleware/penangananGalat.js';
 import rutAuth from './routes/auth.js';
 import rutBooking from './routes/booking.js';
 import rutReferensi from './routes/referensi.js';
+import rutTagihan from './routes/tagihan.js';
 
 const app = express();
 app.use(helmet());
@@ -27,6 +28,7 @@ app.use('/api', rutChatbot);
 app.use('/api', rutAuth);
 app.use('/api', rutBooking);
 app.use('/api', rutReferensi);
+app.use('/api', rutTagihan);
 
 // Harus paling bawah
 app.use(rutTidakAda);
