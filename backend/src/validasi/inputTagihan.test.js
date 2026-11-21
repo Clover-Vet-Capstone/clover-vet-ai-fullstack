@@ -57,7 +57,16 @@ test('buat tagihan: item tanpa id yang sesuai tipenya ditolak', () => {
 test('buat tagihan: items kosong, jumlah 0, dan tipe salah ditolak', () => {
   assert.equal(validasiBuatTagihan({ hewan_id: 5, items: [] }).ok, false);
   assert.equal(validasiBuatTagihan({ hewan_id: 5, items: [{ ...itemLayanan, jumlah: 0 }] }).ok, false);
-  assert.equal(validasiBuatTagihan({ hewan_id: 5, items: [{ tipe: 'makanan', barang_id: 1 }] }).ok, false);
+  assert.equal(validasiBuatTagihan({ hewan_id: 5, items: [{ tipe: 'mainan', barang_id: 1 }] }).ok, false);
+});
+
+test('buat tagihan: item makanan diterima lewat barang_id', () => {
+  const hasil = validasiBuatTagihan({ hewan_id: 5, items: [{ tipe: 'makanan', barang_id: 1 }] });
+  assert.equal(hasil.ok, true);
+});
+
+test('dropdown barang: filter jenis makanan diterima', () => {
+  assert.equal(validasiQueryBarang({ jenis: 'makanan' }).ok, true);
 });
 
 test('buat tagihan: body bukan objek ditolak tanpa error', () => {
@@ -74,7 +83,7 @@ test('ubah status tagihan: hanya dua status yang dikenal', () => {
 test('dropdown barang dan karyawan: aktif menjadi boolean, filter salah ditolak', () => {
   assert.equal(validasiQueryBarang({ aktif: 'true', jenis: 'obat' }).data.aktif, true);
   assert.equal(validasiQueryBarang({}).data.aktif, undefined);
-  assert.equal(validasiQueryBarang({ jenis: 'makanan' }).ok, false);
+  assert.equal(validasiQueryBarang({ jenis: 'mainan' }).ok, false);
   assert.equal(validasiQueryKaryawan({ jabatan: 'groomer', aktif: 'false' }).data.aktif, false);
   assert.equal(validasiQueryKaryawan({ jabatan: 'satpam' }).ok, false);
 });

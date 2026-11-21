@@ -1,9 +1,8 @@
 import { z } from 'zod';
-
 export const STATUS_TAGIHAN = ['menunggu_pembayaran', 'sudah_dibayar'];
-export const TIPE_ITEM = ['layanan', 'obat', 'alat'];
-export const JENIS_BARANG = ['obat', 'alat'];
-export const JABATAN_KARYAWAN = ['dokter', 'paramedis', 'groomer', 'frontliner', 'lainnya'];
+export const TIPE_ITEM = ['layanan', 'obat', 'alat', 'makanan'];
+export const JENIS_BARANG = ['obat', 'alat', 'makanan'];
+export const JABATAN_KARYAWAN = ['dokter', 'paramedis', 'groomer', 'frontliner', 'paramedis_groomer', 'finance_marketing', 'lainnya'];
 
 // Parameter yang dikirim kosong ("") dianggap tidak dikirim
 const opsionalQuery = (skema) =>
