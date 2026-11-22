@@ -1,0 +1,876 @@
+.rekam-page {
+    max-width: 1440px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.rekam-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.rekam-header h1 {
+    color: #2d503c;
+    font-size: 28px;
+    margin-bottom: 5px;
+}
+
+.rekam-header p {
+    color: #6b7280;
+    font-size: 14px;
+}
+
+.rekam-primary,
+.rekam-outline,
+.rekam-cancel,
+.rekam-icon-button,
+.rekam-add-item {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.18s, border-color 0.18s, color 0.18s;
+}
+
+.rekam-primary {
+    min-height: 42px;
+    padding: 10px 18px;
+    border: 1px solid #3b6249;
+    background: #3b6249;
+    color: #fff;
+}
+
+.rekam-primary:hover {
+    background: #2f4f3b;
+    border-color: #2f4f3b;
+}
+
+.rekam-outline {
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 1px solid #3b6249;
+    background: #fff;
+    color: #3b6249;
+    white-space: nowrap;
+}
+
+.rekam-outline:hover {
+    background: #f0f5f0;
+}
+
+.rekam-cancel {
+    min-height: 36px;
+    padding: 8px 14px;
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    color: #374151;
+}
+
+.rekam-cancel:hover,
+.rekam-icon-button:hover {
+    background: #f7f6f2;
+}
+
+.rekam-alert {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border: 1px solid #c9dcc4;
+    border-radius: 8px;
+    background: #e9f1e7;
+    color: #3b6249;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.rekam-alert button,
+.rekam-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.rekam-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.rekam-summary-card {
+    position: relative;
+    display: flex;
+    min-height: 120px;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 7px;
+    padding: 18px 20px 18px 62px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.rekam-summary-icon,
+.rekam-snapshot-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #3b6249;
+    background: #edf3ed;
+}
+
+.rekam-summary-icon {
+    position: absolute;
+    top: 20px;
+    left: 18px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    font-size: 16px;
+}
+
+.rekam-summary-label {
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.rekam-summary-card strong {
+    color: #2d503c;
+    font-size: 21px;
+}
+
+.rekam-table-card {
+    min-width: 0;
+    padding: 22px 24px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    background: #fff;
+}
+
+.rekam-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.rekam-search {
+    display: flex;
+    min-width: 260px;
+    max-width: 380px;
+    height: 42px;
+    flex: 1;
+    align-items: center;
+    gap: 9px;
+    padding: 0 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    color: #6b7280;
+}
+
+.rekam-search:focus-within {
+    border-color: #3b6249;
+    box-shadow: 0 0 0 2px rgb(59 98 73 / 10%);
+}
+
+.rekam-search input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: #1f2937;
+    font: inherit;
+    font-size: 13px;
+}
+
+.rekam-search input::placeholder {
+    color: #9ca3af;
+}
+
+.rekam-filters {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    flex-wrap: wrap;
+}
+
+.rekam-filters button {
+    min-height: 35px;
+    padding: 7px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 9999px;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.rekam-filters button:hover {
+    border-color: #3b6249;
+}
+
+.rekam-filters button.aktif {
+    border-color: #3b6249;
+    background: #3b6249;
+    color: #fff;
+}
+
+.rekam-table-wrap {
+    overflow-x: auto;
+}
+
+.rekam-table {
+    width: 100%;
+    min-width: 1040px;
+    border-collapse: collapse;
+    color: #1f2937;
+    font-size: 13px;
+    table-layout: fixed;
+}
+
+.rekam-table th {
+    padding: 12px 10px;
+    border-bottom: 1px solid #e5e7eb;
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.rekam-table th:nth-child(1) { width: 150px; }
+.rekam-table th:nth-child(2) { width: 105px; }
+.rekam-table th:nth-child(3) { width: 175px; }
+.rekam-table th:nth-child(4) { width: 190px; }
+.rekam-table th:nth-child(5) { width: auto; }
+.rekam-table th:nth-child(6) { width: 116px; }
+.rekam-table th:nth-child(7) { width: 120px; }
+
+.rekam-table td {
+    height: 68px;
+    padding: 11px 10px;
+    border-bottom: 1px solid #eef0f2;
+    vertical-align: middle;
+}
+
+.rekam-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.rekam-table tbody tr:hover {
+    background: #fbfbf8;
+}
+
+.rekam-code {
+    color: #374151;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rekam-patient {
+    display: block;
+    overflow: hidden;
+    color: #1f2937;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rekam-table td small {
+    display: block;
+    margin-top: 4px;
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.rekam-diagnosis {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.rekam-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.rekam-badge.selesai {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.rekam-badge.kontrol {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.rekam-badge.rawat-inap {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.rekam-row-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.rekam-row-actions .rekam-outline {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 12px;
+}
+
+.rekam-icon-button {
+    width: 32px;
+    height: 32px;
+    border: 1px solid #e5e7eb;
+    background: #fff;
+    color: #3b6249;
+}
+
+.rekam-empty {
+    height: 120px !important;
+    color: #6b7280;
+    text-align: center;
+}
+
+.rekam-overlay {
+    position: fixed;
+    z-index: 110;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    background: rgb(0 0 0 / 40%);
+}
+
+.rekam-drawer {
+    display: flex;
+    width: min(640px, 100%);
+    height: 100%;
+    flex-direction: column;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: -12px 0 36px rgb(20 30 23 / 12%);
+    animation: rekam-slide-in 0.22s ease-out;
+}
+
+@keyframes rekam-slide-in {
+    from { transform: translateX(24px); opacity: 0.8; }
+    to { transform: translateX(0); opacity: 1; }
+}
+
+.rekam-drawer-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 24px 28px 20px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.rekam-drawer-header h2 {
+    color: #2d503c;
+    font-size: 21px;
+}
+
+.rekam-drawer-header p {
+    margin-top: 5px;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.rekam-close {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    color: #6b7280;
+    font-size: 19px;
+}
+
+.rekam-close:hover {
+    background: #f7f6f2;
+}
+
+.rekam-form {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+}
+
+.rekam-form-content,
+.rekam-detail-content {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 22px;
+    overflow-y: auto;
+    padding: 22px 28px;
+}
+
+.rekam-form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.rekam-form-section h3 {
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eef0f2;
+    color: #2d503c;
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.rekam-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 6px;
+    color: #374151;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.rekam-field input,
+.rekam-field select,
+.rekam-field textarea {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 11px;
+    border: 1px solid #dfe3e7;
+    border-radius: 7px;
+    outline: 0;
+    background: #fff;
+    color: #1f2937;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.rekam-field textarea {
+    min-height: 62px;
+    resize: vertical;
+}
+
+.rekam-field input:focus,
+.rekam-field select:focus,
+.rekam-field textarea:focus {
+    border-color: #3b6249;
+    box-shadow: 0 0 0 2px rgb(59 98 73 / 10%);
+}
+
+.rekam-field small {
+    color: #6b7280;
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.rekam-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.rekam-items-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 2px;
+}
+
+.rekam-items-heading h4 {
+    color: #374151;
+    font-size: 13px;
+}
+
+.rekam-add-item {
+    border: 0;
+    background: transparent;
+    color: #3b6249;
+    font-size: 12px;
+}
+
+.rekam-add-item:hover {
+    color: #2f4f3b;
+}
+
+.rekam-item-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 0.8fr;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 9px;
+    background: #fbfcfa;
+}
+
+.rekam-item-row .rekam-field {
+    font-size: 11px;
+}
+
+.rekam-item-row .rekam-field input {
+    min-height: 36px;
+    padding: 8px;
+    font-size: 12px;
+}
+
+.rekam-remove-item {
+    position: absolute;
+    top: -10px;
+    right: -9px;
+    display: flex;
+    width: 25px;
+    height: 25px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #f3c8c8;
+    border-radius: 50%;
+    background: #fff;
+    color: #991b1b;
+    cursor: pointer;
+}
+
+.rekam-form-error {
+    padding: 10px 12px;
+    border-radius: 7px;
+    background: #fef2f2;
+    color: #991b1b;
+    font-size: 13px;
+}
+
+.rekam-form-footer {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 9px;
+    padding: 14px 28px;
+    border-top: 1px solid #e5e7eb;
+    background: #fff;
+}
+
+.rekam-form-footer .rekam-cancel {
+    margin-right: auto;
+}
+
+.rekam-form-footer .rekam-primary,
+.rekam-form-footer .rekam-outline {
+    min-height: 40px;
+    padding-right: 13px;
+    padding-left: 13px;
+    font-size: 12px;
+}
+
+.rekam-detail-content {
+    gap: 20px;
+}
+
+.rekam-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.rekam-detail-actions .rekam-primary,
+.rekam-detail-actions .rekam-outline {
+    min-height: 35px;
+    padding: 7px 11px;
+    font-size: 12px;
+}
+
+.rekam-detail-actions .rekam-badge {
+    margin-right: auto;
+}
+
+.rekam-patient-snapshot {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) repeat(2, auto);
+    align-items: center;
+    gap: 13px;
+    padding: 16px;
+    border-radius: 10px;
+    background: #f7f6f2;
+}
+
+.rekam-snapshot-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 18px;
+}
+
+.rekam-patient-snapshot > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+}
+
+.rekam-patient-snapshot > div:first-of-type span,
+.rekam-patient-snapshot small {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.rekam-patient-snapshot > div:not(:first-of-type) {
+    text-align: right;
+}
+
+.rekam-detail-doctor {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 15px;
+    border-bottom: 1px solid #eef0f2;
+    font-size: 13px;
+}
+
+.rekam-detail-doctor span {
+    color: #6b7280;
+}
+
+.rekam-detail-doctor strong {
+    color: #374151;
+    text-align: right;
+}
+
+.rekam-soap-section {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.rekam-soap-section h3 {
+    color: #2d503c;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.rekam-soap-section > p {
+    color: #4b5563;
+    font-size: 13px;
+    line-height: 1.65;
+    white-space: pre-wrap;
+}
+
+.rekam-plan-list {
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+
+.rekam-plan-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px;
+    font-size: 13px;
+}
+
+.rekam-plan-item + .rekam-plan-item {
+    border-top: 1px solid #e5e7eb;
+}
+
+.rekam-plan-item > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.rekam-plan-item span {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+@media (max-width: 1100px) {
+    .rekam-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .rekam-search {
+        max-width: none;
+        width: 100%;
+    }
+
+    .rekam-filters {
+        justify-content: flex-start;
+    }
+}
+
+@media (max-width: 850px) {
+    .rekam-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .rekam-page {
+        gap: 18px;
+    }
+
+    .rekam-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .rekam-header .rekam-primary {
+        align-self: flex-start;
+    }
+
+    .rekam-summary {
+        gap: 10px;
+    }
+
+    .rekam-summary-card {
+        min-height: 100px;
+        padding: 14px 12px 14px 50px;
+    }
+
+    .rekam-summary-icon {
+        top: 15px;
+        left: 12px;
+        width: 28px;
+        height: 28px;
+    }
+
+    .rekam-summary-label {
+        font-size: 11px;
+    }
+
+    .rekam-summary-card strong {
+        font-size: 17px;
+    }
+
+    .rekam-table-card {
+        padding: 16px 14px 8px;
+    }
+
+    .rekam-filters {
+        flex-wrap: nowrap;
+        justify-content: flex-start;
+        max-width: calc(100vw - 60px);
+        overflow-x: auto;
+        padding-bottom: 4px;
+    }
+
+    .rekam-drawer-header,
+    .rekam-form-content,
+    .rekam-detail-content {
+        padding-right: 18px;
+        padding-left: 18px;
+    }
+
+    .rekam-form-footer {
+        gap: 6px;
+        padding: 12px;
+        flex-wrap: wrap;
+    }
+
+    .rekam-form-footer .rekam-cancel {
+        margin-right: 0;
+    }
+
+    .rekam-form-footer .rekam-primary,
+    .rekam-form-footer .rekam-outline,
+    .rekam-form-footer .rekam-cancel {
+        flex: 1;
+        padding-right: 8px;
+        padding-left: 8px;
+        font-size: 11px;
+    }
+
+    .rekam-item-row {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .rekam-item-row .rekam-field:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .rekam-patient-snapshot {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .rekam-patient-snapshot > div:not(:first-of-type) {
+        text-align: left;
+    }
+
+    .rekam-patient-snapshot > div:nth-of-type(2) {
+        grid-column: 1 / 2;
+        margin-left: 51px;
+    }
+}
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    .rekam-overlay,
+    .rekam-overlay * {
+        visibility: visible;
+    }
+
+    .rekam-overlay {
+        position: absolute;
+        inset: 0;
+        background: #fff;
+    }
+
+    .rekam-drawer {
+        width: 100%;
+        height: auto;
+        overflow: visible;
+        box-shadow: none;
+    }
+
+    .rekam-drawer-header,
+    .rekam-detail-content {
+        overflow: visible;
+    }
+
+    .rekam-close,
+    .rekam-detail-actions {
+        display: none;
+    }
+}
