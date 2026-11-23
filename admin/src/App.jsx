@@ -9,7 +9,11 @@ import Tagihan from './pages/Tagihan.jsx'
 import TagihanForm from "./pages/TagihanForm.jsx";
 import Chatbot from './pages/Chatbot.jsx'
 import LaporanGaji from './pages/LaporanGaji.jsx'
+import SlipGaji from './pages/SlipGaji.jsx'
+import Layanan from './pages/Layanan.jsx'
+import Karyawan from './pages/Karyawan.jsx'
 import NotFound from './pages/NotFound.jsx'
+
 
 function App() {
   return (
@@ -26,6 +30,10 @@ function App() {
         <Route path="/tagihan/baru" element={<TagihanForm />} />
         <Route path="/chatbot" element={<Chatbot />} />
         <Route path="/laporan-gaji" element={<LaporanGaji />} />
+        <Route path="/slip-gaji" element={<SlipGaji />} />
+        <Route path="/tagihan/:id/edit" element={<TagihanForm />} />
+        <Route path="/layanan" element={<Layanan />} />
+        <Route path="/karyawan" element={<Karyawan />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />

@@ -1,6 +1,6 @@
 /* ===== Layout halaman ===== */
 .chatbot-page {
-    max-width: 1120px;
+    max-width: 1440px;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -364,7 +364,8 @@
 }
 
 .pesan-ai,
-.pesan-admin {
+.pesan-admin,
+.pesan-dokter {
     justify-content: flex-end;
 }
 
@@ -375,6 +376,15 @@
     font-size: 14px;
     line-height: 1.45;
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.06);
+}
+
+.pesan-dokter .bubble {
+    background: #e4eefb;
+    border-top-right-radius: 4px;
+}
+
+.pesan-dokter .bubble-pengirim {
+    color: #2f5f9e;
 }
 
 .bubble p {

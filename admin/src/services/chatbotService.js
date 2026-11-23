@@ -1,11 +1,20 @@
-// Data masih dummy
-// Nama field ngikut modul AI clovervet_ai
-// Endpoint juga masih konfirmasi ke AE & BE
+import { getPenggunaAktif } from './authService'
+
 export const PENGIRIM = {
     pelanggan: 'Pelanggan',
     ai: 'AI',
     admin: 'Admin',
+    dokter: 'Dokter',
     sistem: 'Sistem',
+}
+
+export function labelPengirim(pesan) {
+    const peran = PENGIRIM[pesan.pengirim] || pesan.pengirim
+    return pesan.pengirim_nama ? `${peran} · ${pesan.pengirim_nama}` : peran
+}
+
+export function labelPengirimSingkat(pesan) {
+    return pesan.pengirim_nama || PENGIRIM[pesan.pengirim] || pesan.pengirim
 }
 
 export const ALASAN_HANDOVER = {
@@ -44,7 +53,6 @@ function idPesan() {
     return 'M' + urutanPesan
 }
 
-// DUMMY
 let percakapanList = [
     {
         id: 'S1',
@@ -53,10 +61,14 @@ let percakapanList = [
         no_hp: '08123456789',
         handover: true,
         reason: 'darurat',
-        belum_dibaca: 2,
+        ditangani_oleh: 'drh. Indra Permana',
+        belum_dibaca: 1,
         pesan: [
-            { id: 'M1', pengirim: 'pelanggan', teks: 'Kak tolong kucing saya muntah muntah dari pagi', waktu: menitLalu(6) },
-            { id: 'M2', pengirim: 'ai', teks: 'Kondisi ini perlu penanganan segera, Kak. Silakan langsung datang ke klinik atau hubungi admin. Pesan Kakak sudah kami tandai darurat untuk admin.', waktu: menitLalu(6) },
+            { id: 'M1', pengirim: 'pelanggan', teks: 'Kak tolong kucing saya muntah muntah dari pagi', waktu: menitLalu(8) },
+            { id: 'M2', pengirim: 'ai', teks: 'Kondisi ini perlu penanganan segera, Kak. Silakan langsung datang ke klinik atau hubungi admin. Pesan Kakak sudah kami tandai darurat untuk admin.', waktu: menitLalu(8) },
+            { id: 'M5', pengirim: 'sistem', teks: 'AI dimatikan, drh. Indra Permana (Dokter) mengambil alih percakapan', waktu: menitLalu(7) },
+            { id: 'M6', pengirim: 'dokter', pengirim_id: 'K1', pengirim_nama: 'drh. Indra Permana', teks: 'Halo Kak Rina, sudah berapa kali muntahnya? Kucingnya masih mau minum?', waktu: menitLalu(7) },
+            { id: 'M7', pengirim: 'pelanggan', teks: 'Udah 4x dok, minum masih mau tapi lemes', waktu: menitLalu(5) },
         ],
     },
     {
@@ -66,10 +78,13 @@ let percakapanList = [
         no_hp: '08987654321',
         handover: true,
         reason: 'minta_admin',
+        ditangani_oleh: 'Salsa Admin',
         belum_dibaca: 1,
         pesan: [
             { id: 'M3', pengirim: 'pelanggan', teks: 'Mau ngobrol sama admin', waktu: menitLalu(40) },
             { id: 'M4', pengirim: 'ai', teks: 'Baik kak. Percakapan sudah kami teruskan ke admin', waktu: menitLalu(40) },
+            { id: 'M8', pengirim: 'admin', pengirim_id: 'K5', pengirim_nama: 'Salsa Admin', teks: 'Halo Kak Luna, dengan Salsa di sini. Ada yang bisa dibantu?', waktu: menitLalu(35) },
+            { id: 'M9', pengirim: 'pelanggan', teks: 'Mau tanya bisa reschedule ke hari sabtu ga kak?', waktu: menitLalu(30) },
         ],
     },
     {
@@ -79,6 +94,7 @@ let percakapanList = [
         no_hp: '0822446688',
         handover: false,
         reason: null,
+        ditangani_oleh: null,
         belum_dibaca: 2,
         pesan: [
             { id: 'M18', pengirim: 'pelanggan', teks: 'grooming kucing berapa kak?', waktu: menitLalu(200) },
@@ -102,7 +118,8 @@ function ringkas(p) {
         no_hp: p.no_hp,
         handover: p.handover,
         reason: p.reason,
-        belum_dibaca: p. belum_dibaca,
+        ditangani_oleh: p.ditangani_oleh,
+        belum_dibaca: p.belum_dibaca,
         pesan_terakhir: terakhir,
     }
 }
@@ -128,21 +145,32 @@ export function getPercakapan(id) {
 }
 
 export function kirimBalasanAdmin(id, teks) {
-    const pesanBaru = { id: idPesan(), pengirim: 'admin', teks, waktu: new Date().toISOString() }
+    const user = getPenggunaAktif()
+    const pesanBaru = {
+        id: idPesan(),
+        pengirim: user.peran === 'dokter' ? 'dokter' : 'admin',
+        pengirim_id: user.id,
+        pengirim_nama: user.nama,
+        teks,
+        waktu: new Date().toISOString(),
+    }
     return respon(ubah(id, (p) => ({ ...p, pesan: [...p.pesan, pesanBaru] })))
 }
 
 export function ubahPenanganan(id, handover) {
+    const user = getPenggunaAktif()
+    const siapa = `${user.nama} (${PENGIRIM[user.peran] || 'Admin'})`
     const info = {
         id: idPesan(),
         pengirim: 'sistem',
-        teks: handover ? 'AI dimatikan, admin mengambil alih percakapan' : 'AI dinyalakan kembali oleh admin',
+        teks: handover ? `AI dimatikan, ${siapa} mengambil alih percakapan` : `AI dinyalakan kembali oleh ${siapa}`,
         waktu: new Date().toISOString(),
     }
     return respon(ubah(id, (p) => ({
         ...p,
         handover,
-        reason:handover ? (p.reason || 'diambil_admin') : null,
+        reason: handover ? (p.reason || 'diambil_admin') : null,
+        ditangani_oleh: handover ? user.nama : null,
         pesan: [...p.pesan, info],
     })))
 }

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FiSearch, FiX } from 'react-icons/fi'
+import { FiDownload, FiSearch, FiX } from 'react-icons/fi'
 import {
     getLaporanGaji, simpanPenyesuaian,
     PERAN, NAMA_BULAN, KOMISI_DOKTER_PERSEN,
 } from '../services/gajiService'
 import { STATUS } from '../services/tagihanService'
 import { formatRupiah, formatTanggal } from '../utils/format'
+import { downloadSlipGajiPdf } from '../utils/slipGajiPdf'
 import './Tagihan.css'
 import './LaporanGaji.css'
 
@@ -191,6 +192,8 @@ function LaporanGaji() {
                     key={detail.id}
                     karyawan={detail}
                     periode={periode}
+                    bulan={bulan}
+                    tahun={tahun}
                     onClose={() => setDetailId(null)}
                     onSimpan={handleSimpan}
                 />
@@ -209,7 +212,18 @@ function Penyesuaian({ bonus, potongan }) {
     )
 }
 
-function DetailGaji({ karyawan, periode, onClose, onSimpan }) {
+function DetailGaji({ karyawan, periode, bulan, tahun, onClose, onSimpan }) {
+    const [mengunduh, setMengunduh] = useState(false)
+
+    async function unduhSlip() {
+        setMengunduh(true)
+        try {
+            await downloadSlipGajiPdf(karyawan, bulan, tahun, periode)
+        } finally {
+            setMengunduh(false)
+        }
+    }
+    
     const [bonus, setBonus] = useState(karyawan.bonus || '')
     const [potongan, setPotongan] = useState(karyawan.potongan || '')
     const [catatan, setCatatan] = useState(karyawan.catatan || '')
@@ -237,7 +251,12 @@ function DetailGaji({ karyawan, periode, onClose, onSimpan }) {
                         <h2>{karyawan.nama}</h2>
                         <small>{PERAN[karyawan.peran]} · {periode}</small>
                     </div>
-                    <button className="btn-tutup" onClick={onClose} aria-label="Tutup"><FiX /></button>
+                    <div className="modal-header-aksi">
+                        <button className="btn-outline" onClick={unduhSlip} disabled={mengunduh}>
+                            <FiDownload /> {mengunduh ? 'Menyiapkan...' : 'Slip Gaji PDF'}
+                        </button>
+                        <button className="btn-tutup" onClick={onClose} aria-label="Tutup"><FiX /></button>
+                    </div>
                 </div>
 
                 {isDokter && (
@@ -264,7 +283,7 @@ function DetailGaji({ karyawan, periode, onClose, onSimpan }) {
                                             <td>{formatTanggal(t.date)}</td>
                                             <td>{t.patient_name}</td>
                                             <td>
-                                                <span className={`badge ${t.status === 'dibayar' ? 'badge-dibayar' : 'badge-menunggu'}`}>
+                                                <span className={`badge ${{ dibayar: 'badge-dibayar', deposit: 'badge-deposit' }[t.status] || 'badge-menunggu'}`}>
                                                     {STATUS[t.status]}
                                                 </span>
                                             </td>

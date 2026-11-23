@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FiArrowLeft, FiSearch, FiSend, FiAlertTriangle } from 'react-icons/fi'
 import {
-    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan, labelAlasan, tampilNoHp, PENGIRIM,
+    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan, labelAlasan, tampilNoHp, labelPengirim, labelPengirimSingkat,
 } from '../services/chatbotService'
 import './Chatbot.css'
 
@@ -154,7 +154,7 @@ function Chatbot() {
                                         </div>
                                         <div className="chat-item-bawah">
                                             <span className="chat-item-pesan">
-                                                {p.pesan_terakhir.pengirim !== 'pelanggan' && `${PENGIRIM[p.pesan_terakhir.pengirim]}: `}
+                                                {p.pesan_terakhir.pengirim !== 'pelanggan' && `${labelPengirimSingkat(p.pesan_terakhir)}: `}
                                                 {p.pesan_terakhir.teks}
                                             </span>
                                             {p.belum_dibaca > 0 && <span className="unread">{p.belum_dibaca}</span>}
@@ -164,7 +164,7 @@ function Chatbot() {
                                                 <span className="label label-darurat"><FiAlertTriangle /> Darurat</span>
                                             )}
                                             <span className={`label ${p.handover ? 'label-admin' : 'label-ai'}`}>
-                                                {p.handover ? 'Admin' : 'AI'}
+                                                {p.handover ? (p.ditangani_oleh || 'Admin') : 'AI'}
                                             </span>
                                         </div>
                                     </div>
@@ -229,6 +229,7 @@ function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
                     <small>
                         WhatsApp
                         {percakapan.handover && ` · ${labelAlasan(percakapan.reason)}`}
+                        {percakapan.handover && percakapan.ditangani_oleh && ` · Ditangani ${percakapan.ditangani_oleh}`}
                     </small>
                 </div>
 
@@ -303,7 +304,7 @@ function Bubble({ pesan }) {
         <div className={`pesan pesan-${pesan.pengirim}`}>
             <div className="bubble">
                 {pesan.pengirim !== 'pelanggan' && (
-                    <span className="bubble-pengirim">{PENGIRIM[pesan.pengirim]}</span>
+                    <span className="bubble-pengirim">{labelPengirim(pesan)}</span>
                 )}
                 <p>{pesan.teks}</p>
                 <span className="bubble-jam">{jam(pesan.waktu)}</span>
