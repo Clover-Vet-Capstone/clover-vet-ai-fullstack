@@ -10,7 +10,8 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "tes:integrasi": "node --test src/integrasi/api.integrasi.js",
-    "cek:integrasi": "node scripts/cek-integrasi.js"
+    "cek:integrasi": "node scripts/cek-integrasi.js",
+    "seed-harga": "node scripts/seedHargaLayanan.js"
   },
   "keywords": [],
   "author": "",

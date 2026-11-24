@@ -49,6 +49,29 @@ CREATE TABLE layanan (
 );
 CREATE INDEX idx_layanan_kategori ON layanan (kategori_id);
 
+-- ---------- Daftar harga layanan (info untuk chatbot dan dashboard) ----------
+-- Terpisah dari tabel layanan (itu keperluan booking + dasar tagihan/gaji).
+-- Data awal diisi dari JSON DS lewat scripts/seedHargaLayanan.js
+CREATE TABLE harga_layanan (
+  id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kategori         VARCHAR(50)  NOT NULL CHECK (kategori ~ '^[a-z0-9_]+$'),
+  nama             VARCHAR(200) NOT NULL,
+  spesies          TEXT[]       NOT NULL
+                   CHECK (cardinality(spesies) > 0
+                          AND spesies <@ ARRAY['kucing','anjing','lainnya']),
+  harga            BIGINT CHECK (harga >= 0),           -- kosong = perlu konfirmasi admin
+  harga_normal     BIGINT CHECK (harga_normal >= 0),    -- harga sebelum promo
+  satuan           VARCHAR(50),                         -- per kunjungan, per malam, per km, dst.
+  keterangan_promo TEXT,
+  catatan          TEXT,
+  status           VARCHAR(20)  NOT NULL DEFAULT 'aktif'
+                   CHECK (status IN ('aktif','perlu_konfirmasi')),
+  aktif            BOOLEAN      NOT NULL DEFAULT TRUE,  -- FALSE = disembunyikan (pengganti hapus)
+  dibuat_pada      TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_harga_layanan_kategori ON harga_layanan (kategori);
+
 -- ---------- Dokter, karyawan, pengguna ----------
 CREATE TABLE dokter (
   id    SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
