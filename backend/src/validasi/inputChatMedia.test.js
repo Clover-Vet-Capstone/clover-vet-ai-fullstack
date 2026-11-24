@@ -43,3 +43,33 @@ test('urlMedia: path dengan atau tanpa awalan media/, pangkal dengan atau tanpa 
   assert.equal(urlMedia('media/abc.jpg', 'https://api.clovervet.example/media'), 'https://api.clovervet.example/media/abc.jpg');
   assert.equal(urlMedia(null, '/media'), null);
 });
+
+test('pesan gambar: alamat https hanya diterima dari host R2_PUBLIC_URL', () => {
+  const asli = process.env.R2_PUBLIC_URL;
+  process.env.R2_PUBLIC_URL = 'https://pub-abc123.r2.dev';
+  try {
+    const ok = validasiPesanMasuk({ ...gambar, path_media: 'https://pub-abc123.r2.dev/media/9f3a1c7e.jpg' });
+    assert.equal(ok.ok, true, JSON.stringify(ok.galat));
+
+    const jahat = [
+      'https://jahat.example/x.jpg',
+      'http://pub-abc123.r2.dev/x.jpg',
+      'https://pub-abc123.r2.dev/../x.jpg',
+      'https://pub-abc123.r2.dev.jahat.example/x.jpg',
+      'https://user:pw@pub-abc123.r2.dev/x.jpg',
+    ];
+    for (const path of jahat) {
+      assert.equal(validasiPesanMasuk({ ...gambar, path_media: path }).ok, false, `${path} harusnya ditolak`);
+    }
+  } finally {
+    if (asli === undefined) delete process.env.R2_PUBLIC_URL;
+    else process.env.R2_PUBLIC_URL = asli;
+  }
+});
+
+test('urlMedia: alamat https penuh dikembalikan apa adanya', () => {
+  assert.equal(
+    urlMedia('https://pub-abc123.r2.dev/media/a.jpg', '/media'),
+    'https://pub-abc123.r2.dev/media/a.jpg',
+  );
+});

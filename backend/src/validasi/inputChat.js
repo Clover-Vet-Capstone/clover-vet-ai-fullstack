@@ -62,6 +62,24 @@ export const validasiToggleChatbot = (body) =>
 // ---------- Chatbot (AE) mencatat satu pesan ----------
 export const POLA_PATH_MEDIA = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_\-./]*$/;
 
+// Alamat lengkap hanya diterima kalau https dan berasal dari host R2_PUBLIC_URL.
+// Selain itu ditolak, karena nilainya dipakai dashboard untuk menampilkan gambar.
+export function urlMediaDiizinkan(nilai) {
+  const pangkal = process.env.R2_PUBLIC_URL;
+  if (!pangkal || nilai.includes('..')) return false;
+  try {
+    const u = new URL(nilai);
+    const izin = new URL(pangkal);
+    const awalan = `${izin.pathname.replace(/\/+$/, '')}/`;
+    return u.protocol === 'https:'
+      && u.host === izin.host
+      && !u.username && !u.password
+      && u.pathname.startsWith(awalan);
+  } catch {
+    return false;
+  }
+}
+
 const skemaPesanMasuk = z
   .object({
     room_id: roomId,
@@ -70,10 +88,14 @@ const skemaPesanMasuk = z
     pengirim: salahSatu(PENGIRIM),
     jenis: salahSatu(JENIS_PESAN).default('teks'),
     isi: z.string().max(4000, 'Maksimal 4000 karakter').nullish(),
-    // Path relatif ke file media, mis. media/9f3a1c.jpg. Tidak boleh memuat "..", diawali garis miring,
-    // atau berupa alamat lengkap (https://...), karena nilainya dipakai dashboard untuk membentuk URL gambar
+    // Dua bentuk yang diterima:
+    // - path relatif ke file lokal, mis. media/9f3a1c.jpg (tanpa "..", tanpa garis miring di depan)
+    // - alamat https lengkap dari R2, hanya kalau hostnya sama dengan R2_PUBLIC_URL
     path_media: z.string().trim().max(300, 'Maksimal 300 karakter')
-      .regex(POLA_PATH_MEDIA, 'Path tidak valid (harus relatif, tanpa ".." dan tanpa alamat lengkap)').nullish(),
+      .refine(
+        (v) => POLA_PATH_MEDIA.test(v) || urlMediaDiizinkan(v),
+        'Path tidak valid (relatif tanpa "..", atau alamat https dari R2_PUBLIC_URL)',
+      ).nullish(),
     // Hasil analisis foto dari chatbot, disimpan di baris pesan gambar yang sama
     analisis_gambar: z.string().trim().min(1).max(4000, 'Maksimal 4000 karakter').nullish(),
   })

@@ -2,6 +2,7 @@ import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
 import { escapeLike } from './bookingAdmin.js';
 import { klasifikasiIntent } from './intent.js';
+import { kirimTeksWhatsApp } from './evolution.js';
 // Intent yang membuat chatbot berhenti dan percakapan diserahkan ke admin
 const INTENT_SERAHKAN_ADMIN = 'minta_admin';
 
@@ -9,6 +10,7 @@ const INTENT_SERAHKAN_ADMIN = 'minta_admin';
 // Contoh: MEDIA_BASE_URL=https://api.clovervet.example/media. Bawaan: /media (satu domain lewat reverse proxy).
 export function urlMedia(pathMedia, pangkal = process.env.MEDIA_BASE_URL || '/media') {
   if (!pathMedia) return null;
+  if (/^https:\/\//.test(pathMedia)) return pathMedia;
   return `${pangkal.replace(/\/+$/, '')}/${pathMedia.replace(/^media\//, '')}`;
 }
 
@@ -202,6 +204,16 @@ export async function catatPesan(d) {
 
 // Pesan dari staf lewat dashboard; nama staf tercatat lewat pengguna_id
 export async function kirimPesanAdmin(roomId, isi, penggunaId) {
+  // Pastikan room-nya ada dulu, supaya tidak ada pesan terkirim ke room yang tidak dikenal
+  const ruang = await pool.query('SELECT saluran FROM percakapan WHERE room_id = $1', [roomId]);
+  if (ruang.rows.length === 0) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
+
+  // Kirim ke WhatsApp dulu. Kalau gagal, error 502 dilempar dan pesan TIDAK disimpan,
+  // jadi riwayat chat tidak menampilkan pesan yang sebenarnya tidak sampai ke pelanggan.
+  if (ruang.rows[0].saluran === 'whatsapp') {
+    await kirimTeksWhatsApp(roomId, isi);
+  }
+
   const { rows } = await pool.query(
     `WITH ruang AS (
        UPDATE percakapan SET pesan_terakhir_pada = now() WHERE room_id = $1 RETURNING room_id

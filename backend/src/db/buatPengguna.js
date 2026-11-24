@@ -9,7 +9,7 @@ if (
   !namaPengguna
   || !['superadmin', 'dokter', 'admin', 'paramedis'].includes(peran)  || (karyawanId !== null && (!Number.isInteger(karyawanId) || karyawanId < 1))
 ) {
-  console.error('Pemakaian: npm run buat-pengguna -- <nama_pengguna> <admin|superadmin> [karyawan_id]');
+  console.error('Pemakaian: npm run buat-pengguna -- <nama_pengguna> <superadmin|dokter|admin|paramedis>');
   process.exit(1);
 }
 

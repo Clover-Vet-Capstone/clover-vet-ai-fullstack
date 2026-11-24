@@ -14,6 +14,7 @@ import rutPasien from './routes/pasien.js';
 import rutRekamMedis from './routes/rekamMedis.js';
 import rutStatistik from './routes/statistik.js';
 import rutKaryawan from './routes/karyawan.js';
+import rutPengguna from './routes/pengguna.js';
 import rutPublik from './routes/publik.js';
 import rutLayanan from './routes/layanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
@@ -68,6 +69,7 @@ app.use('/api', rutPasien);
 app.use('/api', rutRekamMedis);
 app.use('/api', rutStatistik);
 app.use('/api', rutKaryawan);
+app.use('/api', rutPengguna);
 app.use('/api', rutPublik);
 
 // Harus paling bawah

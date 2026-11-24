@@ -249,6 +249,107 @@ test('alur gambar chatbot: path dan analisis dicatat, dashboard menerima url_med
   assert.equal(pesan.analisis_gambar, 'Kucing dengan luka kecil di kaki depan');
 });
 
+test('kelola akun pengguna: buat, ubah, reset kata sandi, ganti sendiri, pengaman', async () => {
+  // Hanya superadmin
+  assert.equal((await api('GET', '/api/pengguna', dengan(tokenAdmin))).status, 403);
+  assert.equal((await api('POST', '/api/pengguna', dengan(tokenAdmin))).status, 403);
+  assert.equal((await api('GET', '/api/pengguna')).status, 401);
+
+  // Validasi
+  const salah = await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper),
+    body: { nama_pengguna: 'rina.tes', kata_sandi: 'pendek', peran: 'admin' },
+  });
+  assert.equal(salah.status, 422);
+
+  // Karyawan dulu, lalu akun yang terhubung ke karyawan itu
+  const karyawan = (await api('POST', '/api/karyawan', {
+    ...dengan(tokenSuper), body: { nama: 'Rina Tes', jabatan: 'frontliner' },
+  })).data;
+  assert.ok(karyawan.id);
+
+  const buat = await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper),
+    body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-rina-123', peran: 'admin', karyawan_id: karyawan.id },
+  });
+  assert.equal(buat.status, 201);
+  assert.equal(buat.data.karyawan.nama, 'Rina Tes');
+  assert.equal(buat.data.aktif, true);
+  assert.ok(!JSON.stringify(buat.data).includes('hash'), 'hash kata sandi tidak boleh bocor');
+  const idRina = buat.data.id;
+
+  // Duplikat nama dan satu karyawan satu akun
+  assert.equal((await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper), body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-lain-123', peran: 'admin' },
+  })).status, 409);
+  assert.equal((await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper),
+    body: { nama_pengguna: 'rina.dua', kata_sandi: 'sandi-lain-123', peran: 'admin', karyawan_id: karyawan.id },
+  })).status, 409);
+  assert.equal((await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper),
+    body: { nama_pengguna: 'tanpa.karyawan', kata_sandi: 'sandi-lain-123', peran: 'admin', karyawan_id: 30000 },
+  })).status, 422);
+
+  // Akun baru bisa login, tapi tidak boleh membuka kelola akun
+  const login = await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-rina-123' } });
+  assert.equal(login.status, 200);
+  const tokenRina = login.data.token;
+  assert.equal((await api('GET', '/api/pengguna', dengan(tokenRina))).status, 403);
+
+  // Daftar, filter, detail
+  const daftar = await api('GET', '/api/pengguna?peran=admin', dengan(tokenSuper));
+  assert.equal(daftar.status, 200);
+  assert.ok(daftar.data.data.some((p) => p.nama_pengguna === 'rina.tes'));
+  assert.equal((await api('GET', '/api/pengguna?aktif=mungkin', dengan(tokenSuper))).status, 422);
+  assert.equal((await api('GET', `/api/pengguna/${idRina}`, dengan(tokenSuper))).data.nama_pengguna, 'rina.tes');
+  assert.equal((await api('GET', '/api/pengguna/999999', dengan(tokenSuper))).status, 404);
+
+  // Ubah peran
+  const ubah = await api('PATCH', `/api/pengguna/${idRina}`, { ...dengan(tokenSuper), body: { peran: 'paramedis' } });
+  assert.equal(ubah.status, 200);
+  assert.equal(ubah.data.peran, 'paramedis');
+  assert.equal((await api('PATCH', `/api/pengguna/${idRina}`, { ...dengan(tokenSuper), body: {} })).status, 422);
+
+  // Pengaman: tidak boleh menonaktifkan atau menurunkan akun sendiri
+  const idSuper = Number((await api('GET', '/api/auth/saya', dengan(tokenSuper))).data.id);
+  assert.equal((await api('PATCH', `/api/pengguna/${idSuper}`, { ...dengan(tokenSuper), body: { aktif: false } })).status, 422);
+  assert.equal((await api('PATCH', `/api/pengguna/${idSuper}`, { ...dengan(tokenSuper), body: { peran: 'admin' } })).status, 422);
+
+  // Pengaman: harus selalu ada minimal satu superadmin aktif
+  const super2 = await api('POST', '/api/pengguna', {
+    ...dengan(tokenSuper), body: { nama_pengguna: 'super.dua', kata_sandi: 'sandi-super-123', peran: 'superadmin' },
+  });
+  assert.equal(super2.status, 201);
+  await db.query("UPDATE pengguna SET aktif = FALSE WHERE nama_pengguna = 'super'");
+  const terakhir = await api('PATCH', `/api/pengguna/${super2.data.id}`, { ...dengan(tokenSuper), body: { aktif: false } });
+  assert.equal(terakhir.status, 422);
+  await db.query("UPDATE pengguna SET aktif = TRUE WHERE nama_pengguna = 'super'");
+  assert.equal((await api('PATCH', `/api/pengguna/${super2.data.id}`, { ...dengan(tokenSuper), body: { aktif: false } })).status, 200);
+
+  // Superadmin mengatur ulang kata sandi orang lain
+  assert.equal((await api('PUT', `/api/pengguna/${idRina}/kata-sandi`, { ...dengan(tokenSuper), body: { kata_sandi: 'pendek' } })).status, 422);
+  assert.equal((await api('PUT', `/api/pengguna/${idRina}/kata-sandi`, { ...dengan(tokenSuper), body: { kata_sandi: 'sandi-baru-456' } })).status, 200);
+  assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-rina-123' } })).status, 401);
+  assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-baru-456' } })).status, 200);
+
+  // Pengguna mengganti kata sandinya sendiri
+  const ganti = (lama, baru) => api('POST', '/api/auth/ganti-kata-sandi', {
+    ...dengan(tokenRina), body: { kata_sandi_lama: lama, kata_sandi_baru: baru },
+  });
+  assert.equal((await ganti('salah-sekali', 'sandi-final-789')).status, 422);
+  assert.equal((await ganti('sandi-baru-456', 'sandi-baru-456')).status, 422);
+  assert.equal((await ganti('sandi-baru-456', 'sandi-final-789')).status, 200);
+  assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-final-789' } })).status, 200);
+  assert.equal((await api('POST', '/api/auth/ganti-kata-sandi', { body: {} })).status, 401);
+
+  // Karyawan keluar: akun ikut nonaktif dan tidak bisa diaktifkan lagi selama karyawannya nonaktif
+  assert.equal((await api('PATCH', `/api/karyawan/${karyawan.id}`, { ...dengan(tokenSuper), body: { aktif: false } })).status, 200);
+  assert.equal((await api('GET', `/api/pengguna/${idRina}`, dengan(tokenSuper))).data.aktif, false);
+  assert.equal((await api('PATCH', `/api/pengguna/${idRina}`, { ...dengan(tokenSuper), body: { aktif: true } })).status, 422);
+  assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-final-789' } })).status, 401);
+});
+
 test('login dibatasi setelah terlalu banyak percobaan salah', async () => {
   let terakhir = 0;
   for (let i = 0; i < 12; i += 1) {

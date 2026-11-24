@@ -2,6 +2,7 @@ import 'dotenv/config';
 import app from './app.js';
 import { pool } from './db/pool.js';
 import { tutupSemuaKedaluwarsa } from './services/sesi.js';
+import { evolutionDikonfigurasi } from './services/evolution.js';
 
 // Gagal cepat kalau konfigurasi wajib belum diisi, daripada baru error saat ada request
 const WAJIB = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME', 'JWT_RAHASIA', 'SERVICE_KEY'];
@@ -12,6 +13,9 @@ if (kosong.length > 0) {
 }
 if (process.env.JWT_RAHASIA.length < 32) {
   console.warn('PERINGATAN: JWT_RAHASIA kurang dari 32 karakter, sebaiknya dibuat lebih panjang dan acak');
+}
+if (!evolutionDikonfigurasi()) {
+  console.warn('PERINGATAN: EVOLUTION_* belum diisi, balasan staf dari dashboard tidak akan terkirim ke WhatsApp');
 }
 
 const port = process.env.PORT || 3000;
