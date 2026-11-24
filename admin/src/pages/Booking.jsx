@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
-    FiActivity, FiCalendar, FiCheck, FiClock, FiMessageCircle, FiPlus, FiSearch,
+    FiCalendar, FiCheck, FiClock, FiMessageCircle, FiPlus, FiSearch,
     FiUsers, FiX,
 } from 'react-icons/fi'
 import { getPasienList, tambahPasien } from '../services/tagihanService'
+import { getPenggunaAktif } from '../services/authService'
 import { noHpValid, normalisasiNoHp } from '../utils/format'
 import './Booking.css'
 
@@ -25,8 +26,8 @@ const LAYANAN = [
 ]
 
 const DOKTER = [
-    { nama: 'DrH. Syaiful Islam Tzar M. Yahya', peran: 'dokter' },
-    { nama: 'DrH. Indra Permana', peran: 'dokter' },
+    { nama: 'drh. Syaiful Islam Tzar M. Yahya', peran: 'dokter' },
+    { nama: 'drh. Indra Permana', peran: 'dokter' },
     { nama: 'Bagas Groomer', peran: 'groomer' },
 ]
 
@@ -59,33 +60,33 @@ function buatBookingContoh() {
     return [
         {
             id: kodeBooking(hariIni, 4), date: hariIni, time: '09:00', patient: PASIEN_CONTOH[0],
-            service: 'Konsultasi Umum', assignee: 'DrH. Syaiful Islam Tzar M. Yahya',
+            service: 'Konsultasi Umum', assignee: 'drh. Syaiful Islam Tzar M. Yahya',
             notes: 'Mochi lebih sering ke litter box dan kesulitan buang air kecil.',
-            status: 'menunggu_konfirmasi', source: 'WhatsApp AI', createdAt: `${hariIni}T07:45:00`,
+            status: 'menunggu_konfirmasi', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T07:45:00`,
         },
         {
             id: kodeBooking(hariIni, 3), date: hariIni, time: '10:00', patient: PASIEN_CONTOH[1],
-            service: 'Konsultasi Umum', assignee: 'DrH. Indra Permana',
+            service: 'Konsultasi Umum', assignee: 'drh. Indra Permana',
             notes: 'Bolu sering menggaruk area telinga.',
-            status: 'terjadwal', source: 'Admin', createdAt: `${hariIni}T08:10:00`,
+            status: 'terjadwal', source: { role: 'admin', name: 'Salsa Admin' }, createdAt: `${hariIni}T08:10:00`,
         },
         {
             id: kodeBooking(hariIni, 2), date: hariIni, time: '11:00', patient: PASIEN_CONTOH[2],
-            service: 'Vaksinasi', assignee: 'DrH. Syaiful Islam Tzar M. Yahya',
+            service: 'Vaksinasi', assignee: 'drh. Syaiful Islam Tzar M. Yahya',
             notes: 'Vaksinasi rutin F3.',
-            status: 'sedang_diperiksa', source: 'WhatsApp AI', createdAt: `${hariIni}T08:40:00`,
+            status: 'sedang_diperiksa', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T08:40:00`,
         },
         {
             id: kodeBooking(hariIni, 1), date: hariIni, time: '13:00', patient: PASIEN_CONTOH[3],
             service: 'Grooming', assignee: 'Bagas Groomer',
             notes: 'Grooming ringan dan potong kuku.',
-            status: 'selesai', source: 'Admin', createdAt: `${hariIni}T09:00:00`,
+            status: 'selesai', source: { role: 'admin', name: 'Salsa Admin' }, createdAt: `${hariIni}T09:00:00`,
         },
         {
             id: kodeBooking(besok, 5), date: besok, time: '14:00', patient: PASIEN_CONTOH[0],
-            service: 'Kontrol Ulang', assignee: 'DrH. Indra Permana',
+            service: 'Kontrol Ulang', assignee: 'drh. Indra Permana',
             notes: 'Kontrol pasca perawatan.',
-            status: 'dibatalkan', source: 'WhatsApp AI', createdAt: `${hariIni}T10:20:00`,
+            status: 'dibatalkan', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T10:20:00`,
         },
     ]
 }
@@ -102,7 +103,6 @@ function Booking() {
     const [bookings, setBookings] = useState(buatBookingContoh)
     const [pasienTersimpan, setPasienTersimpan] = useState([])
     const [tanggalAktif, setTanggalAktif] = useState(tanggalLokal())
-    const [filterTanggal, setFilterTanggal] = useState('hari_ini')
     const [keyword, setKeyword] = useState('')
     const [filterStatus, setFilterStatus] = useState('semua')
     const [detail, setDetail] = useState(null)
@@ -141,13 +141,6 @@ function Booking() {
         selesai: bookingTanggal.filter((item) => item.status === 'selesai').length,
     }
 
-    function pilihTanggal(preset) {
-        setFilterTanggal(preset)
-        if (preset === 'semua') setTanggalAktif('')
-        if (preset === 'hari_ini') setTanggalAktif(tanggalLokal())
-        if (preset === 'besok') setTanggalAktif(tanggalLokal(1))
-    }
-
     function ubahBooking(id, perubahan) {
         setBookings((sebelumnya) => sebelumnya.map((item) => item.id === id ? { ...item, ...perubahan } : item))
         setDetail((sebelumnya) => sebelumnya?.id === id ? { ...sebelumnya, ...perubahan } : sebelumnya)
@@ -168,6 +161,7 @@ function Booking() {
         const bulanTanggal = data.date
         const awalanKode = `BKG-${bulanTanggal.slice(0, 4)}${bulanTanggal.slice(5, 7)}-`
         const urutan = bookings.filter((item) => item.id.startsWith(awalanKode)).length + 1
+        const pengguna = getPenggunaAktif()
         const booking = {
             id: kodeBooking(bulanTanggal, urutan),
             date: data.date,
@@ -177,18 +171,24 @@ function Booking() {
             assignee: data.assignee,
             notes: data.notes.trim(),
             status: data.status,
-            source: 'Admin',
+            source: { role: pengguna.peran === 'dokter' ? 'dokter' : 'admin', name: pengguna.nama },
             createdAt: new Date().toISOString(),
         }
         setBookings((sebelumnya) => [booking, ...sebelumnya])
         setFormTerbuka(false)
         setPesan(`Booking ${booking.id} berhasil dibuat`)
         setTanggalAktif(booking.date)
-        setFilterTanggal('custom')
     }
 
     function tampilkanDetail(booking) {
         setDetail(booking)
+    }
+
+    function konfirmasiBooking(booking) {
+        const bookingDikonfirmasi = { ...booking, status: 'terjadwal' }
+        ubahBooking(booking.id, { status: 'terjadwal' })
+        setDetail(bookingDikonfirmasi)
+        setPesan(`Booking ${booking.id} berhasil dikonfirmasi`)
     }
 
     return (
@@ -200,21 +200,6 @@ function Booking() {
                 </div>
                 <div className="booking-header-actions">
                     <div className="booking-date-controls">
-                        <div className="booking-date-presets" aria-label="Filter tanggal booking">
-                            {[
-                                { key: 'semua', label: 'Semua Tanggal' },
-                                { key: 'hari_ini', label: 'Hari Ini' },
-                                { key: 'besok', label: 'Besok' },
-                            ].map((preset) => (
-                                <button
-                                    key={preset.key}
-                                    className={filterTanggal === preset.key ? 'aktif' : ''}
-                                    onClick={() => pilihTanggal(preset.key)}
-                                >
-                                    {preset.label}
-                                </button>
-                            ))}
-                        </div>
                         <label className="booking-date-input">
                             <FiCalendar />
                             <input
@@ -222,7 +207,6 @@ function Booking() {
                                 value={tanggalAktif}
                                 onChange={(event) => {
                                     setTanggalAktif(event.target.value)
-                                    setFilterTanggal('custom')
                                 }}
                                 aria-label="Pilih tanggal booking"
                             />
@@ -315,24 +299,11 @@ function Booking() {
                                     <td>
                                         <div className="booking-row-actions">
                                             {booking.status === 'menunggu_konfirmasi' && (
-                                                <button className="booking-outline booking-confirm" onClick={() => {
-                                                    ubahBooking(booking.id, { status: 'terjadwal' })
-                                                    setPesan(`Booking ${booking.id} berhasil dikonfirmasi`)
-                                                }}>
+                                                <button className="booking-outline booking-confirm" onClick={() => konfirmasiBooking(booking)}>
                                                     Konfirmasi
                                                 </button>
                                             )}
                                             <button className="booking-outline" onClick={() => tampilkanDetail(booking)}>Detail</button>
-                                            {['terjadwal', 'sedang_diperiksa'].includes(booking.status) && (
-                                                <button
-                                                    className="booking-icon-action"
-                                                    onClick={() => navigate('/rekam-medis', { state: { pasienId: booking.patient.id, bookingId: booking.id } })}
-                                                    title="Buka Rekam Medis"
-                                                    aria-label={`Buka Rekam Medis untuk ${booking.patient.name}`}
-                                                >
-                                                    <FiActivity />
-                                                </button>
-                                            )}
                                         </div>
                                     </td>
                                 </tr>
@@ -362,9 +333,6 @@ function Booking() {
                         ubahBooking(detail.id, { date, time })
                         setPesan(`Jadwal booking ${detail.id} berhasil diubah`)
                     }}
-                    onRekamMedis={() => navigate('/rekam-medis', {
-                        state: { pasienId: detail.patient.id, bookingId: detail.id, bookingDraft: detail },
-                    })}
                     onTagihan={() => navigate('/tagihan/baru', {
                         state: { pasienId: detail.patient.id, bookingId: detail.id, bookingDraft: detail },
                     })}
@@ -389,11 +357,17 @@ function StatusBadge({ status }) {
 }
 
 function SourceBadge({ source }) {
-    const dariWhatsApp = source === 'WhatsApp AI'
+    const role = typeof source === 'string'
+        ? (source === 'WhatsApp AI' ? 'ai' : source.toLowerCase())
+        : source?.role || 'ai'
+    const roleLabel = role === 'ai' ? 'AI' : role === 'dokter' ? 'Dokter' : 'Admin'
+    const name = typeof source === 'string'
+        ? (source === 'WhatsApp AI' ? 'Clover AI' : source)
+        : source?.name || 'Clover AI'
     return (
-        <span className={`booking-source ${dariWhatsApp ? 'whatsapp' : 'admin'}`}>
-            {dariWhatsApp && <FiMessageCircle />}
-            {source}
+        <span className={`booking-source ${role}`}>
+            {role === 'ai' && <FiMessageCircle />}
+            {roleLabel} · {name}
         </span>
     )
 }
@@ -595,7 +569,7 @@ function FormDrawer({ patients, initialPatientId, onClose, onSave }) {
     )
 }
 
-function DetailDrawer({ booking, onClose, onChangeStatus, onReschedule, onRekamMedis, onTagihan }) {
+function DetailDrawer({ booking, onClose, onChangeStatus, onReschedule, onTagihan }) {
     const [date, setDate] = useState(booking.date)
     const [time, setTime] = useState(booking.time)
     const [error, setError] = useState('')
@@ -665,9 +639,7 @@ function DetailDrawer({ booking, onClose, onChangeStatus, onReschedule, onRekamM
                     {booking.status !== 'selesai' && booking.status !== 'dibatalkan' && (
                         <button className="booking-cancelled-action" onClick={() => onChangeStatus('dibatalkan')}>Batalkan Booking</button>
                     )}
-                    {isGrooming
-                        ? <button className="booking-outline" onClick={onTagihan}>Buat Tagihan</button>
-                        : <button className="booking-outline" onClick={onRekamMedis}>Buat Rekam Medis</button>}
+                    {isGrooming && <button className="booking-outline" onClick={onTagihan}>Buat Tagihan</button>}
                 </footer>
             </div>
         </Drawer>

@@ -26,8 +26,7 @@
 }
 
 .booking-header-actions,
-.booking-date-controls,
-.booking-date-presets {
+.booking-date-controls {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -36,33 +35,6 @@
 
 .booking-header-actions {
     justify-content: flex-end;
-}
-
-.booking-date-presets {
-    gap: 4px;
-    padding: 3px;
-    border: 1px solid #e5e7eb;
-    border-radius: 9px;
-    background: #fff;
-}
-
-.booking-date-presets button {
-    min-height: 32px;
-    padding: 6px 9px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #4b5563;
-    font: inherit;
-    font-size: 11px;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.booking-date-presets button.aktif {
-    background: #edf3ed;
-    color: #3b6249;
-    font-weight: 600;
 }
 
 .booking-date-input {
@@ -90,7 +62,6 @@
 .booking-primary,
 .booking-outline,
 .booking-cancel,
-.booking-icon-action,
 .booking-cancelled-action {
     display: inline-flex;
     min-height: 36px;
@@ -425,9 +396,14 @@
     color: #991b1b;
 }
 
-.booking-source.whatsapp {
+.booking-source.ai {
     background: #ecfdf5;
     color: #047857;
+}
+
+.booking-source.dokter {
+    background: #ede9fe;
+    color: #5b21b6;
 }
 
 .booking-source.admin {
@@ -451,20 +427,6 @@
 .booking-row-actions .booking-confirm {
     padding-right: 7px;
     padding-left: 7px;
-}
-
-.booking-icon-action {
-    width: 30px;
-    min-height: 30px;
-    padding: 5px;
-    border-color: #e5e7eb;
-    background: #fff;
-    color: #3b6249;
-}
-
-.booking-icon-action:hover {
-    border-color: #3b6249;
-    background: #f0f5f0;
 }
 
 .booking-empty {
@@ -886,14 +848,6 @@
         width: 100%;
         align-items: stretch;
         flex-direction: column;
-    }
-
-    .booking-date-presets {
-        justify-content: space-between;
-    }
-
-    .booking-date-presets button {
-        flex: 1;
     }
 
     .booking-date-input,

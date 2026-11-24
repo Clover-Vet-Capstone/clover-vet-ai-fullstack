@@ -12,7 +12,7 @@ const DATA_CONTOH = [
     {
         id: 'demo-1', patient_no: 'PSN-001', name: 'Mochi', species: 'Kucing', breed: 'Persia',
         sex: 'Betina', birth_date: '2024-07-12', weight: 4.2, owner_name: 'Rina', owner_phone: '081234567890',
-        owner_address: 'Kemang, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
+        owner_email: 'rina@example.com', owner_address: 'Kemang, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
         registered_at: '2026-11-02', last_visit: '2026-11-22',
         medical_history: [
             { date: '2026-11-22', complaint: 'Sering ke litter box', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)', doctor: 'DrH. Syaiful Islam Tzar M. Yahya' },
@@ -26,7 +26,7 @@ const DATA_CONTOH = [
     {
         id: 'demo-2', patient_no: 'PSN-002', name: 'Bolu', species: 'Anjing', breed: 'Pomeranian',
         sex: 'Jantan', birth_date: '2023-08-20', weight: 3.8, owner_name: 'Dewi', owner_phone: '081298765432',
-        owner_address: 'Cilandak, Jakarta Selatan', vaccinated: true, sterilized: false, allergy: 'Alergi ayam',
+        owner_email: 'dewi@example.com', owner_address: 'Cilandak, Jakarta Selatan', vaccinated: true, sterilized: false, allergy: 'Alergi ayam',
         registered_at: '2026-11-06', last_visit: '2026-11-21',
         medical_history: [
             { date: '2026-11-21', complaint: 'Sering menggaruk telinga', diagnosis: 'Dermatitis alergi ringan', doctor: 'DrH. Indra Permana' },
@@ -39,7 +39,7 @@ const DATA_CONTOH = [
     {
         id: 'demo-3', patient_no: 'PSN-003', name: 'Oyen', species: 'Kucing', breed: 'Domestik',
         sex: 'Jantan', birth_date: '2022-02-14', weight: 4.6, owner_name: 'Andi', owner_phone: '081377766655',
-        owner_address: 'Pancoran, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
+        owner_email: 'andi@example.com', owner_address: 'Pancoran, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
         registered_at: '2026-11-11', last_visit: '2026-11-20',
         medical_history: [
             { date: '2026-11-20', complaint: 'Vaksinasi rutin', diagnosis: 'Vaksinasi F3', doctor: 'DrH. Syaiful Islam Tzar M. Yahya' },
@@ -49,7 +49,7 @@ const DATA_CONTOH = [
     {
         id: 'demo-4', patient_no: 'PSN-004', name: 'Luna', species: 'Kelinci', breed: 'Holland Lop',
         sex: 'Betina', birth_date: '2025-03-08', weight: 2.1, owner_name: 'Nadia', owner_phone: '081211122233',
-        owner_address: 'Tebet, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: 'Sensitif terhadap antibiotik tertentu',
+        owner_email: 'nadia@example.com', owner_address: 'Tebet, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: 'Sensitif terhadap antibiotik tertentu',
         registered_at: '2026-11-15', last_visit: '2026-11-18',
         medical_history: [
             { date: '2026-11-18', complaint: 'Pemantauan pasca tindakan', diagnosis: 'Pemulihan pasca sterilisasi', doctor: 'DrH. Indra Permana' },
@@ -62,15 +62,15 @@ const DATA_CONTOH = [
     {
         id: 'demo-5', patient_no: 'PSN-005', name: 'Kiki', species: 'Hamster', breed: 'Syrian',
         sex: 'Jantan', birth_date: '2025-06-01', weight: 0.14, owner_name: 'Rina', owner_phone: '081234567890',
-        owner_address: 'Kemang, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: '',
+        owner_email: 'rina@example.com', owner_address: 'Kemang, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: '',
         registered_at: '2026-10-18', last_visit: null, medical_history: [], activity_history: [],
     },
 ]
 
 const FILTER_SPESIES = ['Semua', 'Kucing', 'Anjing', 'Lainnya']
 const FORM_AWAL = {
-    owner_name: '', owner_phone: '', owner_address: '', name: '', species: 'Kucing',
-    breed: '', sex: 'Betina', birth_date: '', weight: '', color: '', vaccinated: false,
+    owner_name: '', owner_phone: '', owner_email: '', owner_address: '', name: '', species: 'Kucing',
+    breed: '', sex: 'Betina', birth_date: '', weight: '', color: '',
     sterilized: false, allergy: '',
 }
 
@@ -147,7 +147,7 @@ function Pasien() {
         total: pasienList.length,
         pemilik: pemilikUnik.length,
         baru: pasienList.filter((pasien) => isBulanIni(pasien.registered_at || pasien.created_at)).length,
-        vaksin: pasienList.filter((pasien) => pasien.vaccinated || pasien.vaccine_status === 'aktif').length,
+        belumSteril: pasienList.filter((pasien) => !pasien.sterilized).length,
     }), [pasienList, pemilikUnik])
 
     async function simpanPasien(data) {
@@ -185,7 +185,7 @@ function Pasien() {
                 <Summary icon={<FiHeart />} label="Total Pasien" value={`${ringkasan.total} ekor`} />
                 <Summary icon={<FiUsers />} label="Total Pemilik" value={`${ringkasan.pemilik} pemilik`} />
                 <Summary icon={<FiUser />} label="Pasien Baru Bulan Ini" value={`${ringkasan.baru} pasien`} />
-                <Summary icon={<FiActivity />} label="Pasien Vaksin Aktif" value={`${ringkasan.vaksin} ekor`} />
+                <Summary icon={<FiActivity />} label="Pasien Belum Steril" value={`${ringkasan.belumSteril} ekor`} />
             </section>
 
             <section className="pasien-directory">
@@ -367,6 +367,7 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                 ...sebelumnya,
                 owner_name: pemilik.owner_name || '',
                 owner_phone: pemilik.owner_phone || '',
+                owner_email: pemilik.owner_email || '',
                 owner_address: pemilik.owner_address || '',
             }))
         }
@@ -392,6 +393,7 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                 name: data.name.trim(),
                 owner_name: data.owner_name.trim(),
                 owner_phone: nomorHp,
+                owner_email: data.owner_email.trim(),
                 weight: data.weight ? Number(data.weight) : null,
                 allergy: data.allergy.trim(),
             })
@@ -447,6 +449,16 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                                     readOnly={modePemilik === 'terdaftar'}
                                 />
                             </label>
+                            <label className="pasien-field">
+                                Email
+                                <input
+                                    type="email"
+                                    value={data.owner_email}
+                                    onChange={(event) => ubah('owner_email', event.target.value)}
+                                    placeholder="email@contoh.com"
+                                    readOnly={modePemilik === 'terdaftar'}
+                                />
+                            </label>
                         </div>
                         <label className="pasien-field">
                             Alamat Singkat
@@ -498,7 +510,6 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                             </label>
                         </div>
                         <div className="pasien-checks">
-                            <label><input type="checkbox" checked={data.vaccinated} onChange={(event) => ubah('vaccinated', event.target.checked)} /> Sudah Vaksin</label>
                             <label><input type="checkbox" checked={data.sterilized} onChange={(event) => ubah('sterilized', event.target.checked)} /> Sudah Steril</label>
                         </div>
                         <label className="pasien-field">
@@ -559,7 +570,6 @@ function DetailPasien({ pasien, kode, onClose, onBooking, onRekamMedis }) {
                         <span>WhatsApp</span>
                         <a href={`https://wa.me/${hpWhatsApp}`} target="_blank" rel="noreferrer"><FiMessageCircle /> {pasien.owner_phone}</a>
                     </div>
-                    <div><span>Vaksinasi</span><strong className={pasien.vaccinated ? 'status-baik' : 'status-perlu'}>{pasien.vaccinated ? 'Lengkap / Aktif' : 'Belum vaksin'}</strong></div>
                     <div><span>Sterilisasi</span><strong className={pasien.sterilized ? 'status-baik' : 'status-netral'}>{pasien.sterilized ? 'Sudah steril' : 'Belum steril'}</strong></div>
                 </section>
 
