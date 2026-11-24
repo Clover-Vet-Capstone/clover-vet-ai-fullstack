@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verifikasiToken } from '../middleware/autentikasi.js';
+import { aksesOperasional } from '../middleware/autentikasi.js';
 import { kunciLayanan } from '../middleware/kunciLayanan.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
@@ -20,20 +20,20 @@ function ambilRoomId(req) {
 }
 
 // ---------- Untuk dashboard (login admin) ----------
-router.get('/chat', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/chat', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryDaftarChat(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarChat(validasi.data));
 }));
 
-router.get('/chat/:room_id/pesan', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/chat/:room_id/pesan', aksesOperasional, bungkusAsync(async (req, res) => {
   const roomId = ambilRoomId(req);
   const validasi = validasiQueryPesan(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await riwayatPesan(roomId, validasi.data));
 }));
 
-router.patch('/chat/:room_id/chatbot', verifikasiToken, bungkusAsync(async (req, res) => {
+router.patch('/chat/:room_id/chatbot', aksesOperasional, bungkusAsync(async (req, res) => {
   const roomId = ambilRoomId(req);
   const validasi = validasiToggleChatbot(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);

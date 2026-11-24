@@ -11,7 +11,12 @@ export function verifikasiToken(req, res, next) {
   if (skema !== 'Bearer' || !token) return next(galat.tokenTidakValid());
   try {
     const isi = jwt.verify(token, rahasia, { algorithms: ['HS256'] });
-    req.pengguna = { id: isi.sub, nama_pengguna: isi.nama_pengguna, peran: isi.peran };
+    req.pengguna = {
+      id: isi.sub,
+      nama_pengguna: isi.nama_pengguna,
+      peran: isi.peran,
+      karyawan_id: isi.karyawan_id ?? null,
+    };
     return next();
   } catch {
     return next(galat.tokenTidakValid());
@@ -21,3 +26,9 @@ export function verifikasiToken(req, res, next) {
 // Contoh pemakaian: wajibPeran('superadmin') hanya meloloskan superadmin
 export const wajibPeran = (...peranDiizinkan) => (req, res, next) =>
   (peranDiizinkan.includes(req.pengguna?.peran) ? next() : next(galat.aksesDitolak()));
+
+// Paket akses siap pakai (token valid + peran yang diizinkan)
+// Operasional klinik: pasien, booking, tagihan, chat, layanan
+export const aksesOperasional = [verifikasiToken, wajibPeran('superadmin', 'dokter', 'admin')];
+// Klinis: rekam medis
+export const aksesKlinis = [verifikasiToken, wajibPeran('superadmin', 'dokter')];

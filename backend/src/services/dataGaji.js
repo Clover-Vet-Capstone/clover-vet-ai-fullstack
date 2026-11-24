@@ -166,3 +166,66 @@ export async function ambilOmzetDokter(bulan) {
   );
   return rows;
 }
+
+// Total kasus dan total omzet per karyawan untuk laporan gaji (tagihan sudah dibayar bulan itu).
+// Dokter: tagihan yang dokter_id-nya dokter itu (omzet = total tagihan).
+// Karyawan lain: tagihan yang punya item dengan pelaksana karyawan itu (omzet = subtotal item-nya).
+export async function ambilRingkasanKasus(bulan) {
+  const { awal, akhir } = ambilRentang(bulan);
+  const { rows } = await pool.query(
+    `WITH bayar AS (
+       SELECT t.no_tagihan, t.dokter_id, t.total
+         FROM tagihan t
+        WHERE t.status_tagihan = 'sudah_dibayar'
+          AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+          AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+     ),
+     per_dokter AS (
+       SELECT dokter_id, COUNT(*)::int AS kasus, SUM(total) AS omzet
+         FROM bayar WHERE dokter_id IS NOT NULL GROUP BY dokter_id
+     ),
+     per_item AS (
+       SELECT ti.karyawan_id, COUNT(DISTINCT b.no_tagihan)::int AS kasus, SUM(ti.subtotal) AS omzet
+         FROM bayar b JOIN tagihan_item ti ON ti.no_tagihan = b.no_tagihan
+        WHERE ti.karyawan_id IS NOT NULL GROUP BY ti.karyawan_id
+     )
+     SELECT k.id,
+            COALESCE(CASE WHEN k.jabatan = 'dokter' THEN d.kasus ELSE i.kasus END, 0)::int    AS total_kasus,
+            COALESCE(CASE WHEN k.jabatan = 'dokter' THEN d.omzet ELSE i.omzet END, 0)::float8 AS total_omzet
+       FROM karyawan k
+       LEFT JOIN per_dokter d ON d.dokter_id = k.dokter_id
+       LEFT JOIN per_item i   ON i.karyawan_id = k.id
+      WHERE k.aktif
+      ORDER BY k.id`,
+    [awal, akhir],
+  );
+  return rows;
+}
+
+// Rincian kasus satu karyawan (satu baris per tagihan), untuk halaman detail laporan gaji
+export async function ambilDetailKasus(karyawanId, jabatan, dokterId, bulan) {
+  const { awal, akhir } = ambilRentang(bulan);
+  const untukDokter = jabatan === 'dokter';
+  if (untukDokter && dokterId == null) return [];
+
+  const { rows } = await pool.query(
+    `SELECT t.no_tagihan, t.dibayar_pada, h.nama_hewan, p.nama_owner,
+            string_agg(
+              ti.nama_item || CASE WHEN ti.jumlah > 1 THEN ' x' || ti.jumlah ELSE '' END,
+              ', ' ORDER BY ti.id
+            ) AS keterangan,
+            SUM(ti.subtotal)::float8 AS omzet
+       FROM tagihan t
+       JOIN tagihan_item ti ON ti.no_tagihan = t.no_tagihan
+       JOIN hewan h   ON h.id = t.hewan_id
+       JOIN pemilik p ON p.id = t.pemilik_id
+      WHERE t.status_tagihan = 'sudah_dibayar'
+        AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+        AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
+        AND ${untukDokter ? 't.dokter_id = $3' : 'ti.karyawan_id = $3'}
+      GROUP BY t.no_tagihan, t.dibayar_pada, h.nama_hewan, p.nama_owner
+      ORDER BY t.dibayar_pada, t.no_tagihan`,
+    [awal, akhir, untukDokter ? dokterId : karyawanId],
+  );
+  return rows;
+}

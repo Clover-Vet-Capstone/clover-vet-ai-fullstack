@@ -1,0 +1,75 @@
+import { z } from 'zod';
+import { JABATAN_KARYAWAN } from './inputTagihan.js';
+
+const idPositif = z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0')
+  .max(32767, 'Terlalu besar'); // kolom id dokter bertipe SMALLINT
+const jabatan = z.string().refine(
+  (v) => JABATAN_KARYAWAN.includes(v),
+  `Harus salah satu dari: ${JABATAN_KARYAWAN.join(', ')}`,
+);
+const nama = z.string().trim().min(1, 'Wajib diisi').max(100, 'Maksimal 100 karakter');
+const gajiPokok = z.number().int('Harus bilangan bulat (rupiah)')
+  .min(0, 'Tidak boleh negatif').max(1_000_000_000, 'Terlalu besar');
+
+function jalankan(skema, data) {
+  const hasil = skema.safeParse(data && typeof data === 'object' ? data : {});
+  return hasil.success
+    ? { ok: true, data: hasil.data }
+    : {
+      ok: false,
+      galat: hasil.error.issues.map((i) => ({
+        field: i.path.join('.') || 'body',
+        pesan: i.code === 'invalid_type' ? 'Wajib diisi atau tipe data salah' : i.message,
+      })),
+    };
+}
+
+// Hanya jabatan dokter yang terhubung ke tabel dokter, dan dokter wajib terhubung
+// (laporan gaji dokter dihitung dari tagihan dengan dokter_id itu)
+export function cekJabatanDokter(jabatanAkhir, dokterIdAkhir) {
+  if (jabatanAkhir === 'dokter' && dokterIdAkhir == null) {
+    return { field: 'dokter_id', pesan: 'Wajib diisi untuk jabatan dokter' };
+  }
+  if (jabatanAkhir !== 'dokter' && dokterIdAkhir != null) {
+    return { field: 'dokter_id', pesan: 'Hanya untuk jabatan dokter' };
+  }
+  return null;
+}
+
+const skemaBuat = z.object({
+  nama,
+  jabatan,
+  dokter_id: idPositif.nullish(),
+  gaji_pokok: gajiPokok.default(0),
+});
+
+export function validasiBuatKaryawan(body) {
+  const hasil = jalankan(skemaBuat, body);
+  if (!hasil.ok) return hasil;
+  const masalah = cekJabatanDokter(hasil.data.jabatan, hasil.data.dokter_id);
+  if (masalah) return { ok: false, galat: [masalah] };
+  return { ok: true, data: { ...hasil.data, dokter_id: hasil.data.dokter_id ?? null } };
+}
+
+const skemaUbah = z.object({
+  nama: nama.optional(),
+  jabatan: jabatan.optional(),
+  dokter_id: idPositif.nullish(),
+  gaji_pokok: gajiPokok.optional(),
+  aktif: z.boolean('Harus true atau false').optional(),
+});
+
+// Hanya field yang dikirim yang diubah. Aturan jabatan dokter diperiksa di service,
+// karena butuh jabatan dan dokter_id yang sedang tersimpan.
+export function validasiUbahKaryawan(body) {
+  const sumber = body && typeof body === 'object' ? body : {};
+  const hasil = jalankan(skemaUbah, sumber);
+  if (!hasil.ok) return hasil;
+  const dikirim = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif'].filter((f) => Object.hasOwn(sumber, f));
+  if (dikirim.length === 0) {
+    return { ok: false, galat: [{ field: 'body', pesan: 'Kirim minimal satu field yang diubah' }] };
+  }
+  const data = {};
+  for (const f of dikirim) data[f] = hasil.data[f] ?? null;
+  return { ok: true, data };
+}

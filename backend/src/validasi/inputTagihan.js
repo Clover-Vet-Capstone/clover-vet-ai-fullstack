@@ -1,5 +1,5 @@
 import { z } from 'zod';
-export const STATUS_TAGIHAN = ['menunggu_pembayaran', 'sudah_dibayar'];
+export const STATUS_TAGIHAN = ['menunggu_pembayaran', 'deposit', 'sudah_dibayar'];
 export const TIPE_ITEM = ['layanan', 'obat', 'alat', 'makanan'];
 export const JENIS_BARANG = ['obat', 'alat', 'makanan'];
 export const JABATAN_KARYAWAN = ['dokter', 'paramedis', 'groomer', 'frontliner', 'paramedis_groomer', 'finance_marketing', 'lainnya'];
@@ -57,6 +57,7 @@ const skemaItem = z
     barang_id: idPositif.nullish(),
     karyawan_id: idPositif.nullish(), // pelaksana, untuk komisi di laporan gaji
     jumlah: z.number().int('Harus bilangan bulat').min(1, 'Minimal 1').max(999, 'Maksimal 999').default(1),
+    diskon: z.number().int('Harus bilangan bulat').min(0, 'Tidak boleh negatif').default(0),
   })
   .superRefine((i, ctx) => {
     if (i.tipe === 'layanan') {
@@ -115,4 +116,34 @@ export function validasiQueryBarang(query) {
 
 export function validasiQueryKaryawan(query) {
   return jalankan(skemaQueryKaryawan, query, 'Format salah', (d) => ({ ...d, aktif: keBoolean(d.aktif) }));
+}
+
+
+// ---------- Catat pembayaran (deposit atau pelunasan) ----------
+const skemaPembayaran = z.object({
+  jumlah: z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0')
+    .max(1_000_000_000_000, 'Terlalu besar'),
+  metode: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
+    z.string().trim().max(30, 'Maksimal 30 karakter').nullish(),
+  ),
+});
+
+export function validasiCatatPembayaran(body) {
+  return jalankan(skemaPembayaran, body, 'Wajib diisi atau tipe data salah', (d) => ({
+    jumlah: d.jumlah,
+    metode: d.metode ?? null,
+  }));
+}
+
+// ---------- Atur diskon per item ----------
+const skemaUbahDiskon = z.object({
+  items: z.array(z.object({
+    item_id: idPositif,
+    diskon: z.number().int('Harus bilangan bulat').min(0, 'Tidak boleh negatif'),
+  })).min(1, 'Minimal 1 item').max(50, 'Maksimal 50 item'),
+});
+
+export function validasiUbahDiskon(body) {
+  return jalankan(skemaUbahDiskon, body, 'Wajib diisi atau tipe data salah');
 }

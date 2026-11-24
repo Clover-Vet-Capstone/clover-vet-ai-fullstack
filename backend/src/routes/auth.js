@@ -4,6 +4,7 @@ import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { masuk } from '../services/auth.js';
 import { verifikasiToken } from '../middleware/autentikasi.js';
+import { batasLogin } from '../middleware/batasLogin.js';
 
 const router = Router();
 
@@ -12,7 +13,7 @@ const skemaMasuk = z.object({
   kata_sandi: z.string().min(1, 'Wajib diisi').max(200, 'Maksimal 200 karakter'),
 });
 
-router.post('/auth/masuk', bungkusAsync(async (req, res) => {
+router.post('/auth/masuk', batasLogin, bungkusAsync(async (req, res) => {
   const hasil = skemaMasuk.safeParse(req.body ?? {});
   if (!hasil.success) {
     throw galat.dataTidakValid(

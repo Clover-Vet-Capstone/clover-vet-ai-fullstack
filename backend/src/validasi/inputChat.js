@@ -60,6 +60,8 @@ export const validasiToggleChatbot = (body) =>
   jalankan(z.object({ aktif: z.boolean('Harus true atau false') }), body, 'Wajib diisi (true atau false)');
 
 // ---------- Chatbot (AE) mencatat satu pesan ----------
+export const POLA_PATH_MEDIA = /^(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_\-./]*$/;
+
 const skemaPesanMasuk = z
   .object({
     room_id: roomId,
@@ -68,7 +70,12 @@ const skemaPesanMasuk = z
     pengirim: salahSatu(PENGIRIM),
     jenis: salahSatu(JENIS_PESAN).default('teks'),
     isi: z.string().max(4000, 'Maksimal 4000 karakter').nullish(),
-    path_media: z.string().trim().min(1).max(300, 'Maksimal 300 karakter').nullish(),
+    // Path relatif ke file media, mis. media/9f3a1c.jpg. Tidak boleh memuat "..", diawali garis miring,
+    // atau berupa alamat lengkap (https://...), karena nilainya dipakai dashboard untuk membentuk URL gambar
+    path_media: z.string().trim().max(300, 'Maksimal 300 karakter')
+      .regex(POLA_PATH_MEDIA, 'Path tidak valid (harus relatif, tanpa ".." dan tanpa alamat lengkap)').nullish(),
+    // Hasil analisis foto dari chatbot, disimpan di baris pesan gambar yang sama
+    analisis_gambar: z.string().trim().min(1).max(4000, 'Maksimal 4000 karakter').nullish(),
   })
   .superRefine((d, ctx) => {
     const adaIsi = typeof d.isi === 'string' && d.isi.trim() !== '';
@@ -77,6 +84,9 @@ const skemaPesanMasuk = z
     }
     if (d.jenis === 'gambar' && d.path_media == null) {
       ctx.addIssue({ code: 'custom', path: ['path_media'], message: 'Wajib diisi untuk pesan gambar' });
+    }
+    if (d.analisis_gambar != null && d.jenis !== 'gambar') {
+      ctx.addIssue({ code: 'custom', path: ['analisis_gambar'], message: 'Hanya untuk pesan gambar' });
     }
   });
 

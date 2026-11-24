@@ -8,3 +8,9 @@ export const pool = new pg.Pool({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
 });
+
+// Koneksi yang sedang menganggur bisa putus (database restart, jaringan). Tanpa penangan ini,
+// error itu mematikan seluruh server; dengan ini koneksi rusak dibuang dan diganti otomatis.
+pool.on('error', (err) => {
+  console.error('Koneksi database menganggur bermasalah:', err.message);
+});

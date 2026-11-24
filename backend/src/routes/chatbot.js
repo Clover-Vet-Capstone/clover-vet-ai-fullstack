@@ -8,6 +8,10 @@ import {
 } from '../validasi/skemaBooking.js';
 import { ambilKetersediaan } from '../services/ketersediaan.js';
 import { buatBooking } from '../services/booking.js';
+import { POLA_ROOM_ID } from '../validasi/inputChat.js';
+import {
+  bacaSesi, gabungData, tutupSesi, batalkanSesi, sesiSelesaiTerakhir,
+} from '../services/sesi.js';import { validasiKirimanSesi, validasiBookingDariSesi } from '../validasi/inputSesi.js';
 
 const router = Router();
 
@@ -56,6 +60,64 @@ router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
   } catch (err) {
     throw keNamaChatbot(err);
   }
+}));
+
+// ---------- Sesi percakapan: progres booking yang disimpan ----------
+function ambilRoomId(req) {
+  if (!POLA_ROOM_ID.test(req.params.room_id)) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
+  return req.params.room_id;
+}
+
+router.get('/chatbot/sesi/:room_id', kunciLayanan, bungkusAsync(async (req, res) => {
+  res.json({ sesi: await bacaSesi(ambilRoomId(req)) });
+}));
+
+router.patch('/chatbot/sesi/:room_id', kunciLayanan, bungkusAsync(async (req, res) => {
+  const roomId = ambilRoomId(req);
+  const sesiLama = await bacaSesi(roomId);
+  const validasi = validasiKirimanSesi(req.body, sesiLama?.data);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+
+  const sesi = await gabungData(roomId, validasi.data, {
+    fieldDitanya: validasi.fieldDitanya,
+    tahap: validasi.tahap,
+  });
+  res.json({ sesi });
+}));
+
+router.post('/chatbot/sesi/:room_id/selesai', kunciLayanan, bungkusAsync(async (req, res) => {
+  const roomId = ambilRoomId(req);
+  const sesi = await bacaSesi(roomId);
+  if (!sesi) {
+    // Diulang setelah sukses (mis. timeout di sisi AE-2): jawab dengan booking yang sama
+    const baru = await sesiSelesaiTerakhir(roomId);
+    if (baru) {
+      return res.json({
+        booking_id: baru.booking_id,
+        booking_code: baru.booking_id,
+        status: baru.status_booking,
+        sudah_selesai: true,
+      });
+    }
+    throw galat.tidakDitemukan('Sesi aktif tidak ditemukan');
+  }
+
+  const validasi = validasiBookingDariSesi(sesi, req.body?.channel);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+
+  // Kalau gagal di sini (mis. slot penuh), sesi tetap aktif supaya chatbot bisa menanyakan jam lain
+  const booking = await buatBooking(validasi.data);
+  await tutupSesi(sesi.id, 'selesai', booking.booking_id);
+
+  res.status(booking.dibuatBaru ? 201 : 200).json({
+    booking_id: booking.booking_id,
+    booking_code: booking.booking_id,
+    status: booking.status_booking,
+  });
+}));
+
+router.post('/chatbot/sesi/:room_id/batal', kunciLayanan, bungkusAsync(async (req, res) => {
+  res.json({ dibatalkan: await batalkanSesi(ambilRoomId(req)) });
 }));
 
 export default router;

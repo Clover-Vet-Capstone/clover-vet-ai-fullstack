@@ -14,7 +14,7 @@ export async function daftarLayanan({ aktif } = {}) {
     where = 'WHERE aktif = $1';
   }
   const { rows } = await pool.query(
-    `SELECT kode, nama, jalur, aktif FROM layanan ${where} ORDER BY id`,
+    `SELECT id, kode, nama, jalur, harga::float8 AS harga,aktif FROM layanan ${where} ORDER BY id`,
     nilai,
   );
   return { data: rows };

@@ -157,8 +157,7 @@ INSERT INTO layanan (kode, nama, jalur, aktif) VALUES
   ('cek_laboratorium',       'Cek Laboratorium',         NULL,       FALSE),
   ('dental_scaling',         'Dental Scaling',           NULL,       FALSE);
 
-
-INSERT INTO dokter (nama) VALUES ('DrH. Indra Permana'), ('DrH. Syaiful Islam Tzar M. Yahya');
+INSERT INTO dokter (nama) VALUES ('drh. Indra Permana'), ('drh. Syaiful Islam Tzar M. Yahya');
 
 -- ============================================================
 -- CHAT: riwayat percakapan dan toggle chatbot per room
@@ -189,3 +188,172 @@ CREATE TABLE pesan (
 
 CREATE INDEX idx_pesan_room ON pesan (room_id, id DESC);
 CREATE INDEX idx_percakapan_terakhir ON percakapan (pesan_terakhir_pada DESC);
+
+-- ============================================================
+-- GAJI + DASHBOARD: lembur, rating Google Maps, rekam medis
+-- Letakkan di AKHIR schema.sql. Di database yang sudah berjalan, jalankan
+-- hanya blok ini. Aman dijalankan ulang (semuanya IF NOT EXISTS).
+-- ============================================================
+
+-- Akun login yang milik seorang karyawan (dipakai untuk menghitung fee reservasi)
+ALTER TABLE pengguna ADD COLUMN IF NOT EXISTS karyawan_id SMALLINT REFERENCES karyawan(id);
+
+-- Jam lembur per karyawan per hari (satu baris per karyawan per tanggal)
+CREATE TABLE IF NOT EXISTS lembur (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  karyawan_id SMALLINT     NOT NULL REFERENCES karyawan(id),
+  tanggal     DATE         NOT NULL,
+  jam         NUMERIC(4,1) NOT NULL CHECK (jam > 0 AND jam <= 24),
+  dibuat_oleh BIGINT       REFERENCES pengguna(id),
+  dibuat_pada TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  UNIQUE (karyawan_id, tanggal)
+);
+CREATE INDEX IF NOT EXISTS idx_lembur_tanggal ON lembur (tanggal);
+
+-- Jumlah rating Google Maps per karyawan per bulan (periode = tanggal 1 bulan itu)
+CREATE TABLE IF NOT EXISTS rating_gmaps (
+  karyawan_id SMALLINT NOT NULL REFERENCES karyawan(id),
+  periode     DATE     NOT NULL CHECK (EXTRACT(DAY FROM periode) = 1),
+  jumlah      INTEGER  NOT NULL DEFAULT 0 CHECK (jumlah >= 0),
+  PRIMARY KEY (karyawan_id, periode)
+);
+
+-- Layanan cukur dipakai di skema gaji (fee cukur dan pengurang omzet dokter).
+-- Harga diisi belakangan; selama harga kosong, cukur belum bisa dimasukkan ke tagihan.
+INSERT INTO layanan (kode, nama, jalur, aktif) VALUES ('cukur', 'Cukur', 'grooming', TRUE)
+ON CONFLICT DO NOTHING;
+
+-- Rekam medis (tab Rekam Medis: tambah, lihat, ubah; tanpa hapus)
+CREATE SEQUENCE IF NOT EXISTS urutan_rekam_medis START 1;
+
+CREATE TABLE IF NOT EXISTS rekam_medis (
+  no_rm           VARCHAR(20) PRIMARY KEY
+                  DEFAULT ('RM-' || lpad(nextval('urutan_rekam_medis')::text, 4, '0')),
+  hewan_id        BIGINT      NOT NULL REFERENCES hewan(id),
+  booking_id      VARCHAR(20) REFERENCES booking(booking_id),
+  dokter_id       SMALLINT    REFERENCES dokter(id),
+  no_tagihan      VARCHAR(20) REFERENCES tagihan(no_tagihan),   -- kolom "Invoice" di dashboard
+  tanggal         DATE        NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date),
+  diagnosa        TEXT        NOT NULL CHECK (char_length(diagnosa) BETWEEN 1 AND 2000),
+  perawatan       TEXT        NOT NULL CHECK (char_length(perawatan) BETWEEN 1 AND 2000),
+  dibuat_oleh     BIGINT      REFERENCES pengguna(id),
+  dibuat_pada     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  diperbarui_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_rekam_medis_hewan   ON rekam_medis (hewan_id);
+CREATE INDEX IF NOT EXISTS idx_rekam_medis_tanggal ON rekam_medis (tanggal DESC);
+
+-- ============================================================
+-- GAMBAR: tempat hasil analisis foto pada baris pesan yang sama
+-- Letakkan di AKHIR schema.sql (setelah blok migrasi_gaji_dashboard).
+-- Di database yang sudah berjalan, jalankan hanya blok ini. Aman diulang.
+-- ============================================================
+ALTER TABLE pesan ADD COLUMN IF NOT EXISTS analisis_gambar TEXT
+  CHECK (char_length(analisis_gambar) <= 4000);
+
+-- ============================================================
+-- INTENT: hasil klasifikasi AE-1 untuk pesan pelanggan
+-- Letakkan di AKHIR schema.sql. Di database yang sudah berjalan,
+-- jalankan hanya blok ini. Aman dijalankan ulang (IF NOT EXISTS).
+-- Kosong (NULL) kalau pesan bukan dari pelanggan atau AE-1 sedang tidak tersedia.
+-- ============================================================
+ALTER TABLE pesan ADD COLUMN IF NOT EXISTS intent VARCHAR(30);
+ALTER TABLE pesan ADD COLUMN IF NOT EXISTS intent_skor NUMERIC(6,3);
+ALTER TABLE pesan ADD COLUMN IF NOT EXISTS intent_diterima BOOLEAN;
+
+-- ============================================================
+-- SESI PERCAKAPAN: progres booking yang disimpan per room
+-- Letakkan di AKHIR schema.sql. Di database yang sudah berjalan,
+-- jalankan hanya blok ini. Aman dijalankan ulang (IF NOT EXISTS).
+-- data berisi isian booking yang sudah terkumpul (nama_owner, nama_hewan, ...).
+-- Daftar field yang belum lengkap tidak disimpan, tapi dihitung dari data.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS sesi_percakapan (
+  id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  room_id           VARCHAR(100) NOT NULL REFERENCES percakapan(room_id) ON DELETE CASCADE,
+  status            VARCHAR(12)  NOT NULL DEFAULT 'aktif'
+                    CHECK (status IN ('aktif','selesai','dibatalkan','kedaluwarsa')),
+  tahap             VARCHAR(30)  NOT NULL DEFAULT 'mengumpulkan_data',
+  tahap_sebelumnya  VARCHAR(30),
+  field_ditanya     VARCHAR(30),
+  data              JSONB        NOT NULL DEFAULT '{}'
+                    CHECK (jsonb_typeof(data) = 'object'),
+  booking_id        VARCHAR(20)  REFERENCES booking(booking_id),
+  dibuat_pada       TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  diperbarui_pada   TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  kedaluwarsa_pada  TIMESTAMPTZ  NOT NULL DEFAULT (now() + interval '24 hours')
+);
+
+-- Satu room hanya boleh punya satu sesi aktif; sesi lama yang sudah selesai,
+-- dibatalkan, atau kedaluwarsa tetap disimpan sebagai riwayat
+CREATE UNIQUE INDEX IF NOT EXISTS uq_sesi_aktif_per_room
+  ON sesi_percakapan (room_id) WHERE status = 'aktif';
+
+CREATE INDEX IF NOT EXISTS idx_sesi_kedaluwarsa
+  ON sesi_percakapan (kedaluwarsa_pada) WHERE status = 'aktif';
+
+-- ============================================================
+-- REVISI PASIEN: email pemilik dan status steril hewan
+-- ============================================================
+ALTER TABLE pemilik ADD COLUMN IF NOT EXISTS email VARCHAR(100)
+  CHECK (email IS NULL OR email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+ALTER TABLE hewan ADD COLUMN IF NOT EXISTS steril BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- ============================================================
+-- REVISI LOGIN: peran pengguna
+-- ============================================================
+ALTER TABLE pengguna DROP CONSTRAINT IF EXISTS pengguna_peran_check;
+ALTER TABLE pengguna ADD CONSTRAINT pengguna_peran_check
+  CHECK (peran IN ('superadmin', 'dokter', 'admin', 'paramedis'));
+
+-- ============================================================
+-- REVISI LOGIN: finalisasi gaji dan keuangan per bulan
+-- ============================================================
+CREATE TABLE IF NOT EXISTS finalisasi_gaji (
+  periode         DATE PRIMARY KEY CHECK (EXTRACT(DAY FROM periode) = 1),
+  difinalkan_oleh BIGINT REFERENCES pengguna(id),
+  difinalkan_pada TIMESTAMPTZ NOT NULL DEFAULT now(),
+  pendapatan      NUMERIC(14,0) NOT NULL DEFAULT 0,
+  data            JSONB NOT NULL
+);
+
+-- ============================================================
+-- REVISI TAGIHAN: deposit, diskon, kunci final
+-- ============================================================
+ALTER TABLE tagihan DROP CONSTRAINT IF EXISTS tagihan_status_tagihan_check;
+ALTER TABLE tagihan ADD CONSTRAINT tagihan_status_tagihan_check
+  CHECK (status_tagihan IN ('menunggu_pembayaran', 'deposit', 'sudah_dibayar'));
+
+ALTER TABLE tagihan_item ADD COLUMN IF NOT EXISTS diskon BIGINT NOT NULL DEFAULT 0 CHECK (diskon >= 0);
+
+CREATE TABLE IF NOT EXISTS pembayaran (
+  id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  no_tagihan   VARCHAR(20) NOT NULL REFERENCES tagihan(no_tagihan) ON DELETE CASCADE,
+  jumlah       BIGINT      NOT NULL CHECK (jumlah > 0),
+  jenis        VARCHAR(10) NOT NULL CHECK (jenis IN ('deposit', 'pelunasan')),
+  metode       VARCHAR(30),
+  dicatat_oleh BIGINT      REFERENCES pengguna(id),
+  dibayar_pada TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_pembayaran_tagihan ON pembayaran (no_tagihan);
+
+-- Tagihan lama yang sudah dibayar dianggap lunas
+INSERT INTO pembayaran (no_tagihan, jumlah, jenis, dibayar_pada)
+SELECT t.no_tagihan, t.total, 'pelunasan', COALESCE(t.dibayar_pada, now())
+  FROM tagihan t
+ WHERE t.status_tagihan = 'sudah_dibayar' AND t.total > 0
+   AND NOT EXISTS (SELECT 1 FROM pembayaran p WHERE p.no_tagihan = t.no_tagihan);
+
+-- ============================================================
+-- REVISI REKAM MEDIS: kunci final
+-- ============================================================
+ALTER TABLE rekam_medis ADD COLUMN IF NOT EXISTS final BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE rekam_medis ADD COLUMN IF NOT EXISTS difinalkan_pada TIMESTAMPTZ;
+ALTER TABLE rekam_medis ADD COLUMN IF NOT EXISTS difinalkan_oleh BIGINT REFERENCES pengguna(id);
+
+
+-- ============================================================
+-- REVISI CHAT: siapa staf yang mengirim pesan
+-- ============================================================
+ALTER TABLE pesan ADD COLUMN IF NOT EXISTS pengguna_id BIGINT REFERENCES pengguna(id);
