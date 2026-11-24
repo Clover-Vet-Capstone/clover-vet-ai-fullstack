@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { use, useEffect, useMemo, useState } from 'react'
 import { FiEdit2, FiPlus, FiSearch, FiTrash2, FiX } from 'react-icons/fi'
 import {
-    getSemuaLayanan, tambahLayanan, ubahLayanan, ubahStatusLayanan, hapusLayanan, KATEGORI_LAYANAN,
+    getSemuaLayanan, tambahLayanan, ubahLayanan, ubahStatusLayanan, hapusLayanan, KATEGORI_LAYANAN, KATEGORI_WAJIB_CATATAN,
 } from '../services/layananService'
 import { formatRupiah } from '../utils/format'
 import './Tagihan.css'
 import './Manajemen.css'
 
-const FORM_KOSONG = { nama: '', kategori: KATEGORI_LAYANAN[0], harga: '' }
+const FORM_KOSONG = { nama: '', kategori: KATEGORI_LAYANAN[0], catatan: '', harga: '' }
 
 function Layanan() {
     const [list, setList] = useState([])
@@ -134,8 +134,10 @@ function Layanan() {
                             {listTampil.map((l) => (
                                 <tr key={l.id} className={l.aktif ? '' : 'baris-nonaktif'}>
                                     <td className="tebal">{l.nama}</td>
-                                    <td><span className="chip-kategori">{l.kategori}</span></td>
-                                    <td className="kanan">{formatRupiah(l.harga)}</td>
+                                    <td> 
+                                        <span className="chip-kategori">{l.kategori}</span>
+                                        {l.catatan && <small className="kategori"> . {l.catatan}</small>}
+                                    </td>
                                     <td>
                                         <label className="switch" title={l.aktif ? 'Nonaktifkan' : 'Aktifkan'}>
                                             <input type="checkbox" checked={l.aktif} onChange={() => handleToggle(l)} />
@@ -188,10 +190,15 @@ function Layanan() {
 }
 
 function FormLayanan({ awal, onClose, onSimpan }) {
-    const [data, setData] = useState({ ...awal, harga: awal.harga === '' ? '' : String(awal.harga) })
+    const [data, setData] = useState({
+        ...awal,
+        catatan: awal.catatan || '',
+        harga: awal.harga === '' ? '' : String(awal.harga),
+    })
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
     const modeEdit = Boolean(awal.id)
+    const perluCatatan = data.kategori === KATEGORI_WAJIB_CATATAN
 
     function ubah(field, value) {
         setData({ ...data, [field]: value })
@@ -200,6 +207,7 @@ function FormLayanan({ awal, onClose, onSimpan }) {
     async function submit(e) {
         e.preventDefault()
         if (!data.nama.trim()) return setError('Nama layanan wajib diisi')
+        if (perluCatatan && !data.catatan.trim()) return setError('Kategori Lainnya wajib diberi catatan')
         if (data.harga === '' || Number(data.harga) < 0) return setError('Harga wajib diisi dan tidak boleh minus')
 
         setMenyimpan(true)
@@ -228,8 +236,19 @@ function FormLayanan({ awal, onClose, onSimpan }) {
                     <select value={data.kategori} onChange={(e) => ubah('kategori', e.target.value)}>
                         {KATEGORI_LAYANAN.map((k) => <option key={k}>{k}</option>)}
                     </select>
-                    <small>Dipakai untuk pengelompokan di tagihan dan perhitungan gaji</small>
+                    <small>Dipakai untuk pengelompokan di tagihan dan perhitungan fee gaji</small>
                 </label>
+                {perluCatatan && (
+                    <label className="field">
+                        Catatan *
+                        <input
+                            maxLength={60}
+                            placeholder="Contoh: Obat, Suplemen, Pasir kucing"
+                            value={data.catatan}
+                            onChange={(e) => ubah('catatan', e.target.value)}
+                        />
+                    </label>
+                )}
                 <label className="field">
                     Harga (Rp) *
                     <input type="number" min="0" value={data.harga} onChange={(e) => ubah('harga', e.target.value)} />

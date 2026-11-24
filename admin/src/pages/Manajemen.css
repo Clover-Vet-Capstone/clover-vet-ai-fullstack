@@ -138,3 +138,88 @@
 .switch-teks {
     min-width: 56px;
 }
+
+.localized-date-input.input-tanggal {
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-white);
+    font-size: 14px;
+}
+
+.localized-date-input.input-tanggal:focus-within {
+    border-color: var(--color-button);
+    box-shadow: none;
+}
+
+/* ===== Input tanggal (komponen LocalizedDateInput dari FE 2) ===== */
+.localized-date-input.input-tanggal {
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-white);
+    font-size: 14px;
+}
+
+.localized-date-input.input-tanggal:focus-within {
+    border-color: var(--color-button);
+    box-shadow: none;
+}
+
+/* ===== Form karyawan: multi peran & komponen gaji ===== */
+.modal-sedang {
+    max-height: 90vh;
+    overflow-y: auto;
+}
+
+.chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 240px;
+}
+
+.pilihan-peran {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+}
+
+.pilihan-peran label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    color: #444;
+    cursor: pointer;
+}
+
+.pilihan-peran label.dipilih {
+    font-weight: 600;
+}
+
+.pilihan-peran input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-button);
+}
+
+.bagian-form {
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+}
+
+.bagian-form h3 {
+    font-size: 15px;
+    margin-bottom: 4px;
+}
+
+.info-bagian {
+    font-size: 13px;
+    color: #777;
+    margin-bottom: 12px;
+}

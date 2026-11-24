@@ -136,7 +136,13 @@ export function getPasienList() {
 }
 
 export function tambahPasien(data) {
-    const pasienBaru = { id: 'P' + Date.now(), code: buatKodeHewan(), ...data }
+    const pasienBaru = {
+        id: 'P' + Date.now(),
+        code: buatKodeHewan(),
+        patient_no: `PSN-${String(pasienList.length + 1).padStart(3, '0')}`,
+        registered_at: new Date().toISOString(),
+        ...data,
+    }
     pasienList = [...pasienList, pasienBaru]
     return respon(pasienBaru)
 }
