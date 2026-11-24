@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { JABATAN_KARYAWAN } from './inputTagihan.js';
+import { tanggalAda } from './skemaBooking.js';
 
 const idPositif = z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0')
   .max(32767, 'Terlalu besar'); // kolom id dokter bertipe SMALLINT
@@ -10,6 +11,7 @@ const jabatan = z.string().refine(
 const nama = z.string().trim().min(1, 'Wajib diisi').max(100, 'Maksimal 100 karakter');
 const gajiPokok = z.number().int('Harus bilangan bulat (rupiah)')
   .min(0, 'Tidak boleh negatif').max(1_000_000_000, 'Terlalu besar');
+const tanggal = z.string().refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)');
 
 function jalankan(skema, data) {
   const hasil = skema.safeParse(data && typeof data === 'object' ? data : {});
@@ -41,6 +43,7 @@ const skemaBuat = z.object({
   jabatan,
   dokter_id: idPositif.nullish(),
   gaji_pokok: gajiPokok.default(0),
+  tanggal_masuk: tanggal.nullish(), // kosong = hari ini (WIB)
 });
 
 export function validasiBuatKaryawan(body) {
@@ -48,7 +51,14 @@ export function validasiBuatKaryawan(body) {
   if (!hasil.ok) return hasil;
   const masalah = cekJabatanDokter(hasil.data.jabatan, hasil.data.dokter_id);
   if (masalah) return { ok: false, galat: [masalah] };
-  return { ok: true, data: { ...hasil.data, dokter_id: hasil.data.dokter_id ?? null } };
+  return {
+    ok: true,
+    data: {
+      ...hasil.data,
+      dokter_id: hasil.data.dokter_id ?? null,
+      tanggal_masuk: hasil.data.tanggal_masuk ?? null,
+    },
+  };
 }
 
 const skemaUbah = z.object({
@@ -57,15 +67,19 @@ const skemaUbah = z.object({
   dokter_id: idPositif.nullish(),
   gaji_pokok: gajiPokok.optional(),
   aktif: z.boolean('Harus true atau false').optional(),
+  tanggal_masuk: tanggal.optional(),
+  tanggal_keluar: tanggal.nullish(),
 });
 
-// Hanya field yang dikirim yang diubah. Aturan jabatan dokter diperiksa di service,
-// karena butuh jabatan dan dokter_id yang sedang tersimpan.
+const FIELD_UBAH = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif', 'tanggal_masuk', 'tanggal_keluar'];
+
+// Hanya field yang dikirim yang diubah. Aturan jabatan dokter dan tanggal diperiksa di service,
+// karena butuh data yang sedang tersimpan.
 export function validasiUbahKaryawan(body) {
   const sumber = body && typeof body === 'object' ? body : {};
   const hasil = jalankan(skemaUbah, sumber);
   if (!hasil.ok) return hasil;
-  const dikirim = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif'].filter((f) => Object.hasOwn(sumber, f));
+  const dikirim = FIELD_UBAH.filter((f) => Object.hasOwn(sumber, f));
   if (dikirim.length === 0) {
     return { ok: false, galat: [{ field: 'body', pesan: 'Kirim minimal satu field yang diubah' }] };
   }

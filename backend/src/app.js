@@ -15,6 +15,7 @@ import rutRekamMedis from './routes/rekamMedis.js';
 import rutStatistik from './routes/statistik.js';
 import rutKaryawan from './routes/karyawan.js';
 import rutPublik from './routes/publik.js';
+import rutLayanan from './routes/layanan.js';
 
 const app = express();
 
@@ -57,6 +58,7 @@ app.use('/api', rutChatbot);
 app.use('/api', rutAuth);
 app.use('/api', rutBooking);
 app.use('/api', rutReferensi);
+app.use('/api', rutLayanan);
 app.use('/api', rutTagihan);
 app.use('/api', rutGaji);
 app.use('/api', rutChat);

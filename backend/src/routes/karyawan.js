@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { verifikasiToken, wajibPeran } from '../middleware/autentikasi.js';
+import { verifikasiToken, wajibPeran, aksesKlinis } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { validasiBuatKaryawan, validasiUbahKaryawan } from '../validasi/inputKaryawan.js';
-import { detailKaryawan, buatKaryawan, ubahKaryawan } from '../services/karyawan.js';
+import { detailKaryawan, buatKaryawan, ubahKaryawan, ringkasanKaryawan } from '../services/karyawan.js';
 
 const router = Router();
 
@@ -22,6 +22,11 @@ router.post('/karyawan', hanyaSuperadmin, bungkusAsync(async (req, res) => {
   const validasi = validasiBuatKaryawan(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.status(201).json(await buatKaryawan(validasi.data));
+}));
+
+// Ringkasan karyawan (tanpa gaji): superadmin dan dokter
+router.get('/karyawan/ringkasan', aksesKlinis, bungkusAsync(async (req, res) => {
+  res.json(await ringkasanKaryawan(req.query.bulan || undefined));
 }));
 
 router.get('/karyawan/:id', hanyaSuperadmin, bungkusAsync(async (req, res) => {

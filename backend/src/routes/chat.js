@@ -5,10 +5,10 @@ import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import {
   POLA_ROOM_ID, validasiQueryDaftarChat, validasiQueryPesan,
-  validasiToggleChatbot, validasiPesanMasuk,
+  validasiToggleChatbot, validasiPesanMasuk, validasiKirimPesan, 
 } from '../validasi/inputChat.js';
 import {
-  daftarChat, riwayatPesan, ubahChatbot, statusChatbot, catatPesan,
+  daftarChat, riwayatPesan, ubahChatbot, statusChatbot, catatPesan, kirimPesanAdmin,
 } from '../services/chat.js';
 
 const router = Router();
@@ -31,6 +31,15 @@ router.get('/chat/:room_id/pesan', aksesOperasional, bungkusAsync(async (req, re
   const validasi = validasiQueryPesan(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await riwayatPesan(roomId, validasi.data));
+}));
+
+
+// Staf membalas dari dashboard; nama staf tercatat di pesan
+router.post('/chat/:room_id/pesan', aksesOperasional, bungkusAsync(async (req, res) => {
+  const roomId = ambilRoomId(req);
+  const validasi = validasiKirimPesan(req.body);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  res.status(201).json(await kirimPesanAdmin(roomId, validasi.data.isi, req.pengguna.id));
 }));
 
 router.patch('/chat/:room_id/chatbot', aksesOperasional, bungkusAsync(async (req, res) => {

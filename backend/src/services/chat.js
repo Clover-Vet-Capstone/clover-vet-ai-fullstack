@@ -65,6 +65,13 @@ export async function daftarChat(f) {
   };
 }
 
+// Pengirim pesan: peran (pelanggan, ai, atau peran staf) dan namanya
+function bentukPengirim(r, namaKontak) {
+  if (r.pengirim === 'chatbot') return { peran: 'ai', nama: 'Chatbot AI' };
+  if (r.pengirim === 'admin') return { peran: r.pengguna_peran ?? 'admin', nama: r.pengguna_nama ?? null };
+  return { peran: 'pelanggan', nama: namaKontak ?? null };
+}
+
 // Pesan diurutkan dari lama ke baru. Untuk memuat yang lebih lama, kirim
 // sebelum = sebelum_berikutnya dari respons sebelumnya.
 export async function riwayatPesan(roomId, { sebelum, batas }) {
@@ -75,15 +82,23 @@ export async function riwayatPesan(roomId, { sebelum, batas }) {
   if (room.rows.length === 0) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
 
   const { rows } = await pool.query(
-    `SELECT id::int AS id, pengirim, jenis, isi, path_media, analisis_gambar, intent, intent_skor, intent_diterima, dibuat_pada
-       FROM pesan
-      WHERE room_id = $1 AND ($2::int IS NULL OR id < $2::int)
-      ORDER BY id DESC
+    `SELECT m.id::int AS id, m.pengirim, m.jenis, m.isi, m.path_media, m.analisis_gambar,
+            m.intent, m.intent_skor, m.intent_diterima, m.dibuat_pada,
+            u.peran AS pengguna_peran, COALESCE(kr.nama, u.nama_pengguna) AS pengguna_nama
+       FROM pesan m
+       LEFT JOIN pengguna u  ON u.id = m.pengguna_id
+       LEFT JOIN karyawan kr ON kr.id = u.karyawan_id
+      WHERE m.room_id = $1 AND ($2::int IS NULL OR m.id < $2::int)
+      ORDER BY m.id DESC
       LIMIT $3`,
     [roomId, sebelum ?? null, batas + 1],
   );
   const adaLagi = rows.length > batas;
-  const pesan = rows.slice(0, batas).reverse().map((r) => ({ ...r, url_media: urlMedia(r.path_media) }));
+  const pesan = rows.slice(0, batas).reverse().map(({ pengguna_peran: peran, pengguna_nama: nama, ...r }) => ({
+    ...r,
+    url_media: urlMedia(r.path_media),
+    dikirim_oleh: bentukPengirim({ ...r, pengguna_peran: peran, pengguna_nama: nama }, room.rows[0].nama_kontak),
+  }));
 
   return {
     ...room.rows[0],
@@ -183,4 +198,19 @@ export async function catatPesan(d) {
   }
 
   return hasil;
+}
+
+// Pesan dari staf lewat dashboard; nama staf tercatat lewat pengguna_id
+export async function kirimPesanAdmin(roomId, isi, penggunaId) {
+  const { rows } = await pool.query(
+    `WITH ruang AS (
+       UPDATE percakapan SET pesan_terakhir_pada = now() WHERE room_id = $1 RETURNING room_id
+     )
+     INSERT INTO pesan (room_id, pengirim, jenis, isi, pengguna_id)
+     SELECT room_id, 'admin', 'teks', $2, $3 FROM ruang
+     RETURNING id`,
+    [roomId, isi, penggunaId ?? null],
+  );
+  if (rows.length === 0) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
+  return (await riwayatPesan(roomId, { batas: 1 })).pesan[0];
 }

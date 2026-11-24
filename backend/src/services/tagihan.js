@@ -365,7 +365,7 @@ export async function ubahDiskonTagihan(noTagihan, daftar) {
   } catch (err) {
     await klien.query('ROLLBACK').catch(() => {});
     throw err;
-  } finally {
+  } finally { 
     klien.release();
   }
   return detailTagihan(noTagihan);
@@ -392,7 +392,7 @@ export async function daftarKaryawan({ aktif, jabatan } = {}) {
   if (jabatan !== undefined) { nilai.push(jabatan); kondisi.push(`jabatan = $${nilai.length}`); }
   const where = kondisi.length > 0 ? `WHERE ${kondisi.join(' AND ')}` : '';
   const { rows } = await pool.query(
-    `SELECT id, nama, jabatan, dokter_id, aktif FROM karyawan ${where} ORDER BY nama`,
+    `SELECT id, nama, jabatan, dokter_id, aktif, tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar FROM karyawan`,
     nilai,
   );
   return { data: rows };

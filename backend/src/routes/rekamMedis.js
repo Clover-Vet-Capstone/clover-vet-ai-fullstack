@@ -1,13 +1,12 @@
 import { Router } from 'express';
-import { aksesOperasional } from '../middleware/autentikasi.js';
+import { aksesOperasional, aksesKlinis } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
-import { finalisasiRekamMedis } from '../services/rekamMedis.js';
 import {
   validasiBuatRekamMedis, validasiUbahRekamMedis, validasiQueryRekamMedis,
 } from '../validasi/inputRekamMedis.js';
 import {
-  daftarRekamMedis, detailRekamMedis, buatRekamMedis, ubahRekamMedis,
+  daftarRekamMedis, detailRekamMedis, buatRekamMedis, ubahRekamMedis, finalisasiRekamMedis,
 } from '../services/rekamMedis.js';
 
 const router = Router();

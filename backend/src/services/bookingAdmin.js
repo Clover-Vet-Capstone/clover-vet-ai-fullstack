@@ -14,7 +14,9 @@ const SUMBER = `
   JOIN pemilik p ON p.id = b.pemilik_id
   JOIN hewan h   ON h.id = b.hewan_id
   JOIN layanan l ON l.id = b.layanan_id
-  LEFT JOIN dokter d ON d.id = b.dokter_id`;
+  LEFT JOIN dokter d ON d.id = b.dokter_id
+  LEFT JOIN pengguna u ON u.id = b.dibuat_oleh
+  LEFT JOIN karyawan kr ON kr.id = u.karyawan_id`;
 
 // ::text supaya tanggal dan jam kembali sebagai teks (bukan objek Date)
 const KOLOM_DAFTAR = `
@@ -22,7 +24,8 @@ const KOLOM_DAFTAR = `
   left(b.jam_kedatangan::text, 5) AS jam_kedatangan,
   b.status_booking, b.saluran, p.nama_owner, p.no_hp, h.nama_hewan, h.jenis_hewan,
   l.kode AS layanan_kode, l.nama AS layanan_nama,
-  d.id AS dokter_id, d.nama AS dokter_nama, b.notes, b.dibuat_pada`;
+  d.id AS dokter_id, d.nama AS dokter_nama, b.notes, b.dibuat_pada,
+  u.peran AS pembuat_peran, COALESCE(kr.nama, u.nama_pengguna) AS pembuat_nama`;
 
 // Karakter khusus pencarian (% _ \) diperlakukan sebagai huruf biasa
 export const escapeLike = (teks) => teks.replace(/[\\%_]/g, '\\$&');
@@ -54,12 +57,19 @@ export function bangunFilter(f) {
   return { where: kondisi.length > 0 ? `WHERE ${kondisi.join(' AND ')}` : '', nilai };
 }
 
+// Sumber booking: chatbot = AI, selain itu peran dan nama staf yang membuatnya
+function bentukSumber(r) {
+  if (r.saluran.startsWith('chatbot')) return { peran: 'ai', nama: 'Chatbot AI' };
+  return { peran: r.pembuat_peran ?? 'admin', nama: r.pembuat_nama ?? null };
+}
+
 const keBentukDaftar = (r) => ({
   booking_id: r.booking_id,
   tanggal_kedatangan: r.tanggal_kedatangan,
   jam_kedatangan: r.jam_kedatangan,
   status_booking: r.status_booking,
   saluran: r.saluran,
+  sumber: bentukSumber(r),
   nama_owner: r.nama_owner,
   no_hp: r.no_hp,
   nama_hewan: r.nama_hewan,
@@ -111,7 +121,6 @@ export async function detailBooking(bookingId) {
             p.alamat, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
             b.umur, b.umur_bulan, u.nama_pengguna AS dibuat_oleh_nama, b.diperbarui_pada
        ${SUMBER}
-       LEFT JOIN pengguna u ON u.id = b.dibuat_oleh
       WHERE b.booking_id = $1`,
     [bookingId],
   );

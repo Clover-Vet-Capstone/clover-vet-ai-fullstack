@@ -92,3 +92,11 @@ const skemaPesanMasuk = z
 
 export const validasiPesanMasuk = (body) =>
   jalankan(skemaPesanMasuk, body, 'Wajib diisi atau tipe data salah');
+
+// ---------- Dashboard: staf mengirim pesan ----------
+export const validasiKirimPesan = (body) =>
+  jalankan(
+    z.object({ isi: z.string().trim().min(1, 'Wajib diisi').max(4000, 'Maksimal 4000 karakter') }),
+    body,
+    'Wajib diisi',
+  );

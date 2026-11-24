@@ -4,6 +4,7 @@ import {
 } from '../config/aturan.js';
 import { buatDaftarSlot } from './ketersediaan.js';
 import { SALURAN_ADMIN } from '../validasi/inputAdmin.js';
+import { SELECT_LAYANAN } from './layanan.js';
 
 // aktif: true | false | undefined (undefined = tampilkan semua)
 export async function daftarLayanan({ aktif } = {}) {
@@ -11,12 +12,9 @@ export async function daftarLayanan({ aktif } = {}) {
   let where = '';
   if (aktif !== undefined) {
     nilai.push(aktif);
-    where = 'WHERE aktif = $1';
+    where = 'WHERE l.aktif = $1';
   }
-  const { rows } = await pool.query(
-    `SELECT id, kode, nama, jalur, harga::float8 AS harga,aktif FROM layanan ${where} ORDER BY id`,
-    nilai,
-  );
+  const { rows } = await pool.query(`${SELECT_LAYANAN} ${where} ORDER BY l.id`, nilai);
   return { data: rows };
 }
 
