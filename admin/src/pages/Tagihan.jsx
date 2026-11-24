@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiDownload, FiEdit2, FiLock, FiPlus, FiSearch, FiX } from 'react-icons/fi'
 import {
-    getTagihanList, tambahPembayaran, tandaiLunas, hitungKotor, hitungPotongan, hitungSubtotal,
-    sudahFinal, STATUS,
+    getTagihanList, tambahPembayaran, hitungKotor, hitungPotongan, hitungSubtotal, hitungPajak,
+    tebakKeterangan, sudahFinal, STATUS, METODE_BAYAR, KETERANGAN_BAYAR,
 } from '../services/tagihanService'
 import { downloadInvoicePdf } from '../utils/invoicePdf'
 import { formatRupiah, formatTanggal, formatTanggalJam } from '../utils/format'
@@ -13,6 +13,7 @@ const FILTER = [
     { value: 'semua', label: 'Semua' },
     { value: 'menunggu_pembayaran', label: STATUS.menunggu_pembayaran },
     { value: 'deposit', label: STATUS.deposit },
+    { value: 'lunas_bersyarat', label: STATUS.lunas_bersyarat },
     { value: 'dibayar', label: STATUS.dibayar },
 ]
 
@@ -66,16 +67,13 @@ function Tagihan() {
         setPesan(teks)
     }
 
-    async function handleBayar(id, jumlah) {
-        const updated = await tambahPembayaran(id, jumlah)
+    async function handleBayar(id, jumlah, opsi) {
+        const updated = await tambahPembayaran(id, jumlah, opsi)
+        const terakhir = updated.riwayat_bayar[updated.riwayat_bayar.length - 1]
+        const jenis = KETERANGAN_BAYAR[terakhir.keterangan]
         perbarui(updated, updated.status === 'dibayar'
-            ? `Tagihan ${updated.invoice_no} lunas`
-            : `Deposit ${formatRupiah(jumlah)} untuk ${updated.invoice_no} dicatat. Sisa ${formatRupiah(updated.sisa)}`)
-    }
-
-    async function handleLunas(id) {
-        const updated = await tandaiLunas(id)
-        perbarui(updated, `Tagihan ${updated.invoice_no} lunas`)
+            ? `${jenis} ${formatRupiah(terakhir.jumlah)} dicatat. Tagihan ${updated.invoice_no} lunas`
+            : `${jenis} ${formatRupiah(terakhir.jumlah)} untuk ${updated.invoice_no} dicatat. Sisa ${formatRupiah(updated.sisa)}`)
     }
 
     return (
@@ -196,7 +194,6 @@ function Tagihan() {
                     tagihan={detail}
                     onClose={() => setDetail(null)}
                     onBayar={handleBayar}
-                    onLunas={handleLunas}
                     onEdit={() => navigate(`/tagihan/${detail.id}/edit`)}
                 />
             )}
@@ -208,6 +205,7 @@ export function StatusBadge({ status }) {
     const kelas = {
         dibayar: 'badge-dibayar',
         deposit: 'badge-deposit',
+        lunas_bersyarat: 'badge-bersyarat',
         menunggu_pembayaran: 'badge-menunggu',
     }[status]
     return (
@@ -218,27 +216,44 @@ export function StatusBadge({ status }) {
     )
 }
 
-function DetailTagihan({ tagihan, onClose, onBayar, onLunas, onEdit }) {
+function DetailTagihan({ tagihan, onClose, onBayar, onEdit }) {
     const final = sudahFinal(tagihan)
-    const [mode, setMode] = useState(null)
-    const [jumlah, setJumlah] = useState('')
+    const [membayar, setMembayar] = useState(false)
+    const [jumlah, setJumlah] = useState(String(tagihan.sisa))
+    const [metode, setMetode] = useState('cash')
+    const [bersyarat, setBersyarat] = useState(false)
+    const [catatan, setCatatan] = useState('')
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
     const [mengunduh, setMengunduh] = useState(false)
 
     const kotor = tagihan.items.reduce((sum, item) => sum + hitungKotor(item), 0)
+    const nominal = Math.min(Number(jumlah || 0), tagihan.sisa)
+    const pajak = hitungPajak(nominal, metode)
+    const bisaBersyarat = nominal > 0 && nominal < tagihan.sisa && tagihan.status !== 'lunas_bersyarat'
+    const keterangan = tebakKeterangan(tagihan, nominal, bisaBersyarat && bersyarat)
 
-    async function simpanDeposit() {
-        const n = Number(jumlah)
-        if (!(n > 0)) return setError('Isi jumlah deposit')
-        if (n >= tagihan.sisa) return setError('Jumlah sama atau lebih dari sisa. Pakai tombol "Lunasi" saja')
-        setMenyimpan(true)
-        await onBayar(tagihan.id, n)
+    function batal() {
+        setMembayar(false)
+        setJumlah(String(tagihan.sisa))
+        setBersyarat(false)
+        setCatatan('')
+        setError('')
     }
 
-    async function lunasi() {
+    async function simpanBayar() {
+        const n = Number(jumlah)
+        if (!(n > 0)) return setError('Isi jumlah pembayaran')
+        if (n > tagihan.sisa) return setError(`Jumlah melebihi sisa tagihan (${formatRupiah(tagihan.sisa)})`)
+        const pakaiSyarat = bisaBersyarat && bersyarat
+        if (pakaiSyarat && !catatan.trim()) return setError('Tulis syarat / catatan untuk lunas bersyarat')
         setMenyimpan(true)
-        await onLunas(tagihan.id)
+        try {
+            await onBayar(tagihan.id, n, { metode, bersyarat: pakaiSyarat, catatan })
+        } catch (err) {
+            setError(err.message)
+            setMenyimpan(false)
+        }
     }
 
     async function unduh() {
@@ -345,62 +360,92 @@ function DetailTagihan({ tagihan, onClose, onBayar, onLunas, onEdit }) {
                     <div className="riwayat-bayar">
                         <small className="tebal">Riwayat Pembayaran</small>
                         {tagihan.riwayat_bayar.map((b, i) => (
-                            <div key={i}>
-                                <span>{formatTanggalJam(b.waktu)}</span>
-                                <span>{formatRupiah(b.jumlah)}</span>
+                            <div key={i} className="riwayat-baris">
+                                <div>
+                                    <span className="tebal">{KETERANGAN_BAYAR[b.keterangan] || 'Pembayaran'}</span>
+                                    <small>
+                                        {formatTanggalJam(b.waktu)} · {METODE_BAYAR[b.metode] || '-'}
+                                        {b.pajak > 0 && ` · pajak ${formatRupiah(b.pajak)}`}
+                                    </small>
+                                    {b.catatan && <small className="riwayat-catatan">Syarat: {b.catatan}</small>}
+                                </div>
+                                <span className="tebal">{formatRupiah(b.jumlah)}</span>
                             </div>
                         ))}
+                        {tagihan.total_pajak > 0 && (
+                            <div className="riwayat-pajak">
+                                <span>Total pajak transaksi (ditanggung klinik)</span>
+                                <span>{formatRupiah(tagihan.total_pajak)}</span>
+                            </div>
+                        )}
                     </div>
                 )}
 
                 {!final && (
                     <div className="aksi-bayar">
-                        {mode === null && (
+                        {!membayar ? (
                             <div className="aksi-kanan">
-                                <button className="btn-outline" onClick={() => setMode('deposit')}>
-                                    Catat Deposit
-                                </button>
-                                <button className="btn-primary btn-kecil" onClick={() => setMode('lunas')}>
-                                    Lunasi {formatRupiah(tagihan.sisa)}
+                                <button className="btn-primary btn-kecil" onClick={() => setMembayar(true)}>
+                                    Catat Pembayaran
                                 </button>
                             </div>
-                        )}
+                        ) : (
+                            <div className="konfirmasi-box form-bayar">
+                                <div className="form-row">
+                                    <label>
+                                        Jumlah dibayar (Rp)
+                                        <input
+                                            type="number" min="1" max={tagihan.sisa} autoFocus
+                                            value={jumlah}
+                                            onChange={(e) => { setJumlah(e.target.value); setError('') }}
+                                        />
+                                        <small>Sisa saat ini {formatRupiah(tagihan.sisa)}</small>
+                                    </label>
+                                    <label>
+                                        Metode Pembayaran
+                                        <select value={metode} onChange={(e) => setMetode(e.target.value)}>
+                                            {Object.entries(METODE_BAYAR).map(([value, label]) => (
+                                                <option key={value} value={value}>{label}</option>
+                                            ))}
+                                        </select>
+                                        {pajak > 0 && <small>Pajak transaksi {formatRupiah(pajak)}</small>}
+                                    </label>
+                                </div>
 
-                        {mode === 'deposit' && (
-                            <div className="konfirmasi-box">
-                                <label className="field field-inline">
-                                    Jumlah deposit (Rp)
-                                    <input
-                                        type="number" min="1" autoFocus
-                                        value={jumlah}
-                                        onChange={(e) => { setJumlah(e.target.value); setError('') }}
-                                    />
-                                    <small>Sisa saat ini {formatRupiah(tagihan.sisa)}</small>
-                                </label>
+                                {bisaBersyarat && (
+                                    <label className="cek-bersyarat">
+                                        <input
+                                            type="checkbox"
+                                            checked={bersyarat}
+                                            onChange={(e) => { setBersyarat(e.target.checked); setError('') }}
+                                        />
+                                        Tandai sebagai Lunas Bersyarat
+                                    </label>
+                                )}
+                                {bisaBersyarat && bersyarat && (
+                                    <label className="field">
+                                        Syarat / catatan *
+                                        <input
+                                            maxLength={120}
+                                            placeholder="Contoh: sisa dibayar saat kontrol tanggal 5"
+                                            value={catatan}
+                                            onChange={(e) => { setCatatan(e.target.value); setError('') }}
+                                        />
+                                    </label>
+                                )}
+
+                                <p className="info-keterangan">
+                                    Dicatat sebagai: <strong>{KETERANGAN_BAYAR[keterangan]}</strong>
+                                    {nominal >= tagihan.sisa && ' (tagihan jadi final dan tidak bisa diedit lagi)'}
+                                </p>
+
                                 {error && <p className="teks-error">{error}</p>}
                                 <div className="aksi-kanan">
-                                    <button className="btn-outline" onClick={() => { setMode(null); setError('') }} disabled={menyimpan}>
+                                    <button className="btn-outline" onClick={batal} disabled={menyimpan}>
                                         Batal
                                     </button>
-                                    <button className="btn-primary btn-kecil" onClick={simpanDeposit} disabled={menyimpan}>
-                                        {menyimpan ? 'Menyimpan...' : 'Simpan Deposit'}
-                                    </button>
-                                </div>
-                            </div>
-                        )}
-
-                        {mode === 'lunas' && (
-                            <div className="konfirmasi-box">
-                                <p>
-                                    Terima pelunasan sebesar <strong>{formatRupiah(tagihan.sisa)}</strong>?
-                                    Setelah lunas, tagihan <strong>tidak bisa diedit lagi</strong>.
-                                </p>
-                                <div className="aksi-kanan">
-                                    <button className="btn-outline" onClick={() => setMode(null)} disabled={menyimpan}>
-                                        Batal
-                                    </button>
-                                    <button className="btn-primary btn-kecil" onClick={lunasi} disabled={menyimpan}>
-                                        {menyimpan ? 'Menyimpan...' : 'Ya, Lunas'}
+                                    <button className="btn-primary btn-kecil" onClick={simpanBayar} disabled={menyimpan}>
+                                        {menyimpan ? 'Menyimpan...' : 'Simpan Pembayaran'}
                                     </button>
                                 </div>
                             </div>

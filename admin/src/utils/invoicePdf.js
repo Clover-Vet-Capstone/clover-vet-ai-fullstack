@@ -1,4 +1,6 @@
-import { STATUS, hitungKotor, hitungPotongan, hitungSubtotal } from '../services/tagihanService'
+import {
+    STATUS, KETERANGAN_BAYAR, METODE_BAYAR, hitungKotor, hitungPotongan, hitungSubtotal,
+} from '../services/tagihanService'
 import { formatRupiah, formatTanggal, formatTanggalJam } from './format'
 
 const KLINIK = {
@@ -129,10 +131,11 @@ export async function downloadInvoicePdf(tagihan) {
         doc.setFont('helvetica', 'normal')
         doc.setFontSize(9)
         doc.setTextColor(60, 60, 60)
-        tagihan.riwayat_bayar.forEach((b, i) => {
-            const jenis = i === tagihan.riwayat_bayar.length - 1 && tagihan.status === 'dibayar' ? 'Pelunasan' : 'Deposit'
-            doc.text(`${formatTanggalJam(b.waktu)}  ·  ${jenis}`, kiri, y)
-            doc.text(formatRupiah(b.jumlah), 100, y, { align: 'right' })
+        tagihan.riwayat_bayar.forEach((b) => {
+            const jenis = KETERANGAN_BAYAR[b.keterangan] || 'Pembayaran'
+            const metode = METODE_BAYAR[b.metode] ? `  ·  ${METODE_BAYAR[b.metode]}` : ''
+            doc.text(`${formatTanggalJam(b.waktu)}  ·  ${jenis}${metode}`, kiri, y)
+            doc.text(formatRupiah(b.jumlah), kanan, y, { align: 'right' })
             y += 5
         })
     }

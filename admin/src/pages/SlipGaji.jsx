@@ -1,30 +1,33 @@
 import { useEffect, useState } from 'react'
-import { FiDownload } from 'react-icons/fi'
-import { getSlipGaji, PERAN, NAMA_BULAN, KOMISI_DOKTER_PERSEN } from '../services/gajiService'
+import { FiDownload, FiLock } from 'react-icons/fi'
+import { getSlipGaji, periodeSekarang, PERAN, NAMA_BULAN } from '../services/gajiService'
+import { semuaPeran } from '../services/karyawanService'
 import { getPenggunaAktif } from '../services/authService'
 import { downloadSlipGajiPdf, nomorSlip } from '../utils/slipGajiPdf'
-import { formatRupiah, formatTanggal } from '../utils/format'
+import { formatRupiah, formatTanggal, formatTanggalJam } from '../utils/format'
+import RincianGaji from '../components/RincianGaji'
+import { RincianOmzet } from './LaporanGaji'
 import './Tagihan.css'
+import './Manajemen.css'
 import './LaporanGaji.css'
 import './SlipGaji.css'
 
 function daftarTahun() {
     const sekarang = new Date().getFullYear()
-    return [sekarang - 1, sekarang]
+    return [sekarang - 1, sekarang, sekarang + 1]
 }
 
 function SlipGaji() {
     const user = getPenggunaAktif()
-    const hariIni = new Date()
-    const [bulan, setBulan] = useState(hariIni.getMonth() + 1)
-    const [tahun, setTahun] = useState(hariIni.getFullYear())
+    const awal = periodeSekarang()
+    const [bulan, setBulan] = useState(awal.bulan)
+    const [tahun, setTahun] = useState(awal.tahun)
     const [slip, setSlip] = useState(null)
     const [loading, setLoading] = useState(true)
     const [mengunduh, setMengunduh] = useState(false)
 
     useEffect(() => {
         let batal = false
-        setLoading(true)
         getSlipGaji(user.id, bulan, tahun).then((data) => {
             if (batal) return
             setSlip(data)
@@ -33,12 +36,16 @@ function SlipGaji() {
         return () => { batal = true }
     }, [user.id, bulan, tahun])
 
-    const periode = `${NAMA_BULAN[bulan - 1]} ${tahun}`
+    function gantiPeriode(b, t) {
+        setLoading(true)
+        setBulan(b)
+        setTahun(t)
+    }
 
     async function unduh() {
         setMengunduh(true)
         try {
-            await downloadSlipGajiPdf(slip, bulan, tahun, periode)
+            await downloadSlipGajiPdf(slip)
         } finally {
             setMengunduh(false)
         }
@@ -52,12 +59,12 @@ function SlipGaji() {
                     <p>Slip gaji {user.nama}</p>
                 </div>
                 <div className="filter-periode">
-                    <select value={bulan} onChange={(e) => setBulan(Number(e.target.value))} aria-label="Bulan">
+                    <select value={bulan} onChange={(e) => gantiPeriode(Number(e.target.value), tahun)} aria-label="Bulan">
                         {NAMA_BULAN.map((nama, i) => (
                             <option key={nama} value={i + 1}>{nama}</option>
                         ))}
                     </select>
-                    <select value={tahun} onChange={(e) => setTahun(Number(e.target.value))} aria-label="Tahun">
+                    <select value={tahun} onChange={(e) => gantiPeriode(bulan, Number(e.target.value))} aria-label="Tahun">
                         {daftarTahun().map((t) => (
                             <option key={t} value={t}>{t}</option>
                         ))}
@@ -69,64 +76,49 @@ function SlipGaji() {
 
             {!loading && !slip && (
                 <div className="card slip-kosong">
-                    Belum ada slip gaji untuk {periode}.
+                    Belum ada slip gaji untuk {NAMA_BULAN[bulan - 1]} {tahun}.
                 </div>
             )}
 
-            {!loading && slip && <KartuSlip slip={slip} bulan={bulan} tahun={tahun} periode={periode} onUnduh={unduh} mengunduh={mengunduh} />}
+            {!loading && slip && <KartuSlip slip={slip} onUnduh={unduh} mengunduh={mengunduh} />}
         </div>
     )
 }
 
-function KartuSlip({ slip, bulan, tahun, periode, onUnduh, mengunduh }) {
-    const isDokter = slip.peran === 'dokter'
-    const totalPendapatan = slip.gaji_pokok + slip.komisi + slip.bonus
+function KartuSlip({ slip, onUnduh, mengunduh }) {
+    const { periode, pengaturan } = slip
 
     return (
         <div className="card slip-card">
             <div className="slip-atas">
                 <div>
-                    <small>{nomorSlip(slip, bulan, tahun)}</small>
+                    <small>{nomorSlip(slip)}</small>
                     <h2>{slip.nama}</h2>
-                    <p>{PERAN[slip.peran]} · Periode {periode}</p>
+                    <p>
+                        {semuaPeran(slip).map((p) => PERAN[p]).join(', ')} · Periode {periode.nama}
+                        <small className="slip-rentang"> ({formatTanggal(periode.awal)} – {formatTanggal(periode.akhir)})</small>
+                    </p>
                 </div>
                 <button className="btn-outline" onClick={onUnduh} disabled={mengunduh}>
                     <FiDownload /> {mengunduh ? 'Menyiapkan...' : 'Download PDF'}
                 </button>
             </div>
 
-            <div className="slip-grid">
-                <div className="slip-bagian">
-                    <h3>Pendapatan</h3>
-                    <div><span>Gaji Pokok</span><span>{formatRupiah(slip.gaji_pokok)}</span></div>
-                    {isDokter && (
-                        <div>
-                            <span>
-                                Komisi {KOMISI_DOKTER_PERSEN}%
-                                <small> ({slip.kasus || 0} kasus · omzet {formatRupiah(slip.omzet || 0)})</small>
-                            </span>
-                            <span>{formatRupiah(slip.komisi)}</span>
-                        </div>
-                    )}
-                    <div><span>Bonus</span><span>{formatRupiah(slip.bonus)}</span></div>
-                    <div className="slip-subtotal"><span>Total Pendapatan</span><strong>{formatRupiah(totalPendapatan)}</strong></div>
-                </div>
-
-                <div className="slip-bagian">
-                    <h3>Potongan</h3>
-                    <div><span>Potongan</span><span>{formatRupiah(slip.potongan)}</span></div>
-                    <div className="slip-subtotal"><span>Total Potongan</span><strong>{formatRupiah(slip.potongan)}</strong></div>
-                </div>
-            </div>
+            <RincianGaji data={slip} />
 
             <div className="slip-bersih">
-                <span>Gaji Bersih Diterima</span>
+                <span>Total Gaji Diterima</span>
                 <strong>{formatRupiah(slip.total)}</strong>
             </div>
 
+            {slip.rincian_omzet.length > 0 && <RincianOmzet daftar={slip.rincian_omzet} />}
+
             {slip.catatan && <p className="slip-catatan">Catatan: {slip.catatan}</p>}
             <small className="slip-status">
-                Belum difinalisasi Super Admin, angka masih bisa berubah. Dicetak {formatTanggal(new Date())}.
+                {pengaturan.final
+                    ? <><FiLock /> Final. Difinalisasi {pengaturan.difinalkan_oleh} pada {formatTanggalJam(pengaturan.difinalkan_pada)}.</>
+                    : 'Belum difinalisasi Super Admin, angka masih bisa berubah.'}
+                {' '}Dicetak {formatTanggal(new Date())}.
             </small>
         </div>
     )

@@ -1,4 +1,4 @@
-import { use, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FiEdit2, FiPlus, FiSearch, FiTrash2, FiX } from 'react-icons/fi'
 import {
     getSemuaLayanan, tambahLayanan, ubahLayanan, ubahStatusLayanan, hapusLayanan, KATEGORI_LAYANAN, KATEGORI_WAJIB_CATATAN,
@@ -134,10 +134,11 @@ function Layanan() {
                             {listTampil.map((l) => (
                                 <tr key={l.id} className={l.aktif ? '' : 'baris-nonaktif'}>
                                     <td className="tebal">{l.nama}</td>
-                                    <td> 
+                                    <td>
                                         <span className="chip-kategori">{l.kategori}</span>
-                                        {l.catatan && <small className="kategori"> . {l.catatan}</small>}
+                                        {l.catatan && <small className="kategori"> · {l.catatan}</small>}
                                     </td>
+                                    <td className="kanan">{formatRupiah(l.harga)}</td>
                                     <td>
                                         <label className="switch" title={l.aktif ? 'Nonaktifkan' : 'Aktifkan'}>
                                             <input type="checkbox" checked={l.aktif} onChange={() => handleToggle(l)} />

@@ -427,12 +427,13 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
 
                 <div className="bagian-form">
                     <h3>Fee</h3>
-                    {fieldFee.length === 0 ? (
+                    {punyaPeran(data, 'khusus') && (
                         <p className="info-bagian">
-                            {punyaPeran(data, 'khusus')
-                                ? 'Finance / Digital Marketing tidak mendapat fee, dan gajinya tidak masuk laporan keuangan.'
-                                : 'Peran ini tidak mendapat fee.'}
+                            Gaji Finance / Digital Marketing tidak masuk laporan keuangan klinik.
                         </p>
+                    )}
+                    {fieldFee.length === 0 ? (
+                        <p className="info-bagian">Peran ini tidak mendapat fee.</p>
                     ) : (
                         <div className="form-row">
                             {fieldFee.map((f) => (

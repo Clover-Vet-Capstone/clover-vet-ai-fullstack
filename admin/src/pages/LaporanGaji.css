@@ -77,3 +77,118 @@
     font-size: 18px;
     color: var(--color-primary);
 }
+
+/* ===== Laporan gaji: periode 26-25, tanggal 1 & 15, finalisasi ===== */
+.gaji-page .page-header p .badge {
+    margin-left: 6px;
+    vertical-align: middle;
+}
+
+.pengaturan-periode {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.pengaturan-isi {
+    flex: 1 1 420px;
+}
+
+.pengaturan-isi .form-row label {
+    margin-bottom: 0;
+}
+
+.pengaturan-aksi {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.pengaturan-aksi small {
+    width: 100%;
+    text-align: right;
+    color: #9a9a9a;
+}
+
+.baris-khusus td {
+    background: #fafafa;
+}
+
+.baris-khusus small {
+    color: #9a9a9a;
+}
+
+/* Rincian dibayar tanggal 1 & 15 (Laporan Gaji + Slip Gaji) */
+.rincian-dua {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.rincian-bagian {
+    background: var(--color-bg);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 14px;
+}
+
+.rincian-judul h3 {
+    font-size: 15px;
+    margin-bottom: 2px;
+}
+
+.rincian-judul small {
+    color: #888;
+}
+
+.rincian-baris {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.rincian-baris > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rincian-baris small {
+    font-size: 12px;
+    color: #888;
+}
+
+.rincian-baris > span:last-child {
+    white-space: nowrap;
+}
+
+.rincian-kosong {
+    color: #9a9a9a;
+    font-size: 13px;
+}
+
+.rincian-total {
+    display: flex;
+    justify-content: space-between;
+    border-top: 1px solid var(--color-border);
+    padding-top: 8px;
+    margin-top: auto;
+}
+
+.slip-rentang {
+    color: #9a9a9a;
+}
+
+@media (max-width: 700px) {
+    .rincian-dua {
+        grid-template-columns: 1fr;
+    }
+}

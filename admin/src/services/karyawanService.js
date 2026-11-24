@@ -39,7 +39,9 @@ export const FIELD_FEE = {
         { key: 'reservasi', label: 'Fee Reservasi', satuan: 'Rp/reservasi' },
         { key: 'rating', label: 'Fee Rating Google Maps', satuan: 'Rp/rating', info: 'Wajib ada bukti foto rating' },
     ],
-    khusus: [],
+    khusus: [
+        { key: 'khusus_nominal', label: 'Fee', satuan: 'Rp/bulan', info: 'Nominal sesuai kesepakatan' },
+    ],
     manajemen: [
         { key: 'manajemen_persen', label: 'Fee Manajemen', satuan: '%', info: 'Dari total laba bersih' },
     ],
@@ -56,6 +58,7 @@ export const FEE_BAWAAN = {
     cukur: 7500,
     reservasi: 5000,
     rating: 5000,
+    khusus_nominal: 0,
     manajemen_persen: 5,
     investasi_persen: 0,
 }

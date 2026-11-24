@@ -4,7 +4,30 @@ import { getDokterAktif, cariKaryawan } from './karyawanService'
 export const STATUS = {
     menunggu_pembayaran: 'Belum Dibayar',
     deposit: 'Deposit',
+    lunas_bersyarat: 'Lunas Bersyarat',
     dibayar: 'Lunas',
+}
+
+export const METODE_BAYAR = {
+    cash: 'Cash',
+    qris: 'QRIS',
+    transfer: 'Transfer',
+    debit_mandiri: 'Debit Mandiri',
+    debit_lain: 'Debit Bank Lain',
+    kartu_kredit: 'Kartu Kredit',
+}
+
+export const PAJAK_METODE = {
+    debit_mandiri: 0.15,
+    debit_lain: 1,
+}
+
+export const KETERANGAN_BAYAR = {
+    dp: 'DP',
+    pelunasan: 'Pelunasan',
+    lunas: 'Lunas',
+    lunas_bersyarat: 'Lunas Bersyarat',
+    penyelesaian_lunas_bersyarat: 'Penyelesaian Lunas Bersyarat',
 }
 
 export const JENIS_HEWAN = ['Kucing', 'Anjing', 'Kelinci', 'Hamster']
@@ -36,11 +59,25 @@ export function hitungTotalDiskon(items) {
     return items.reduce((sum, item) => sum + hitungPotongan(item), 0)
 }
 
-export function statusDariPembayaran(total, jumlahDibayar) {
+export function hitungPajak(jumlah, metode) {
+    return Math.round(Number(jumlah || 0) * (PAJAK_METODE[metode] || 0) / 100)
+}
+
+export function statusDariPembayaran(total, jumlahDibayar, adaBersyarat = false) {
     if (total <= 0) return 'dibayar'
+    if (jumlahDibayar >= total) return 'dibayar'
+    if (adaBersyarat) return 'lunas_bersyarat'
     if (jumlahDibayar <= 0) return 'menunggu_pembayaran'
-    if (jumlahDibayar < total) return 'deposit'
-    return 'dibayar'
+    return 'deposit'
+}
+
+export function tebakKeterangan(tagihan, nominal, bersyarat) {
+    if (tagihan.status === 'lunas_bersyarat') return 'penyelesaian_lunas_bersyarat'
+    const sisa = tagihan.sisa ?? tagihan.total
+    if (nominal >= sisa) {
+        return (tagihan.riwayat_bayar || []).length === 0 ? 'lunas' : 'pelunasan'
+    }
+    return bersyarat ? 'lunas_bersyarat' : 'dp'
 }
 
 export function sudahFinal(tagihan) {
@@ -84,18 +121,32 @@ function buatKodeHewan() {
 }
 
 function rapikanItems(items) {
-    return items.map((item) => ({ ...item, subtotal: hitungSubtotal(item) }))
+    return items.map((item) => ({ ...item, gelombang: item.gelombang || 1, subtotal: hitungSubtotal(item) }))
+}
+
+function buatPembayaran(tagihan, nominal, opsi = {}) {
+    const metode = opsi.metode || 'cash'
+    return {
+        jumlah: nominal,
+        waktu: waktuSekarang(),
+        metode,
+        pajak: hitungPajak(nominal, metode),
+        keterangan: tebakKeterangan(tagihan, nominal, opsi.bersyarat),
+        catatan: (opsi.catatan || '').trim(),
+    }
 }
 
 function hitungUlang(t) {
     const total = hitungTotal(t.items)
     const jumlahDibayar = Math.min(total, t.riwayat_bayar.reduce((sum, b) => sum + b.jumlah, 0))
-    const status = statusDariPembayaran(total, jumlahDibayar)
+    const adaBersyarat = t.riwayat_bayar.some((b) => b.keterangan === 'lunas_bersyarat')
+    const status = statusDariPembayaran(total, jumlahDibayar, adaBersyarat)
     return {
         ...t,
         total,
         total_diskon: hitungTotalDiskon(t.items),
         jumlah_dibayar: jumlahDibayar,
+        total_pajak: t.riwayat_bayar.reduce((sum, b) => sum + (b.pajak || 0), 0),
         sisa: total - jumlahDibayar,
         status,
         paid_at: status === 'dibayar' ? (t.paid_at || waktuSekarang()) : null,
@@ -141,7 +192,7 @@ export function tambahPasien(data) {
         code: buatKodeHewan(),
         patient_no: `PSN-${String(pasienList.length + 1).padStart(3, '0')}`,
         registered_at: new Date().toISOString(),
-        ...data,
+        ...data, 
     }
     pasienList = [...pasienList, pasienBaru]
     return respon(pasienBaru)
@@ -151,11 +202,11 @@ export function createTagihan(data) {
     const pasien = pasienList.find((p) => p.id === data.patient_id)
     const dokter = cariKaryawan(data.dokter_id)
     const tanggal = hariIni()
-    const items = rapikanItems(data.items)
+    const items = rapikanItems(data.items.map((i) => ({ ...i, gelombang: 1 })))
     const total = hitungTotal(items)
     const bayarAwal = Math.min(total, Number(data.bayar_awal || 0))
 
-    const tagihanBaru = hitungUlang({
+    const draft = {
         id: 'T' + Date.now(),
         invoice_no: buatNomorInvoice(tanggal),
         date: tanggal,
@@ -166,10 +217,16 @@ export function createTagihan(data) {
         dokter_id: dokter.id,
         dokter_nama: dokter.nama,
         items,
-        riwayat_bayar: bayarAwal > 0 ? [{ jumlah: bayarAwal, waktu: waktuSekarang() }] : [],
+        riwayat_bayar: [],
+        status: 'menunggu_pembayaran',
+        total,
+        sisa: total,
         paid_at: null,
-    })
-    return respon(simpan(tagihanBaru))
+    }
+    if (bayarAwal > 0) {
+        draft.riwayat_bayar = [buatPembayaran(draft, bayarAwal, { metode: data.metode_bayar_awal })]
+    }
+    return respon(simpan(hitungUlang(draft)))
 }
 
 export function updateTagihan(id, data) {
@@ -177,7 +234,15 @@ export function updateTagihan(id, data) {
     if (!lama) return gagal('Tagihan tidak ditemukan')
     if (sudahFinal(lama)) return gagal('Tagihan sudah lunas (final), tidak bisa diedit')
 
-    const items = rapikanItems(data.items)
+    const gelombangMaks = Math.max(1, ...lama.items.map((i) => i.gelombang || 1))
+    const sudahAdaBayar = lama.riwayat_bayar.length > 0
+    const itemsBaru = data.items.map((item) => {
+        const itemLama = lama.items.find((i) => i.layananId === item.layananId)
+        const gelombang = itemLama ? (itemLama.gelombang || 1) : (sudahAdaBayar ? gelombangMaks + 1 : 1)
+        return { ...item, gelombang }
+    })
+
+    const items = rapikanItems(itemsBaru)
     if (hitungTotal(items) < lama.jumlah_dibayar) {
         return gagal('Total baru lebih kecil dari uang yang sudah dibayar')
     }
@@ -192,23 +257,26 @@ export function updateTagihan(id, data) {
     return respon(simpan(baru))
 }
 
-export function tambahPembayaran(id, jumlah) {
+export function tambahPembayaran(id, jumlah, opsi = {}) {
     const lama = tagihanList.find((t) => t.id === id)
     if (!lama) return gagal('Tagihan tidak ditemukan')
     if (sudahFinal(lama)) return gagal('Tagihan sudah lunas')
 
     const nominal = Math.min(Number(jumlah), lama.sisa)
     if (!(nominal > 0)) return gagal('Jumlah pembayaran tidak valid')
+    if (opsi.bersyarat && nominal < lama.sisa && !(opsi.catatan || '').trim()) {
+        return gagal('Lunas bersyarat wajib diberi catatan syaratnya')
+    }
 
     const baru = hitungUlang({
         ...lama,
-        riwayat_bayar: [...lama.riwayat_bayar, { jumlah: nominal, waktu: waktuSekarang() }],
+        riwayat_bayar: [...lama.riwayat_bayar, buatPembayaran(lama, nominal, opsi)],
     })
     return respon(simpan(baru))
 }
 
-export function tandaiLunas(id) {
+export function tandaiLunas(id, opsi = {}) {
     const t = tagihanList.find((x) => x.id === id)
     if (!t) return gagal('Tagihan tidak ditemukan')
-    return tambahPembayaran(id, t.sisa)
+    return tambahPembayaran(id, t.sisa, opsi)
 }
