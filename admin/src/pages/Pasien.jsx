@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import {
-    FiActivity, FiCalendar, FiHeart, FiMessageCircle, FiPlus, FiSearch,
-    FiUser, FiUsers, FiX,
+    FiActivity, FiBarChart2, FiMessageCircle, FiPlus, FiPlusSquare, FiSearch,
+    FiUser, FiX,
 } from 'react-icons/fi'
+import { MdPets } from 'react-icons/md'
 import { getPasienList, tambahPasien } from '../services/tagihanService'
 import { formatTanggal, noHpValid, normalisasiNoHp } from '../utils/format'
 import './Pasien.css'
@@ -93,6 +93,10 @@ function pemilikKey(pasien) {
     return pasien.owner_phone || pasien.owner_name?.toLowerCase() || pasien.id
 }
 
+function formatNamaDokter(nama) {
+    return nama?.replace(/^\s*drh\./i, 'drh.')
+}
+
 function kodePasien(pasien, index) {
     return pasien.patient_no || pasien.patient_code || `PSN-${String(index + 1).padStart(3, '0')}`
 }
@@ -105,7 +109,6 @@ function isBulanIni(tanggal) {
 }
 
 function Pasien() {
-    const navigate = useNavigate()
     const [pasienTersimpan, setPasienTersimpan] = useState([])
     const [keyword, setKeyword] = useState('')
     const [filterSpesies, setFilterSpesies] = useState('Semua')
@@ -182,10 +185,10 @@ function Pasien() {
             )}
 
             <section className="pasien-summary" aria-label="Ringkasan pasien">
-                <Summary icon={<FiHeart />} label="Total Pasien" value={`${ringkasan.total} ekor`} />
-                <Summary icon={<FiUsers />} label="Total Pemilik" value={`${ringkasan.pemilik} pemilik`} />
-                <Summary icon={<FiUser />} label="Pasien Baru Bulan Ini" value={`${ringkasan.baru} pasien`} />
-                <Summary icon={<FiActivity />} label="Pasien Belum Steril" value={`${ringkasan.belumSteril} ekor`} />
+                <Summary icon={<MdPets />} label="Total Pasien" value={`${ringkasan.total} ekor`} />
+                <Summary icon={<FiUser />} label="Total Pemilik" value={`${ringkasan.pemilik} pemilik`} />
+                <Summary icon={<FiBarChart2 />} label="Pasien Baru Bulan Ini" value={`${ringkasan.baru} pasien`} />
+                <Summary icon={<FiPlusSquare />} label="Pasien Belum Steril" value={`${ringkasan.belumSteril} ekor`} />
             </section>
 
             <section className="pasien-directory">
@@ -221,7 +224,7 @@ function Pasien() {
                                 <th>Nama Hewan & Spesies</th>
                                 <th>Usia & Berat</th>
                                 <th>Pemilik & Kontak</th>
-                                <th>Status Preventif</th>
+                                <th>Status Steril</th>
                                 <th>Kunjungan Terakhir</th>
                                 <th>Aksi</th>
                             </tr>
@@ -255,7 +258,11 @@ function Pasien() {
                                                 {pasien.owner_phone || 'No. HP belum dicatat'}
                                             </a>
                                         </td>
-                                        <td><Preventif pasien={pasien} /></td>
+                                        <td>
+                                            <span className={pasien.sterilized ? 'pasien-verified' : 'pasien-unverified'}>
+                                                {pasien.sterilized ? 'Sudah Steril' : 'Belum Steril'}
+                                            </span>
+                                        </td>
                                         <td>{pasien.last_visit ? formatTanggal(pasien.last_visit) : 'Belum ada kunjungan'}</td>
                                         <td>
                                             <button className="pasien-outline" onClick={() => setDetail(pasien)}>Detail</button>
@@ -280,8 +287,6 @@ function Pasien() {
                     pasien={detail}
                     kode={kodePasien(detail, pasienList.findIndex((pasien) => pasien.id === detail.id))}
                     onClose={() => setDetail(null)}
-                    onBooking={() => navigate('/booking', { state: { pasienId: detail.id } })}
-                    onRekamMedis={() => navigate('/rekam-medis', { state: { pasienId: detail.id } })}
                 />
             )}
         </div>
@@ -291,8 +296,10 @@ function Pasien() {
 function Summary({ icon, label, value }) {
     return (
         <article className="pasien-summary-card">
-            <span className="pasien-summary-icon">{icon}</span>
-            <span>{label}</span>
+            <div className="pasien-summary-heading">
+                <span>{label}</span>
+                <span className="pasien-summary-icon">{icon}</span>
+            </div>
             <strong>{value}</strong>
         </article>
     )
@@ -301,19 +308,6 @@ function Summary({ icon, label, value }) {
 function SpeciesBadge({ species }) {
     const kelas = species === 'Kucing' ? 'kucing' : species === 'Anjing' ? 'anjing' : 'lainnya'
     return <span className={`pasien-species ${kelas}`}>{species || 'Lainnya'}</span>
-}
-
-function Preventif({ pasien }) {
-    const vaksin = pasien.vaccinated || pasien.vaccine_status === 'aktif'
-    const steril = pasien.sterilized
-    return (
-        <div className="pasien-preventif">
-            {vaksin
-                ? <span className="pasien-verified">Vaksin ✓</span>
-                : <span className="pasien-unverified">Belum Vaksin</span>}
-            {steril && <span className="pasien-verified">Steril ✓</span>}
-        </div>
-    )
 }
 
 function OverlayDrawer({ title, subtitle, onClose, children, className = '' }) {
@@ -354,6 +348,14 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
         })
         return [...unik.entries()]
     }, [pasienList])
+    const tanggalKunjunganTerakhir = pasienList
+        .filter((pasien) => pemilikKey(pasien) === pemilikTerpilih)
+        .flatMap((pasien) => [
+            pasien.last_visit,
+            ...(Array.isArray(pasien.medical_history) ? pasien.medical_history.map((record) => record.date) : []),
+        ])
+        .filter(Boolean)
+        .sort((a, b) => new Date(b) - new Date(a))[0]
 
     function ubah(field, value) {
         setData((sebelumnya) => ({ ...sebelumnya, [field]: value }))
@@ -362,15 +364,13 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
     function pilihPemilik(key) {
         setPemilikTerpilih(key)
         const pemilik = pemilikList.find(([id]) => id === key)?.[1]
-        if (pemilik) {
-            setData((sebelumnya) => ({
-                ...sebelumnya,
-                owner_name: pemilik.owner_name || '',
-                owner_phone: pemilik.owner_phone || '',
-                owner_email: pemilik.owner_email || '',
-                owner_address: pemilik.owner_address || '',
-            }))
-        }
+        setData((sebelumnya) => ({
+            ...sebelumnya,
+            owner_name: pemilik?.owner_name || '',
+            owner_phone: pemilik?.owner_phone || '',
+            owner_email: pemilik?.owner_email || '',
+            owner_address: pemilik?.owner_address || '',
+        }))
     }
 
     async function submit(event) {
@@ -414,31 +414,32 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                         </div>
                         <div className="pasien-mode-toggle" role="group" aria-label="Mode pemilik">
                             <button type="button" className={modePemilik === 'baru' ? 'aktif' : ''} onClick={() => setModePemilik('baru')}>Pemilik Baru</button>
-                            <button type="button" className={modePemilik === 'terdaftar' ? 'aktif' : ''} onClick={() => setModePemilik('terdaftar')}>Pilih Pemilik Terdaftar</button>
+                            <button type="button" className={modePemilik === 'terdaftar' ? 'aktif' : ''} onClick={() => setModePemilik('terdaftar')}>Pemilik Terdaftar</button>
                         </div>
-                        {modePemilik === 'terdaftar' && (
-                            <label className="pasien-field">
-                                Pilih Pemilik
-                                <select value={pemilikTerpilih} onChange={(event) => pilihPemilik(event.target.value)} required>
-                                    <option value="">Pilih pemilik terdaftar</option>
-                                    {pemilikList.map(([key, pemilik]) => (
-                                        <option key={key} value={key}>{pemilik.owner_name} · {pemilik.owner_phone}</option>
-                                    ))}
-                                </select>
-                            </label>
-                        )}
-                        <div className="pasien-form-grid">
-                            <label className="pasien-field">
+                        <div className="pasien-owner-last-visit">
+                            <span>Kunjungan Terakhir</span>
+                            <strong>{tanggalKunjunganTerakhir ? formatTanggal(tanggalKunjunganTerakhir) : 'Belum ada kunjungan'}</strong>
+                        </div>
+                        <div className="pasien-form-grid pasien-owner-fields">
+                            <label className="pasien-field pasien-owner-name">
                                 Nama Lengkap Pemilik *
-                                <input
-                                    value={data.owner_name}
-                                    onChange={(event) => ubah('owner_name', event.target.value)}
-                                    placeholder="Nama pemilik"
-                                    required
-                                    readOnly={modePemilik === 'terdaftar'}
-                                />
+                                {modePemilik === 'terdaftar' ? (
+                                    <select value={pemilikTerpilih} onChange={(event) => pilihPemilik(event.target.value)} required>
+                                        <option value="">Pilih pemilik terdaftar</option>
+                                        {pemilikList.map(([key, pemilik]) => (
+                                            <option key={key} value={key}>{pemilik.owner_name}</option>
+                                        ))}
+                                    </select>
+                                ) : (
+                                    <input
+                                        value={data.owner_name}
+                                        onChange={(event) => ubah('owner_name', event.target.value)}
+                                        placeholder="Nama pemilik"
+                                        required
+                                    />
+                                )}
                             </label>
-                            <label className="pasien-field">
+                            <label className="pasien-field pasien-owner-phone">
                                 Nomor WhatsApp / HP *
                                 <input
                                     type="tel"
@@ -449,7 +450,7 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                                     readOnly={modePemilik === 'terdaftar'}
                                 />
                             </label>
-                            <label className="pasien-field">
+                            <label className="pasien-field pasien-owner-email">
                                 Email
                                 <input
                                     type="email"
@@ -459,11 +460,11 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                                     readOnly={modePemilik === 'terdaftar'}
                                 />
                             </label>
+                            <label className="pasien-field pasien-owner-address">
+                                Alamat Singkat
+                                <input type="text" value={data.owner_address} onChange={(event) => ubah('owner_address', event.target.value)} placeholder="Alamat pemilik (opsional)" readOnly={modePemilik === 'terdaftar'} />
+                            </label>
                         </div>
-                        <label className="pasien-field">
-                            Alamat Singkat
-                            <textarea rows="2" value={data.owner_address} onChange={(event) => ubah('owner_address', event.target.value)} placeholder="Alamat pemilik (opsional)" readOnly={modePemilik === 'terdaftar'} />
-                        </label>
                     </section>
 
                     <section className="pasien-form-section">
@@ -471,46 +472,50 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                             <span className="pasien-section-number">02</span>
                             <div><h3>Profil Hewan</h3><p>Identitas dasar dan kondisi medis pasien</p></div>
                         </div>
-                        <label className="pasien-field">
-                            Nama Hewan *
-                            <input value={data.name} onChange={(event) => ubah('name', event.target.value)} placeholder="Nama hewan" required />
-                        </label>
-                        <div className="pasien-form-grid">
-                            <label className="pasien-field">
-                                Spesies *
-                                <select value={data.species} onChange={(event) => ubah('species', event.target.value)}>
-                                    <option>Kucing</option><option>Anjing</option><option>Kelinci</option><option>Hamster</option><option>Burung</option><option>Lainnya</option>
-                                </select>
-                            </label>
-                            <label className="pasien-field">
-                                Ras / Breed
-                                <input value={data.breed} onChange={(event) => ubah('breed', event.target.value)} placeholder="Contoh: Domestik" />
-                            </label>
-                        </div>
-                        <div className="pasien-form-grid">
-                            <label className="pasien-field">
-                                Jenis Kelamin
-                                <select value={data.sex} onChange={(event) => ubah('sex', event.target.value)}>
-                                    <option>Betina</option><option>Jantan</option>
-                                </select>
-                            </label>
-                            <label className="pasien-field">
-                                Tanggal Lahir
-                                <input type="date" value={data.birth_date} onChange={(event) => ubah('birth_date', event.target.value)} />
-                            </label>
-                        </div>
-                        <div className="pasien-form-grid">
-                            <label className="pasien-field">
-                                Berat Badan Awal (kg)
-                                <input type="number" min="0" step="0.01" value={data.weight} onChange={(event) => ubah('weight', event.target.value)} placeholder="Contoh: 4.2" />
-                            </label>
-                            <label className="pasien-field">
-                                Warna / Ciri Khusus
-                                <input value={data.color} onChange={(event) => ubah('color', event.target.value)} placeholder="Contoh: Putih abu-abu" />
-                            </label>
-                        </div>
-                        <div className="pasien-checks">
-                            <label><input type="checkbox" checked={data.sterilized} onChange={(event) => ubah('sterilized', event.target.checked)} /> Sudah Steril</label>
+                        <div className="pasien-form-grid pasien-pet-fields">
+                            <div className="pasien-pet-column">
+                                <label className="pasien-field">
+                                    Nama Hewan *
+                                    <input value={data.name} onChange={(event) => ubah('name', event.target.value)} placeholder="Nama hewan" required />
+                                </label>
+                                <label className="pasien-field">
+                                    Spesies *
+                                    <select value={data.species} onChange={(event) => ubah('species', event.target.value)}>
+                                        <option>Kucing</option><option>Anjing</option><option>Kelinci</option><option>Hamster</option><option>Burung</option><option>Lainnya</option>
+                                    </select>
+                                </label>
+                                <label className="pasien-field">
+                                    Jenis Kelamin
+                                    <select value={data.sex} onChange={(event) => ubah('sex', event.target.value)}>
+                                        <option>Betina</option><option>Jantan</option>
+                                    </select>
+                                </label>
+                                <label className="pasien-field">
+                                    Steril
+                                    <select value={data.sterilized ? 'true' : 'false'} onChange={(event) => ubah('sterilized', event.target.value === 'true')}>
+                                        <option value="false">Belum Steril</option>
+                                        <option value="true">Sudah Steril</option>
+                                    </select>
+                                </label>
+                            </div>
+                            <div className="pasien-pet-column">
+                                <label className="pasien-field">
+                                    Tanggal Lahir
+                                    <input type="date" value={data.birth_date} onChange={(event) => ubah('birth_date', event.target.value)} />
+                                </label>
+                                <label className="pasien-field">
+                                    Berat Badan Awal (kg)
+                                    <input type="number" min="0" step="0.01" value={data.weight} onChange={(event) => ubah('weight', event.target.value)} placeholder="Contoh: 4.2" />
+                                </label>
+                                <label className="pasien-field">
+                                    Ras / Breed
+                                    <input value={data.breed} onChange={(event) => ubah('breed', event.target.value)} placeholder="Contoh: Domestik" />
+                                </label>
+                                <label className="pasien-field">
+                                    Ciri Khusus
+                                    <input value={data.color} onChange={(event) => ubah('color', event.target.value)} placeholder="Contoh: Putih abu-abu" />
+                                </label>
+                            </div>
                         </div>
                         <label className="pasien-field">
                             Riwayat Alergi / Catatan Khusus
@@ -530,7 +535,7 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
     )
 }
 
-function DetailPasien({ pasien, kode, onClose, onBooking, onRekamMedis }) {
+function DetailPasien({ pasien, kode, onClose }) {
     const [tab, setTab] = useState('medis')
     const riwayatMedis = pasien.medical_history || []
     const riwayatAktivitas = pasien.activity_history || []
@@ -545,13 +550,11 @@ function DetailPasien({ pasien, kode, onClose, onBooking, onRekamMedis }) {
                     <div className="pasien-profile-main">
                         <div className="pasien-profile-title">
                             <div><h3>{pasien.name}</h3><span>{kode}</span></div>
-                            <SpeciesBadge species={pasien.species} />
+                            <span className={pasien.sterilized ? 'pasien-verified' : 'pasien-unverified'}>
+                                {pasien.sterilized ? 'Sudah Steril' : 'Belum Steril'}
+                            </span>
                         </div>
-                        <p>{pasien.breed || 'Ras belum dicatat'} · {pasien.sex || 'Jenis kelamin belum dicatat'}</p>
-                        <div className="pasien-profile-actions">
-                            <button className="pasien-outline" onClick={onBooking}><FiCalendar /> Buat Booking</button>
-                            <button className="pasien-primary" onClick={onRekamMedis}><FiPlus /> Rekam Medis</button>
-                        </div>
+                        <p>{pasien.species || 'Lainnya'} · {pasien.breed || 'Ras belum dicatat'} · {pasien.sex || 'Jenis kelamin belum dicatat'}</p>
                     </div>
                 </section>
 
@@ -564,13 +567,21 @@ function DetailPasien({ pasien, kode, onClose, onBooking, onRekamMedis }) {
 
                 <section className="pasien-vitals-grid">
                     <div><span>Pemilik</span><strong>{pasien.owner_name}</strong></div>
-                    <div><span>Usia</span><strong>{umur}</strong></div>
-                    <div><span>Berat terakhir</span><strong>{pasien.weight ? `${pasien.weight} kg` : 'Belum dicatat'}</strong></div>
                     <div>
                         <span>WhatsApp</span>
-                        <a href={`https://wa.me/${hpWhatsApp}`} target="_blank" rel="noreferrer"><FiMessageCircle /> {pasien.owner_phone}</a>
+                        {pasien.owner_phone
+                            ? <a href={`https://wa.me/${hpWhatsApp}`} target="_blank" rel="noreferrer"><FiMessageCircle /> {pasien.owner_phone}</a>
+                            : <strong>Belum dicatat</strong>}
                     </div>
-                    <div><span>Sterilisasi</span><strong className={pasien.sterilized ? 'status-baik' : 'status-netral'}>{pasien.sterilized ? 'Sudah steril' : 'Belum steril'}</strong></div>
+                    <div>
+                        <span>Email</span>
+                        {pasien.owner_email
+                            ? <a href={`mailto:${pasien.owner_email}`}>{pasien.owner_email}</a>
+                            : <strong>Belum dicatat</strong>}
+                    </div>
+                    <div><span>Alamat</span><strong>{pasien.owner_address || 'Belum dicatat'}</strong></div>
+                    <div><span>Berat terakhir</span><strong>{pasien.weight ? `${pasien.weight} kg` : 'Belum dicatat'}</strong></div>
+                    <div><span>Usia</span><strong>{umur}</strong></div>
                 </section>
 
                 <div className="pasien-tabs" role="tablist" aria-label="Riwayat pasien">
@@ -582,7 +593,7 @@ function DetailPasien({ pasien, kode, onClose, onBooking, onRekamMedis }) {
                         {riwayatMedis.length ? riwayatMedis.map((record, index) => (
                             <article className="pasien-history-item" key={`${record.date}-${index}`}>
                                 <span className="pasien-history-dot" />
-                                <div><time>{formatTanggal(record.date)}</time><strong>{record.diagnosis}</strong><p>{record.complaint}</p><small>{record.doctor}</small></div>
+                                <div><time>{formatTanggal(record.date)}</time><strong>{record.diagnosis}</strong><p>{record.complaint}</p><small>{formatNamaDokter(record.doctor)}</small></div>
                             </article>
                         )) : <p className="pasien-history-empty">Belum ada riwayat rekam medis untuk pasien ini.</p>}
                     </section>
