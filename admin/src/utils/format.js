@@ -10,6 +10,11 @@ export function formatTanggal(tanggal) {
     })
 }
 
+export function formatTanggalInput(tanggal) {
+    const cocok = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tanggal || '')
+    return cocok ? `${cocok[3]}/${cocok[2]}/${cocok[1]}` : 'dd/mm/yyyy'
+}
+
 export function formatTanggalJam(waktu) {
     return new Date(waktu).toLocaleString('id-ID', {
         day: 'numeric',

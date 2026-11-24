@@ -4,6 +4,7 @@ import {
     FiUser, FiX,
 } from 'react-icons/fi'
 import { MdPets } from 'react-icons/md'
+import LocalizedDateInput from '../components/LocalizedDateInput'
 import { getPasienList, tambahPasien } from '../services/tagihanService'
 import { formatTanggal, noHpValid, normalisasiNoHp } from '../utils/format'
 import './Pasien.css'
@@ -69,9 +70,9 @@ const DATA_CONTOH = [
 
 const FILTER_SPESIES = ['Semua', 'Kucing', 'Anjing', 'Lainnya']
 const FORM_AWAL = {
-    owner_name: '', owner_phone: '', owner_email: '', owner_address: '', name: '', species: 'Kucing',
-    breed: '', sex: 'Betina', birth_date: '', weight: '', color: '',
-    sterilized: false, allergy: '',
+    owner_name: '', owner_phone: '', owner_email: '', owner_address: '', name: '', species: '',
+    breed: '', sex: '', birth_date: '', weight: '', color: '',
+    sterilized: '', allergy: '',
 }
 
 function usiaPasien(tanggalLahir) {
@@ -480,19 +481,33 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                                 </label>
                                 <label className="pasien-field">
                                     Spesies *
-                                    <select value={data.species} onChange={(event) => ubah('species', event.target.value)}>
-                                        <option>Kucing</option><option>Anjing</option><option>Kelinci</option><option>Hamster</option><option>Burung</option><option>Lainnya</option>
+                                    <select value={data.species} onChange={(event) => ubah('species', event.target.value)} required>
+                                        <option value="" disabled>Pilih spesies</option>
+                                        <optgroup label="Kucing"><option value="Kucing">Kucing</option></optgroup>
+                                        <optgroup label="Anjing"><option value="Anjing">Anjing</option></optgroup>
+                                        <optgroup label="Lainnya">
+                                            <option value="Kelinci">Kelinci</option>
+                                            <option value="Hamster">Hamster</option>
+                                            <option value="Lainnya">Lainnya</option>
+                                        </optgroup>
                                     </select>
                                 </label>
                                 <label className="pasien-field">
-                                    Jenis Kelamin
-                                    <select value={data.sex} onChange={(event) => ubah('sex', event.target.value)}>
-                                        <option>Betina</option><option>Jantan</option>
+                                    Jenis Kelamin *
+                                    <select value={data.sex} onChange={(event) => ubah('sex', event.target.value)} required>
+                                        <option value="" disabled>Pilih jenis kelamin</option>
+                                        <option value="Betina">Betina</option>
+                                        <option value="Jantan">Jantan</option>
                                     </select>
                                 </label>
                                 <label className="pasien-field">
-                                    Steril
-                                    <select value={data.sterilized ? 'true' : 'false'} onChange={(event) => ubah('sterilized', event.target.value === 'true')}>
+                                    Steril *
+                                    <select
+                                        value={data.sterilized === '' ? '' : data.sterilized ? 'true' : 'false'}
+                                        onChange={(event) => ubah('sterilized', event.target.value === 'true')}
+                                        required
+                                    >
+                                        <option value="" disabled>Pilih sterilisasi</option>
                                         <option value="false">Belum Steril</option>
                                         <option value="true">Sudah Steril</option>
                                     </select>
@@ -501,7 +516,12 @@ function TambahPasienDrawer({ pasienList, onClose, onSave }) {
                             <div className="pasien-pet-column">
                                 <label className="pasien-field">
                                     Tanggal Lahir
-                                    <input type="date" value={data.birth_date} onChange={(event) => ubah('birth_date', event.target.value)} />
+                                    <LocalizedDateInput
+                                        className="pasien-date-input"
+                                        value={data.birth_date}
+                                        onChange={(value) => ubah('birth_date', value)}
+                                        ariaLabel="Tanggal lahir"
+                                    />
                                 </label>
                                 <label className="pasien-field">
                                     Berat Badan Awal (kg)
