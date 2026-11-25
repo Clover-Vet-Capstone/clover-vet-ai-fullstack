@@ -4,6 +4,7 @@ import {
     FiUser, FiX,
 } from 'react-icons/fi'
 import { MdPets } from 'react-icons/md'
+import { useLocation, useNavigate } from 'react-router-dom'
 import LocalizedDateInput from '../components/LocalizedDateInput'
 import { getPasienList, tambahPasien } from '../services/tagihanService'
 import { formatTanggal, noHpValid, normalisasiNoHp } from '../utils/format'
@@ -110,13 +111,22 @@ function isBulanIni(tanggal) {
 }
 
 function Pasien() {
+    const location = useLocation()
+    const navigate = useNavigate()
+    const patientNo = location.state?.patientNo
     const [pasienTersimpan, setPasienTersimpan] = useState([])
     const [keyword, setKeyword] = useState('')
     const [filterSpesies, setFilterSpesies] = useState('Semua')
-    const [detail, setDetail] = useState(null)
+    const [detail, setDetail] = useState(() => DATA_CONTOH.find((item) =>
+        item.id === patientNo || item.patient_no === patientNo || item.patient_code === patientNo
+    ) || null)
     const [tambahTerbuka, setTambahTerbuka] = useState(false)
     const [pesan, setPesan] = useState('')
     const pasienList = useMemo(() => [...DATA_CONTOH, ...pasienTersimpan], [pasienTersimpan])
+
+    useEffect(() => {
+        if (patientNo) navigate(location.pathname, { replace: true, state: null })
+    }, [location.pathname, navigate, patientNo])
 
     useEffect(() => {
         let aktif = true
