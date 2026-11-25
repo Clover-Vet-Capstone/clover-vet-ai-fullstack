@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from 'react'
 import { FiEdit2, FiPlus, FiSearch, FiUserCheck, FiUserX, FiX } from 'react-icons/fi'
 import {
     getSemuaKaryawan, tambahKaryawan, ubahKaryawan, nonaktifkanKaryawan, aktifkanKaryawan,
-    PERAN, HAK_AKSES, aksesBawaan,
+    PERAN, HAK_AKSES, FIELD_FEE, FEE_BAWAAN, aksesBawaan, semuaPeran, punyaPeran,
 } from '../services/karyawanService'
 import { formatRupiah, formatTanggal, normalisasiNoHp, noHpValid } from '../utils/format'
+import LocalizedDateInput from '../components/LocalizedDateInput'
 import './Tagihan.css'
 import './Manajemen.css'
 
@@ -28,8 +29,9 @@ function bulanIni(tanggal) {
 }
 
 const FORM_KOSONG = {
-    nama: '', peran: 'dokter', hak_akses: 'dokter', email: '', no_hp: '',
-    tanggal_masuk: hariIni(), gaji_pokok: '',
+    nama: '', peran: 'dokter', peran_tambahan: [], hak_akses: 'dokter', email: '', no_hp: '',
+    tanggal_masuk: hariIni(), gaji_pokok: '', uang_mesh: '', lembur_per_jam: '',
+    fee: { ...FEE_BAWAAN },
 }
 
 function Karyawan() {
@@ -54,8 +56,8 @@ function Karyawan() {
         const aktif = list.filter((k) => k.aktif)
         return {
             aktif: aktif.length,
-            dokterAktif: aktif.filter((k) => k.peran === 'dokter').length,
-            dokterNonaktif: list.filter((k) => k.peran === 'dokter' && !k.aktif).length,
+            dokterAktif: aktif.filter((k) => punyaPeran(k, 'dokter')).length,
+            dokterNonaktif: list.filter((k) => punyaPeran(k, 'dokter') && !k.aktif).length,
             masuk: list.filter((k) => bulanIni(k.tanggal_masuk)).length,
             keluar: list.filter((k) => bulanIni(k.tanggal_keluar)).length,
         }
@@ -66,7 +68,7 @@ function Karyawan() {
             const kata = keyword.toLowerCase()
             const cocokKata = k.nama.toLowerCase().includes(kata) || k.email.toLowerCase().includes(kata)
             const cocokStatus = filterStatus === 'semua' || (filterStatus === 'aktif' ? k.aktif : !k.aktif)
-            const cocokPeran = filterPeran === 'semua' || k.peran === filterPeran
+            const cocokPeran = filterPeran === 'semua' || punyaPeran(k, filterPeran)
             return cocokKata && cocokStatus && cocokPeran
         })
         .sort((a, b) => Number(b.aktif) - Number(a.aktif) || a.nama.localeCompare(b.nama))
@@ -201,7 +203,13 @@ function Karyawan() {
                                         <div className="tebal">{k.nama}</div>
                                         <small>{k.email}</small>
                                     </td>
-                                    <td><span className={`chip-kategori ${k.peran === 'dokter' ? '' : 'chip-abu'}`}>{PERAN[k.peran]}</span></td>
+                                    <td>
+                                        <div className="chip-list">
+                                            {semuaPeran(k).map((p, i) => (
+                                                <span key={p} className={`chip-kategori ${i === 0 ? '' : 'chip-abu'}`}>{PERAN[p]}</span>
+                                            ))}
+                                        </div>
+                                    </td>
                                     <td>{HAK_AKSES[k.hak_akses]}</td>
                                     <td>{formatTanggal(k.tanggal_masuk)}</td>
                                     <td>{k.tanggal_keluar ? formatTanggal(k.tanggal_keluar) : '-'}</td>
@@ -254,18 +262,44 @@ function Karyawan() {
 
 function FormKaryawan({ awal, onClose, onSimpan }) {
     const modeEdit = Boolean(awal.id)
-    const [data, setData] = useState({ ...awal, gaji_pokok: awal.gaji_pokok === '' ? '' : String(awal.gaji_pokok) })
+    const [data, setData] = useState({
+        ...awal,
+        peran_tambahan: awal.peran_tambahan || [],
+        gaji_pokok: teksAngka(awal.gaji_pokok),
+        uang_mesh: teksAngka(awal.uang_mesh),
+        lembur_per_jam: teksAngka(awal.lembur_per_jam),
+        fee: { ...FEE_BAWAAN, ...(awal.fee || {}) },
+    })
     const [aksesDiubah, setAksesDiubah] = useState(modeEdit)
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
 
+    const perannya = semuaPeran(data)
+    const fieldFee = perannya.flatMap((p) => FIELD_FEE[p] || [])
+
     function ubah(field, value) {
         setData((prev) => {
             const baru = { ...prev, [field]: value }
-            if (field === 'peran' && !aksesDiubah) baru.hak_akses = aksesBawaan(value)
+            if (field === 'peran') {
+                baru.peran_tambahan = prev.peran_tambahan.filter((p) => p !== value)
+                if (!aksesDiubah) baru.hak_akses = aksesBawaan(value)
+            }
             return baru
         })
         if (field === 'hak_akses') setAksesDiubah(true)
+    }
+
+    function togglePeranTambahan(peran) {
+        setData((prev) => ({
+            ...prev,
+            peran_tambahan: prev.peran_tambahan.includes(peran)
+                ? prev.peran_tambahan.filter((p) => p !== peran)
+                : [...prev.peran_tambahan, peran],
+        }))
+    }
+
+    function ubahFee(key, value) {
+        setData((prev) => ({ ...prev, fee: { ...prev.fee, [key]: value } }))
     }
 
     async function submit(e) {
@@ -275,7 +309,14 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
         const hp = normalisasiNoHp(data.no_hp || '')
         if (!noHpValid(hp)) return setError('No. HP tidak valid. Harus diawali 08 (atau +62) dan berisi 11-13 digit')
         if (!data.tanggal_masuk) return setError('Tanggal masuk wajib diisi')
-        if (Number(data.gaji_pokok) < 0) return setError('Gaji pokok tidak boleh minus')
+        if ([data.gaji_pokok, data.uang_mesh, data.lembur_per_jam].some((n) => Number(n) < 0)) {
+            return setError('Gaji pokok, uang mesh, dan uang lembur tidak boleh minus')
+        }
+        for (const f of fieldFee) {
+            const nilai = Number(data.fee[f.key])
+            if (nilai < 0) return setError(`${f.label} tidak boleh minus`)
+            if (f.satuan === '%' && nilai > 100) return setError(`${f.label} maksimal 100%`)
+        }
 
         setMenyimpan(true)
         try {
@@ -297,12 +338,12 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                 <label className="field">
                     Nama Lengkap *
                     <input maxLength={100} value={data.nama} onChange={(e) => ubah('nama', e.target.value)} autoFocus />
-                    {data.peran === 'dokter' && <small>Untuk dokter, tulis dengan gelar, contoh: drh. Indra Permana</small>}
+                    {punyaPeran(data, 'dokter') && <small>Untuk dokter, tulis dengan gelar, contoh: drh. Indra Permana</small>}
                 </label>
 
                 <div className="form-row">
                     <label>
-                        Peran *
+                        Peran Utama *
                         <select value={data.peran} onChange={(e) => ubah('peran', e.target.value)}>
                             {Object.entries(PERAN).map(([value, label]) => (
                                 <option key={value} value={value}>{label}</option>
@@ -319,6 +360,28 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                     </label>
                 </div>
 
+                <div className="field">
+                    Peran Tambahan (kalau merangkap)
+                    <div className="pilihan-peran">
+                        {Object.entries(PERAN)
+                            .filter(([value]) => value !== data.peran)
+                            .map(([value, label]) => {
+                                const dipilih = data.peran_tambahan.includes(value)
+                                return (
+                                    <label key={value} className={dipilih ? 'dipilih' : ''}>
+                                        <input
+                                            type="checkbox"
+                                            checked={dipilih}
+                                            onChange={() => togglePeranTambahan(value)}
+                                        />
+                                        {label}
+                                    </label>
+                                )
+                            })}
+                    </div>
+                    <small>Contoh: dokter yang juga manajemen dan investor</small>
+                </div>
+
                 <div className="form-row">
                     <label>
                         Email (untuk login) *
@@ -330,17 +393,66 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                     </label>
                 </div>
 
-                <div className="form-row">
-                    <label>
-                        Tanggal Masuk *
-                        <input type="date" value={data.tanggal_masuk} onChange={(e) => ubah('tanggal_masuk', e.target.value)} />
-                    </label>
-                    <label>
-                        Gaji Pokok (Rp)
-                        <input type="number" min="0" value={data.gaji_pokok} onChange={(e) => ubah('gaji_pokok', e.target.value)} />
-                    </label>
+                <label className="field">
+                    Tanggal Masuk *
+                    <LocalizedDateInput
+                        className="input-tanggal"
+                        value={data.tanggal_masuk}
+                        onChange={(value) => ubah('tanggal_masuk', value)}
+                        ariaLabel="Tanggal masuk"
+                    />
+                </label>
+
+                <div className="bagian-form">
+                    <h3>Komponen Gaji</h3>
+                    <p className="info-bagian">Walaupun merangkap peran, tetap hanya 1 gaji pokok, 1 uang mesh, dan 1 uang lembur.</p>
+                    <div className="form-row">
+                        <label>
+                            Gaji Pokok (Rp/bulan)
+                            <input type="number" min="0" value={data.gaji_pokok} onChange={(e) => ubah('gaji_pokok', e.target.value)} />
+                            {data.gaji_pokok !== '' && <small>{formatRupiah(data.gaji_pokok)}</small>}
+                        </label>
+                        <label>
+                            Uang Mesh (Rp/bulan)
+                            <input type="number" min="0" value={data.uang_mesh} onChange={(e) => ubah('uang_mesh', e.target.value)} />
+                            {data.uang_mesh !== '' && <small>{formatRupiah(data.uang_mesh)}</small>}
+                        </label>
+                        <label>
+                            Uang Lembur (Rp/jam)
+                            <input type="number" min="0" value={data.lembur_per_jam} onChange={(e) => ubah('lembur_per_jam', e.target.value)} />
+                            {data.lembur_per_jam !== '' && <small>{formatRupiah(data.lembur_per_jam)}</small>}
+                        </label>
+                    </div>
                 </div>
-                {data.gaji_pokok !== '' && <small>Gaji pokok: {formatRupiah(data.gaji_pokok)} / bulan</small>}
+
+                <div className="bagian-form">
+                    <h3>Fee</h3>
+                    {punyaPeran(data, 'khusus') && (
+                        <p className="info-bagian">
+                            Gaji Finance / Digital Marketing tidak masuk laporan keuangan klinik.
+                        </p>
+                    )}
+                    {fieldFee.length === 0 ? (
+                        <p className="info-bagian">Peran ini tidak mendapat fee.</p>
+                    ) : (
+                        <div className="form-row">
+                            {fieldFee.map((f) => (
+                                <label key={f.key}>
+                                    {f.label} ({f.satuan})
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max={f.satuan === '%' ? 100 : undefined}
+                                        step="any"
+                                        value={data.fee[f.key]}
+                                        onChange={(e) => ubahFee(f.key, e.target.value)}
+                                    />
+                                    {f.info && <small>{f.info}</small>}
+                                </label>
+                            ))}
+                        </div>
+                    )}
+                </div>
 
                 {error && <p className="teks-error">{error}</p>}
 
@@ -353,6 +465,10 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
             </form>
         </div>
     )
+}
+
+function teksAngka(nilai) {
+    return nilai === '' || nilai === undefined || nilai === null ? '' : String(nilai)
 }
 
 function ModalKeluar({ karyawan, onClose, onSimpan }) {
@@ -373,12 +489,17 @@ function ModalKeluar({ karyawan, onClose, onSimpan }) {
                 <h2>Nonaktifkan karyawan?</h2>
                 <p>
                     <strong>{karyawan.nama}</strong> tidak bisa login lagi
-                    {karyawan.peran === 'dokter' && ' dan tidak muncul di pilihan dokter saat buat tagihan'}.
+                    {punyaPeran(karyawan, 'dokter') && ' dan tidak muncul di pilihan dokter saat buat tagihan'}.
                     Riwayat tagihan dan gajinya tetap tersimpan.
                 </p>
                 <label className="field field-inline">
                     Tanggal Keluar
-                    <input type="date" value={tanggal} onChange={(e) => { setTanggal(e.target.value); setError('') }} />
+                    <LocalizedDateInput
+                        className="input-tanggal"
+                        value={tanggal}
+                        onChange={(value) => { setTanggal(value); setError('') }}
+                        ariaLabel="Tanggal keluar"
+                    />
                 </label>
                 {error && <p className="teks-error">{error}</p>}
                 <div className="aksi-kanan">

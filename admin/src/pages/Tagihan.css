@@ -704,3 +704,64 @@ small {
         width: 100%;
     }
 }
+
+/* ===== Pembayaran: metode, keterangan, lunas bersyarat ===== */
+.badge-bersyarat {
+    background: #f3e8fb;
+    color: #7a3fa0;
+}
+
+.riwayat-bayar .riwayat-baris {
+    align-items: flex-start;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--color-border);
+}
+
+.riwayat-bayar .riwayat-baris:last-of-type {
+    border-bottom: none;
+}
+
+.riwayat-baris > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.riwayat-baris small {
+    color: #777;
+}
+
+.riwayat-catatan {
+    font-style: italic;
+}
+
+.riwayat-bayar .riwayat-pajak {
+    padding-top: 6px;
+    border-top: 1px solid var(--color-border);
+    color: #777;
+}
+
+.form-bayar .form-row label {
+    margin-bottom: 0;
+}
+
+.cek-bersyarat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.cek-bersyarat input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--color-button);
+}
+
+.info-keterangan {
+    font-size: 13px;
+    color: #555;
+}

@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FiArrowLeft, FiLock, FiPlus, FiTrash2 } from 'react-icons/fi'
 import {
     getPasienList, getLayananList, getDokterList, getTagihan, tambahPasien, createTagihan, updateTagihan,
-    hitungSubtotal, hitungTotal, hitungTotalDiskon, sudahFinal, STATUS, JENIS_HEWAN,
+    hitungSubtotal, hitungTotal, hitungTotalDiskon, hitungPajak, sudahFinal, STATUS, JENIS_HEWAN, METODE_BAYAR,
 } from '../services/tagihanService'
 import { formatRupiah, normalisasiNoHp, noHpValid } from '../utils/format'
 import { StatusBadge } from './Tagihan'
@@ -38,6 +38,7 @@ function TagihanForm() {
     const [items, setItems] = useState([])
     const [modeBayar, setModeBayar] = useState('belum')
     const [jumlahDeposit, setJumlahDeposit] = useState('')
+    const [metodeAwal, setMetodeAwal] = useState('cash')
 
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
@@ -181,6 +182,7 @@ function TagihanForm() {
                     dokter_id: dokterId,
                     items: dataItems,
                     bayar_awal: bayarAwal,
+                    metode_bayar_awal: metodeAwal,
                 })
                 navigate('/tagihan', {
                     state: { pesan: `Tagihan ${hasil.invoice_no} berhasil disimpan (${STATUS[hasil.status]})` },
@@ -358,6 +360,22 @@ function TagihanForm() {
                                             value={jumlahDeposit}
                                             onChange={(e) => setJumlahDeposit(e.target.value)}
                                         />
+                                    </label>
+                                )}
+
+                                {modeBayar !== 'belum' && (
+                                    <label className="field">
+                                        Metode Pembayaran *
+                                        <select value={metodeAwal} onChange={(e) => setMetodeAwal(e.target.value)}>
+                                            {Object.entries(METODE_BAYAR).map(([value, label]) => (
+                                                <option key={value} value={value}>{label}</option>
+                                            ))}
+                                        </select>
+                                        {hitungPajak(modeBayar === 'lunas' ? total : Number(jumlahDeposit || 0), metodeAwal) > 0 && (
+                                            <small>
+                                                Pajak transaksi {formatRupiah(hitungPajak(modeBayar === 'lunas' ? total : Number(jumlahDeposit || 0), metodeAwal))} (ditanggung klinik)
+                                            </small>
+                                        )}
                                     </label>
                                 )}
 
