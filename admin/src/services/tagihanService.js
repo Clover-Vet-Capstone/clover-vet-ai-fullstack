@@ -32,6 +32,13 @@ export const KETERANGAN_BAYAR = {
 
 export const JENIS_HEWAN = ['Kucing', 'Anjing', 'Kelinci', 'Hamster']
 
+export const PASIEN_CONTOH = [
+    { id: 'demo-1', name: 'Mochi', species: 'Kucing', owner_name: 'Rina', owner_phone: '081234567890' },
+    { id: 'demo-2', name: 'Bolu', species: 'Anjing', owner_name: 'Dewi', owner_phone: '081298765432' },
+    { id: 'demo-3', name: 'Oyen', species: 'Kucing', owner_name: 'Andi', owner_phone: '081377766655' },
+    { id: 'demo-4', name: 'Luna', species: 'Kelinci', owner_name: 'Nadia', owner_phone: '081211122233' },
+]
+
 let pasienList = []
 let tagihanList = []
 
@@ -199,7 +206,7 @@ export function tambahPasien(data) {
 }
 
 export function createTagihan(data) {
-    const pasien = pasienList.find((p) => p.id === data.patient_id)
+    const pasien = [...PASIEN_CONTOH, ...pasienList].find((p) => p.id === data.patient_id)
     const dokter = cariKaryawan(data.dokter_id)
     const tanggal = hariIni()
     const items = rapikanItems(data.items.map((i) => ({ ...i, gelombang: 1 })))

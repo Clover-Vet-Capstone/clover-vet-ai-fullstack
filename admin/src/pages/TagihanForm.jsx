@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import { FiArrowLeft, FiLock, FiPlus, FiTrash2 } from 'react-icons/fi'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { FiArrowLeft, FiLock, FiTrash2 } from 'react-icons/fi'
 import {
-    getPasienList, getLayananList, getDokterList, getTagihan, tambahPasien, createTagihan, updateTagihan,
-    hitungSubtotal, hitungTotal, hitungTotalDiskon, hitungPajak, sudahFinal, STATUS, JENIS_HEWAN, METODE_BAYAR,
+    PASIEN_CONTOH, getPasienList, getLayananList, getDokterList, getTagihan, createTagihan, updateTagihan,
+    hitungSubtotal, hitungTotal, hitungTotalDiskon, hitungPajak, sudahFinal, STATUS, METODE_BAYAR,
 } from '../services/tagihanService'
-import { formatRupiah, normalisasiNoHp, noHpValid } from '../utils/format'
+import { formatRupiah } from '../utils/format'
 import { StatusBadge } from './Tagihan'
 import './Tagihan.css'
-
-const PASIEN_KOSONG = { name: '', species: 'Kucing', owner_name: '', owner_phone: '' }
 
 const PILIHAN_BAYAR = [
     { value: 'belum', label: 'Belum Bayar' },
@@ -17,10 +15,24 @@ const PILIHAN_BAYAR = [
     { value: 'lunas', label: 'Langsung Lunas' },
 ]
 
+function buatItemLayanan(layanan) {
+    return {
+        layananId: layanan.id,
+        nama: layanan.nama,
+        kategori: layanan.kategori,
+        harga: layanan.harga,
+        qty: 1,
+        diskon: 0,
+        diskonTipe: '%',
+    }
+}
+
 function TagihanForm() {
     const navigate = useNavigate()
+    const location = useLocation()
     const { id } = useParams()
     const modeEdit = Boolean(id)
+    const bookingDraft = location.state?.bookingDraft
 
     const [pasienList, setPasienList] = useState([])
     const [layananList, setLayananList] = useState([])
@@ -29,13 +41,10 @@ function TagihanForm() {
     const [memuat, setMemuat] = useState(modeEdit)
     const [errorMuat, setErrorMuat] = useState('')
 
-    const [pasienId, setPasienId] = useState('')
+    const [pasienId, setPasienId] = useState(location.state?.pasienId || bookingDraft?.patient?.id || '')
     const [dokterId, setDokterId] = useState('')
-    const [modePasienBaru, setModePasienBaru] = useState(false)
-    const [pasienBaru, setPasienBaru] = useState(PASIEN_KOSONG)
-    const [errorPasien, setErrorPasien] = useState('')
 
-    const [items, setItems] = useState([])
+    const [itemsOverride, setItemsOverride] = useState(null)
     const [modeBayar, setModeBayar] = useState('belum')
     const [jumlahDeposit, setJumlahDeposit] = useState('')
     const [metodeAwal, setMetodeAwal] = useState('cash')
@@ -43,9 +52,18 @@ function TagihanForm() {
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
 
+    const namaLayananBooking = bookingDraft?.service === 'Grooming' ? 'Grooming Basic' : bookingDraft?.service
+    const layananBooking = bookingDraft && layananList.find(
+        (item) => item.nama.toLowerCase() === namaLayananBooking?.toLowerCase()
+    )
+    const errorLayananBooking = bookingDraft && layananList.length > 0 && !layananBooking
+        ? `Layanan booking "${bookingDraft.service}" tidak tersedia di daftar layanan tagihan.`
+        : ''
+    const items = itemsOverride ?? (!modeEdit && layananBooking ? [buatItemLayanan(layananBooking)] : [])
+
     useEffect(() => {
         Promise.all([getPasienList(), getLayananList(), getDokterList()]).then(([pasien, layanan, dokter]) => {
-            setPasienList(pasien)
+            setPasienList([...PASIEN_CONTOH, ...pasien])
             setLayananList(layanan)
             setDokterList(dokter)
         })
@@ -58,7 +76,7 @@ function TagihanForm() {
                 setTagihanLama(t)
                 setPasienId(t.patient_id)
                 setDokterId(t.dokter_id)
-                setItems(t.items.map((item, i) => ({ ...item, layananId: item.layananId || `lama-${i}` })))
+                setItemsOverride(t.items.map((item, i) => ({ ...item, layananId: item.layananId || `lama-${i}` })))
             })
             .catch((err) => setErrorMuat(err.message))
             .finally(() => setMemuat(false))
@@ -74,60 +92,18 @@ function TagihanForm() {
 
         const sudahAda = items.find((i) => i.layananId === layananId)
         if (sudahAda) {
-            setItems(items.map((i) => (i.layananId === layananId ? { ...i, qty: Number(i.qty) + 1 } : i)))
+            setItemsOverride(items.map((i) => (i.layananId === layananId ? { ...i, qty: Number(i.qty) + 1 } : i)))
             return
         }
-        setItems([...items, {
-            layananId: layanan.id,
-            nama: layanan.nama,
-            kategori: layanan.kategori,
-            harga: layanan.harga,
-            qty: 1,
-            diskon: 0,
-            diskonTipe: '%',
-        }])
+        setItemsOverride([...items, buatItemLayanan(layanan)])
     }
 
     function ubahItem(index, field, value) {
-        setItems(items.map((item, i) => (i === index ? { ...item, [field]: value } : item)))
+        setItemsOverride(items.map((item, i) => (i === index ? { ...item, [field]: value } : item)))
     }
 
     function hapusItem(index) {
-        setItems(items.filter((_, i) => i !== index))
-    }
-
-    function ubahPasienBaru(field, value) {
-        setPasienBaru({ ...pasienBaru, [field]: value })
-    }
-
-    async function simpanPasienBaru() {
-        const { name, owner_name, owner_phone } = pasienBaru
-        if (!name.trim() || !owner_name.trim() || !owner_phone.trim()) {
-            setErrorPasien('Lengkapi nama hewan, nama pemilik, dan no. HP')
-            return
-        }
-        const hp = normalisasiNoHp(owner_phone)
-        if (!noHpValid(hp)) {
-            setErrorPasien('No. HP tidak valid. Harus diawali 08 (atau +62) dan berisi 11-13 digit')
-            return
-        }
-        const baru = await tambahPasien({
-            ...pasienBaru,
-            name: name.trim(),
-            owner_name: owner_name.trim(),
-            owner_phone: hp,
-        })
-        setPasienList([...pasienList, baru])
-        setPasienId(baru.id)
-        setPasienBaru(PASIEN_KOSONG)
-        setModePasienBaru(false)
-        setErrorPasien('')
-    }
-
-    function batalPasienBaru() {
-        setPasienBaru(PASIEN_KOSONG)
-        setErrorPasien('')
-        setModePasienBaru(false)
+        setItemsOverride(items.filter((_, i) => i !== index))
     }
 
     function cekDiskon() {
@@ -246,72 +222,19 @@ function TagihanForm() {
                                 <div><span>No. HP</span><span>{tagihanLama.owner_phone}</span></div>
                             </div>
                         ) : (
-                            <>
-                                <label className="field">
-                                    Pilih Pasien *
-                                    <select value={pasienId} onChange={(e) => setPasienId(e.target.value)}>
-                                        <option value="">
-                                            {pasienList.length === 0 ? '-- Belum ada pasien, tambah dulu --' : '-- Pilih pasien --'}
+                            <label className="field">
+                                Pilih Pasien *
+                                <select value={pasienId} onChange={(e) => setPasienId(e.target.value)}>
+                                    <option value="">
+                                        {pasienList.length === 0 ? '-- Belum ada data pasien --' : '-- Pilih pasien --'}
+                                    </option>
+                                    {pasienList.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name} ({p.species}) · {p.owner_name}, {p.owner_phone}
                                         </option>
-                                        {pasienList.map((p) => (
-                                            <option key={p.id} value={p.id}>
-                                                {p.name} ({p.species}) · {p.owner_name}, {p.owner_phone}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </label>
-
-                                {!modePasienBaru ? (
-                                    <button type="button" className="btn-outline btn-icon" onClick={() => setModePasienBaru(true)}>
-                                        <FiPlus /> Tambah Pasien Baru
-                                    </button>
-                                ) : (
-                                    <div className="pasien-baru">
-                                        <div className="form-row">
-                                            <label>
-                                                Nama Hewan
-                                                <input
-                                                    maxLength={50}
-                                                    value={pasienBaru.name}
-                                                    onChange={(e) => ubahPasienBaru('name', e.target.value)}
-                                                />
-                                            </label>
-                                            <label>
-                                                Jenis
-                                                <select
-                                                    value={pasienBaru.species}
-                                                    onChange={(e) => ubahPasienBaru('species', e.target.value)}
-                                                >
-                                                    {JENIS_HEWAN.map((j) => <option key={j}>{j}</option>)}
-                                                </select>
-                                            </label>
-                                        </div>
-                                        <div className="form-row">
-                                            <label>
-                                                Nama Pemilik
-                                                <input
-                                                    maxLength={100}
-                                                    value={pasienBaru.owner_name}
-                                                    onChange={(e) => ubahPasienBaru('owner_name', e.target.value)}
-                                                />
-                                            </label>
-                                            <label>
-                                                No. HP Pemilik
-                                                <input
-                                                    placeholder="08xxxxxxxxxx"
-                                                    value={pasienBaru.owner_phone}
-                                                    onChange={(e) => ubahPasienBaru('owner_phone', e.target.value)}
-                                                />
-                                            </label>
-                                        </div>
-                                        {errorPasien && <p className="teks-error">{errorPasien}</p>}
-                                        <div className="aksi-kanan">
-                                            <button type="button" className="btn-outline" onClick={batalPasienBaru}>Batal</button>
-                                            <button type="button" className="btn-primary btn-kecil" onClick={simpanPasienBaru}>Simpan Pasien</button>
-                                        </div>
-                                    </div>
-                                )}
-                            </>
+                                    ))}
+                                </select>
+                            </label>
                         )}
 
                         <label className="field field-dokter">
@@ -422,6 +345,7 @@ function TagihanForm() {
                             ))}
                         </select>
                     </div>
+                    {errorLayananBooking && <p className="teks-error">{errorLayananBooking}</p>}
 
                     <div className="table-wrap">
                         <table className="tabel tabel-item">

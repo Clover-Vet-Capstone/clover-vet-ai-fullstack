@@ -5,7 +5,7 @@ import {
     FiX,
 } from 'react-icons/fi'
 import LocalizedDateInput from '../components/LocalizedDateInput'
-import { getPasienList } from '../services/tagihanService'
+import { getPasienList, PASIEN_CONTOH } from '../services/tagihanService'
 import { getPenggunaAktif } from '../services/authService'
 import { formatTanggalInput } from '../utils/format'
 import './Booking.css'
@@ -48,17 +48,6 @@ function tanggalLokal(offset = 0) {
 function kodeBooking(tanggal, nomor) {
     return `BKG-${tanggal.slice(0, 4)}${tanggal.slice(5, 7)}-${String(nomor).padStart(3, '0')}`
 }
-
-function buatPasienContoh(id, nama, spesies, pemilik, hp) {
-    return { id, name: nama, species: spesies, owner_name: pemilik, owner_phone: hp }
-}
-
-const PASIEN_CONTOH = [
-    buatPasienContoh('demo-1', 'Mochi', 'Kucing', 'Rina', '081234567890'),
-    buatPasienContoh('demo-2', 'Bolu', 'Anjing', 'Dewi', '081298765432'),
-    buatPasienContoh('demo-3', 'Oyen', 'Kucing', 'Andi', '081377766655'),
-    buatPasienContoh('demo-4', 'Luna', 'Kelinci', 'Nadia', '081211122233'),
-]
 
 function buatBookingContoh() {
     const hariIni = tanggalLokal()
