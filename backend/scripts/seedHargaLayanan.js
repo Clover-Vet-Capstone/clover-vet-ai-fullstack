@@ -24,7 +24,7 @@ function ratakan(json) {
         const harga = it.price ?? it.promo_price ?? it.price_per_km ?? null;
 
         let nama = it.name || s.name;
-        if (it.distance) nama = `${s.name} (${it.distance})`;
+        if (it.distance) nama = it.price_per_km != null ? `${s.name} (${it.distance}, tambahan per km)` : `${s.name} (${it.distance})`;
 
         baris.push({
           kategori: s.category,
@@ -59,22 +59,6 @@ function ratakan(json) {
     }
   }
 
-  // Layanan tanpa harga publik: hanya "Operasi umum"
-  // ("Dokter ke rumah" sudah tercakup di kategori home_visit).
-  for (const s of json.services_without_public_price || []) {
-    if (s.name !== 'Operasi umum') continue;
-    baris.push({
-      kategori: 'operasi_umum',
-      nama: s.name,
-      spesies: s.species,
-      harga: null,
-      harga_normal: null,
-      satuan: null,
-      keterangan_promo: null,
-      catatan: s.response_guidance || null,
-      status: 'perlu_konfirmasi',
-    });
-  }
 
   // Buang duplikat: harga steril "katalog normal" sudah ada sebagai harga_normal
   // pada kategori sterilisasi, dan kateter kucing (barang) sudah ada di kategori sendiri.

@@ -50,8 +50,6 @@ CREATE TABLE layanan (
 CREATE INDEX idx_layanan_kategori ON layanan (kategori_id);
 
 -- ---------- Daftar harga layanan (info untuk chatbot dan dashboard) ----------
--- Terpisah dari tabel layanan (itu keperluan booking + dasar tagihan/gaji).
--- Data awal diisi dari JSON DS lewat scripts/seedHargaLayanan.js
 CREATE TABLE harga_layanan (
   id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   kategori         VARCHAR(50)  NOT NULL CHECK (kategori ~ '^[a-z0-9_]+$'),
@@ -59,16 +57,17 @@ CREATE TABLE harga_layanan (
   spesies          TEXT[]       NOT NULL
                    CHECK (cardinality(spesies) > 0
                           AND spesies <@ ARRAY['kucing','anjing','lainnya']),
-  harga            BIGINT CHECK (harga >= 0),           -- kosong = perlu konfirmasi admin
-  harga_normal     BIGINT CHECK (harga_normal >= 0),    -- harga sebelum promo
-  satuan           VARCHAR(50),                         -- per kunjungan, per malam, per km, dst.
+  harga            BIGINT CHECK (harga >= 0),
+  harga_normal     BIGINT CHECK (harga_normal >= 0),
+  satuan           VARCHAR(50),
   keterangan_promo TEXT,
   catatan          TEXT,
   status           VARCHAR(20)  NOT NULL DEFAULT 'aktif'
                    CHECK (status IN ('aktif','perlu_konfirmasi')),
-  aktif            BOOLEAN      NOT NULL DEFAULT TRUE,  -- FALSE = disembunyikan (pengganti hapus)
+  aktif            BOOLEAN      NOT NULL DEFAULT TRUE,
   dibuat_pada      TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now()
+  diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  CONSTRAINT harga_layanan_unik UNIQUE (kategori, nama, spesies)
 );
 CREATE INDEX idx_harga_layanan_kategori ON harga_layanan (kategori);
 
@@ -352,166 +351,3 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
 
 INSERT INTO dokter (nama) VALUES ('drh. Indra Permana'), ('drh. Syaiful Islam Tzar M. Yahya');
-
--- ============================================================
--- seed_harga_layanan.sql
--- Isi tabel harga_layanan dari clover_vet_services.json
--- (last_reviewed 2026-11-23). Jalankan SETELAH schema.sql, cukup sekali
--- (tabel tidak punya UNIQUE, jadi dijalankan dua kali akan menggandakan data).
--- ============================================================
-
-BEGIN;
-
--- ---------- Konsultasi dan pemeriksaan ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('konsultasi_dan_pemeriksaan', 'Konsultasi dan pemeriksaan dokter', '{kucing,anjing,lainnya}', 55000, 110000, 'per kunjungan',
- 'Diskon 50%. Diskon jasa dokter berlaku selama 3 bulan pertama sesuai ketentuan promo website.',
- 'Pemeriksaan langsung dan konsultasi dengan dokter hewan. Admin perlu memastikan masa promo masih berlaku.', 'aktif'),
-('konsultasi_dan_pemeriksaan', 'Jasa dokter kontrol', '{kucing,anjing,lainnya}', 70000, NULL, 'per kunjungan',
- NULL, 'Biaya jasa dokter untuk kontrol.', 'aktif');
-
--- ---------- Vaksinasi ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('vaksinasi', 'Felocell 3 (Vaksin F3)',      '{kucing}', 235000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Felocell 4 (Vaksin F4)',      '{kucing}', 265000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vaksin Rabies',               '{kucing}', 125000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Felocell 3 + Rabies',         '{kucing}', 335000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Felocell 4 + Rabies',         '{kucing}', 365000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vanguard 5L',                 '{anjing}', 325000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vanguard 5L4CV',              '{anjing}', 395000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vaksin Rabies',               '{anjing}', 125000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vanguard 5L + Rabies',        '{anjing}', 425000, NULL, 'per vaksinasi', NULL, NULL, 'aktif'),
-('vaksinasi', 'Vanguard 5L4CV + Rabies',     '{anjing}', 495000, NULL, 'per vaksinasi', NULL, NULL, 'aktif');
-
--- ---------- Sterilisasi (harga = harga promo, harga_normal = harga sebelum promo) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('sterilisasi', 'Steril kucing jantan', '{kucing}', 210000, 600000, NULL,
- 'Diskon 65%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.', NULL, 'aktif'),
-('sterilisasi', 'Steril kucing betina', '{kucing}', 315000, 900000, NULL,
- 'Diskon 65%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.', NULL, 'aktif'),
-('sterilisasi', 'Steril anjing jantan small breed (<5 kg)', '{anjing}', 570000, 950000, NULL,
- 'Diskon 40%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.', NULL, 'aktif'),
-('sterilisasi', 'Steril anjing betina small breed (<5 kg)', '{anjing}', 900000, 1500000, NULL,
- 'Diskon 40%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.', NULL, 'aktif'),
-('sterilisasi', 'Steril anjing jantan medium breed (5–12 kg)', '{anjing}', 810000, 1350000, NULL,
- 'Diskon 40%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.',
- 'Gunakan batas berat website (5–12 kg), jangan campur dengan batas katalog (5–10 kg).', 'aktif'),
-('sterilisasi', 'Steril anjing betina medium breed (5–12 kg)', '{anjing}', 1200000, 2000000, NULL,
- 'Diskon 40%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.',
- 'Gunakan batas berat website (5–12 kg), jangan campur dengan batas katalog (5–10 kg).', 'aktif'),
-('sterilisasi', 'Steril anjing jantan large breed (>12 kg)', '{anjing}', 1170000, 1950000, NULL,
- 'Diskon 40%. Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.', NULL, 'aktif'),
-('sterilisasi', 'Steril anjing betina large breed (>12 kg)', '{anjing}', NULL, NULL, NULL,
- NULL, 'Harga tidak tercantum pada website maupun katalog. Arahkan pemilik untuk menghubungi admin.', 'perlu_konfirmasi');
-
--- ---------- Grooming ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('grooming', 'Grooming kucing sehat',      '{kucing}', 55000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming kucing kutu',       '{kucing}', 75000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming kucing jamur',      '{kucing}', 75000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming kucing kombinasi',  '{kucing}', 90000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing sehat small breed (<5 kg)',        '{anjing}',  80000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing kutu small breed (<5 kg)',         '{anjing}',  95000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing jamur small breed (<5 kg)',        '{anjing}',  95000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing kombinasi small breed (<5 kg)',    '{anjing}', 110000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing sehat medium breed (5–10 kg)',     '{anjing}', 150000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing kutu medium breed (5–10 kg)',      '{anjing}', 175000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing jamur medium breed (5–10 kg)',     '{anjing}', 175000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif'),
-('grooming', 'Grooming anjing kombinasi medium breed (5–10 kg)', '{anjing}', 200000, NULL, 'per grooming', NULL, 'Gratis vitamin untuk pasien grooming.', 'aktif');
-
--- ---------- Grooming tambahan (anjing) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('grooming_tambahan', 'Gosok gigi',   '{anjing}', 20000, NULL, NULL, NULL, NULL, 'aktif'),
-('grooming_tambahan', 'Lion Cut',     '{anjing}', 95000, NULL, NULL, NULL, NULL, 'aktif'),
-('grooming_tambahan', 'Cukur gimbal', '{anjing}', 55000, NULL, NULL, NULL, NULL, 'aktif'),
-('grooming_tambahan', 'Cukur rapih',  '{anjing}', 88000, NULL, NULL, NULL, NULL, 'aktif');
-
--- ---------- Pet hotel (harga website; harga katalog sengaja tidak dipakai) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('pet_hotel', 'Pet hotel kucing termasuk dry food',        '{kucing}', 65000, NULL, 'per malam', NULL, 'Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.', 'aktif'),
-('pet_hotel', 'Pet hotel kucing membawa pakan sendiri',    '{kucing}', 55000, NULL, 'per malam', NULL, 'Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.', 'aktif'),
-('pet_hotel', 'Pet hotel anjing small breed',              '{anjing}', 95000, NULL, 'per malam', NULL, 'Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.', 'aktif'),
-('pet_hotel', 'Pet hotel anjing medium breed',             '{anjing}', 135000, NULL, 'per malam', NULL, 'Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.', 'aktif'),
-('pet_hotel', 'Pet hotel anjing large breed',              '{anjing}', 175000, NULL, 'per malam', NULL, 'Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.', 'aktif');
-
--- ---------- Rawat inap ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('rawat_inap', 'Rawat inap kucing non-infeksius', '{kucing}', 65000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif'),
-('rawat_inap', 'Rawat inap kucing infeksius',     '{kucing}', 95000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif'),
-('rawat_inap', 'Rawat inap kucing observasi',     '{kucing}', 65000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif'),
-('rawat_inap', 'Rawat inap anjing non-infeksius', '{anjing}', 95000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif'),
-('rawat_inap', 'Rawat inap anjing infeksius',     '{anjing}', 100000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif'),
-('rawat_inap', 'Rawat inap anjing observasi',     '{anjing}', 60000, NULL, 'per malam', NULL, 'Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin.', 'aktif');
-
--- ---------- Home visit ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('home_visit', 'Biaya kunjungan dokter ke rumah (<3 km)',   '{kucing,anjing,lainnya}',  50000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (3–5 km)',  '{kucing,anjing,lainnya}', 100000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (5–10 km)', '{kucing,anjing,lainnya}', 150000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (10–15 km)','{kucing,anjing,lainnya}', 200000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (15–20 km)','{kucing,anjing,lainnya}', 250000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (20–25 km)','{kucing,anjing,lainnya}', 300000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif'),
-('home_visit', 'Biaya kunjungan dokter ke rumah (25–30 km)','{kucing,anjing,lainnya}', 350000, NULL, 'per kunjungan', NULL, 'Biaya pemeriksaan dan obat ditanyakan terpisah kepada admin.', 'aktif');
-
--- ---------- Antar-jemput ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('antar_jemput', 'Antar-jemput hewan (<3 km)', '{kucing,anjing,lainnya}', 0, NULL, NULL, NULL,
- 'Gratis. Hewan dijemput dan diantar kembali oleh tim klinik. Konfirmasi detail jarak dan biaya kepada admin.', 'aktif'),
-('antar_jemput', 'Antar-jemput hewan (>3 km)', '{kucing,anjing,lainnya}', 15000, NULL, 'per km', NULL,
- 'Tambahan Rp15.000 per km. Hewan dijemput dan diantar kembali oleh tim klinik. Konfirmasi detail jarak dan biaya kepada admin.', 'aktif');
-
--- ---------- Tindakan poli ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('tindakan_poli', 'Tindakan Infus IV', '{kucing,anjing,lainnya}', NULL, NULL, NULL, NULL,
- 'Di katalog tertulis "Rp150.0000", kemungkinan salah ketik. Konfirmasi apakah harga yang benar Rp150.000. Jenis tindakan dan kecocokannya ditentukan dokter setelah pemeriksaan.', 'perlu_konfirmasi'),
-('tindakan_poli', 'Tindakan Infus SC',                '{kucing,anjing,lainnya}',  50000, NULL, NULL, NULL, 'Jenis tindakan dan kecocokannya ditentukan dokter setelah pemeriksaan.', 'aktif'),
-('tindakan_poli', 'Infus tambahan per botol',         '{kucing,anjing,lainnya}',  35000, NULL, NULL, NULL, 'Jenis tindakan dan kecocokannya ditentukan dokter setelah pemeriksaan.', 'aktif'),
-('tindakan_poli', 'Nebulizer per sesi (15 menit)',    '{kucing,anjing,lainnya}', 100000, NULL, NULL, NULL, 'Jenis tindakan dan kecocokannya ditentukan dokter setelah pemeriksaan.', 'aktif'),
-('tindakan_poli', 'Oksigenasi per sesi (15 menit)',   '{kucing,anjing,lainnya}', 120000, NULL, NULL, NULL, 'Jenis tindakan dan kecocokannya ditentukan dokter setelah pemeriksaan.', 'aktif');
-
--- ---------- Laboratorium ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('laboratorium', 'Pemeriksaan lab telinga',                  '{kucing,anjing,lainnya}',   75000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Pemeriksaan lab kulit',                    '{kucing,anjing,lainnya}',   25000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Pemeriksaan ulas darah',                   '{kucing,anjing,lainnya}',  125000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Pemeriksaan pewarnaan sampel (sitologi)',  '{kucing,anjing,lainnya}',  125000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Pemeriksaan lab urine',                    '{kucing,anjing,lainnya}',  100000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Test Kit CPV',                             '{kucing,anjing,lainnya}',  300000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Test Kit Tri combo',                       '{kucing,anjing,lainnya}',  375000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Test Kit FPV',                             '{kucing,anjing,lainnya}',  295000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Test Kit Toxo',                            '{kucing,anjing,lainnya}',  300000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Hematologi darah',                         '{kucing,anjing,lainnya}',  275000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Kimia darah',                              '{kucing,anjing,lainnya}',  700000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Cek darah lengkap',                        '{kucing,anjing,lainnya}',  850000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'USG',                                      '{kucing,anjing,lainnya}',  300000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'Gula darah',                               '{kucing,anjing,lainnya}',  100000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'X-ray 2 view',                             '{kucing,anjing,lainnya}',  500000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif'),
-('laboratorium', 'X-ray 4 view',                             '{kucing,anjing,lainnya}', 1000000, NULL, NULL, NULL, 'Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin.', 'aktif');
-
--- ---------- Tindakan bedah (di luar steril dan kateter, yang sudah ada di kategori masing-masing) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('tindakan_bedah', 'Enukleasi kucing',      '{kucing}', 1000000, NULL, NULL, NULL, NULL, 'aktif'),
-('tindakan_bedah', 'Enukleasi anjing <5 kg','{anjing}', 1500000, NULL, NULL, NULL, NULL, 'aktif'),
-('tindakan_bedah', 'Pembersihan luka',      '{anjing}',  100000, NULL, NULL, NULL, NULL, 'aktif'),
-('tindakan_bedah', 'Jahit luka',            '{anjing}',  350000, NULL, NULL, NULL, NULL, 'aktif');
-
--- ---------- Jasa pemasangan urin kateter (jasa, terpisah dari barang) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('pemasangan_urin_kateter', 'Jasa pemasangan urin kateter kucing', '{kucing}', 450000, NULL, 'per tindakan', NULL,
- 'Biaya jasa pemasangan. Dibedakan dari harga barang kateter.', 'aktif'),
-('pemasangan_urin_kateter', 'Jasa pemasangan urin kateter anjing', '{anjing}', 650000, NULL, 'per tindakan', NULL,
- 'Biaya jasa pemasangan pada bagian tindakan poli. Dibedakan dari harga barang kateter. Katalog mencantumkan Rp650.000 (poli) dan Rp700.000 (bedah); konfirmasi nama tindakan dan tarif yang benar ke admin.', 'perlu_konfirmasi');
-
--- ---------- Barang kateter urin (barang, tidak termasuk jasa pemasangan) ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('barang_kateter_urin', 'Kateter urin kucing (barang)', '{kucing}', 450000, NULL, 'per barang', NULL,
- 'Harga barang kateter pada bagian tindakan bedah. Tidak termasuk jasa pemasangan.', 'aktif'),
-('barang_kateter_urin', 'Kateter urin anjing (barang)', '{anjing}', 700000, NULL, 'per barang', NULL,
- 'Harga barang kateter pada bagian tindakan bedah. Tidak termasuk jasa pemasangan. Katalog mencantumkan Rp650.000 (poli) dan Rp700.000 (bedah); konfirmasi nama tindakan dan tarif yang benar ke admin.', 'perlu_konfirmasi');
-
--- ---------- Layanan tanpa harga publik ----------
-INSERT INTO harga_layanan (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status) VALUES
-('operasi_umum', 'Operasi umum', '{kucing,anjing,lainnya}', NULL, NULL, NULL, NULL,
- 'Biaya operasi bergantung pada jenis tindakan dan kondisi hewan. Arahkan pemilik untuk konsultasi dengan dokter/admin.', 'perlu_konfirmasi');
-
-COMMIT;
