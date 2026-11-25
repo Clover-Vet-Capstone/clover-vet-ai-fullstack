@@ -286,6 +286,11 @@
     white-space: nowrap;
 }
 
+.rekam-booking-empty {
+    color: #9ca3af;
+    font-size: 12px;
+}
+
 .rekam-patient {
     display: block;
     overflow: hidden;
@@ -427,6 +432,10 @@
     gap: 14px;
 }
 
+.rekam-form-content {
+    gap: 44px;
+}
+
 .rekam-form-section h3 {
     padding-bottom: 10px;
     border-bottom: 1px solid #eef0f2;
@@ -462,6 +471,21 @@
     font-weight: 400;
 }
 
+.rekam-field input::placeholder,
+.rekam-field select.rekam-placeholder {
+    color: #9ca3af;
+    opacity: 1;
+}
+
+.rekam-field .rekam-form-date {
+    min-height: 40px;
+    padding: 9px 11px;
+    border: 1px solid #dfe3e7;
+    border-radius: 7px;
+    background: #fff;
+    font-size: 13px;
+}
+
 .rekam-field textarea {
     min-height: 62px;
     resize: vertical;
@@ -470,6 +494,11 @@
 .rekam-field input:focus,
 .rekam-field select:focus,
 .rekam-field textarea:focus {
+    border-color: #3b6249;
+    box-shadow: 0 0 0 2px rgb(59 98 73 / 10%);
+}
+
+.rekam-field .rekam-form-date:focus-within {
     border-color: #3b6249;
     box-shadow: 0 0 0 2px rgb(59 98 73 / 10%);
 }

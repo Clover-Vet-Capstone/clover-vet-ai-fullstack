@@ -610,7 +610,7 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
     const nextStatus = {
         terjadwal: { status: 'sedang_diperiksa', label: 'Mulai Pemeriksaan' },
         sedang_diperiksa: { status: 'selesai', label: 'Tandai Selesai' },
-        menunggu_konfirmasi: { status: 'sedang_diperiksa', label: 'Mulai Pemeriksaan' },
+        menunggu_konfirmasi: { status: 'terjadwal', label: 'Konfirmasi Booking' },
     }[booking.status]
 
     function ubahTanggal(value) {
@@ -755,10 +755,12 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
                         </>
                     ) : (
                         <>
-                            {booking.status !== 'selesai' && booking.status !== 'dibatalkan' && (
+                            {!['sedang_diperiksa', 'selesai', 'dibatalkan'].includes(booking.status) && (
                                 <button className="booking-cancelled-action" onClick={() => onChangeStatus('dibatalkan')}>Batalkan Booking</button>
                             )}
-                            {isGrooming && <button className="booking-outline" onClick={onTagihan}>Buat Tagihan</button>}
+                            {isGrooming && booking.status !== 'selesai' && (
+                                <button className="booking-outline" onClick={onTagihan}>Buat Tagihan</button>
+                            )}
                             {nextStatus && <button className="booking-primary" onClick={() => onChangeStatus(nextStatus.status)}>{nextStatus.label}</button>}
                         </>
                     )}

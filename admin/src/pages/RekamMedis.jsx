@@ -4,6 +4,7 @@ import {
     FiActivity, FiCalendar, FiClipboard, FiPlus, FiSearch,
     FiTrash2, FiUser, FiX,
 } from 'react-icons/fi'
+import LocalizedDateInput from '../components/LocalizedDateInput'
 import { formatRupiah } from '../utils/format'
 import './RekamMedis.css'
 
@@ -14,10 +15,32 @@ const PASIEN = [
     { id: 'PSN-004', nama: 'Luna', spesies: 'Kelinci Holland Lop', pemilik: 'Nadia', berat: '2.1', suhu: '38.4' },
 ]
 
+function tanggalBooking(offset = 0) {
+    const date = new Date()
+    date.setDate(date.getDate() + offset)
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+function bookingContoh(offset, urutan, waktu) {
+    const tanggal = tanggalBooking(offset)
+    return {
+        id: `BKG-${tanggal.slice(0, 4)}${tanggal.slice(5, 7)}-${String(urutan).padStart(3, '0')}`,
+        waktu: `${tanggal}T${waktu}:00`,
+    }
+}
+
+const BOOKING_TERAKHIR = {
+    'PSN-001': bookingContoh(0, 4, '09:00'),
+    'PSN-002': bookingContoh(0, 3, '10:00'),
+    'PSN-003': bookingContoh(0, 2, '11:00'),
+    'PSN-004': bookingContoh(1, 5, '14:00'),
+}
+
 const DATA_AWAL = [
     {
         id: 'RM-202611-004', tanggal: '2026-11-22T10:30:00', pasienId: 'PSN-001',
-        dokter: 'DrH. Syaiful Islam Tzar M. Yahya', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)',
+        booking: BOOKING_TERAKHIR['PSN-001'],
+        dokter: 'drh. Syaiful Islam Tzar M. Yahya', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)',
         status: 'Kontrol Ulang', kategori: 'Pemeriksaan Umum', berat: '4.2', suhu: '38.5',
         keluhan: 'Mochi kesulitan buang air kecil sejak kemarin dan lebih sering ke litter box.',
         pemeriksaan: 'Kandung kemih teraba penuh, mukosa merah muda, suhu dalam batas normal.',
@@ -26,7 +49,8 @@ const DATA_AWAL = [
     },
     {
         id: 'RM-202611-003', tanggal: '2026-11-21T14:15:00', pasienId: 'PSN-002',
-        dokter: 'DrH. Indra Permana', diagnosis: 'Dermatitis alergi ringan',
+        booking: BOOKING_TERAKHIR['PSN-002'],
+        dokter: 'drh. Indra Permana', diagnosis: 'Dermatitis alergi ringan',
         status: 'Selesai', kategori: 'Pemeriksaan Umum', berat: '3.8', suhu: '38.7',
         keluhan: 'Sering menggaruk area telinga dan leher.',
         pemeriksaan: 'Kemerahan ringan pada kulit leher, tidak ditemukan luka terbuka.',
@@ -35,7 +59,8 @@ const DATA_AWAL = [
     },
     {
         id: 'RM-202611-002', tanggal: '2026-11-20T09:00:00', pasienId: 'PSN-003',
-        dokter: 'DrH. Syaiful Islam Tzar M. Yahya', diagnosis: 'Vaksinasi rutin F3',
+        booking: BOOKING_TERAKHIR['PSN-003'],
+        dokter: 'drh. Syaiful Islam Tzar M. Yahya', diagnosis: 'Vaksinasi rutin F3',
         status: 'Selesai', kategori: 'Vaksinasi', berat: '4.6', suhu: '39.1',
         keluhan: 'Kunjungan vaksinasi rutin. Nafsu makan dan aktivitas baik.',
         pemeriksaan: 'Kondisi umum baik, suhu dan mukosa normal.',
@@ -44,7 +69,8 @@ const DATA_AWAL = [
     },
     {
         id: 'RM-202611-001', tanggal: '2026-11-18T16:45:00', pasienId: 'PSN-004',
-        dokter: 'DrH. Indra Permana', diagnosis: 'Pemulihan pasca tindakan sterilisasi',
+        booking: BOOKING_TERAKHIR['PSN-004'],
+        dokter: 'drh. Indra Permana', diagnosis: 'Pemulihan pasca tindakan sterilisasi',
         status: 'Rawat Inap', kategori: 'Tindakan / Bedah', berat: '2.1', suhu: '38.4',
         keluhan: 'Pemantauan pasca tindakan sterilisasi.',
         pemeriksaan: 'Luka operasi kering, respons baik, perlu observasi lanjutan.',
@@ -66,10 +92,13 @@ function formatTanggalJam(tanggal) {
     }).format(new Date(tanggal))
 }
 
-function formatTanggalRingkas(tanggal) {
-    return new Intl.DateTimeFormat('id-ID', {
+function formatTanggalWaktuRingkas(tanggal) {
+    const date = new Date(tanggal)
+    const tanggalRingkas = new Intl.DateTimeFormat('id-ID', {
         day: '2-digit', month: 'short', year: 'numeric',
-    }).format(new Date(tanggal))
+    }).format(date)
+    const waktu = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
+    return `${tanggalRingkas} · ${waktu}`
 }
 
 function RekamMedis() {
@@ -111,7 +140,8 @@ function RekamMedis() {
         const record = {
             ...data,
             id: nomor,
-            tanggal: tanggal.toISOString(),
+            tanggal: `${data.tanggalKunjungan}T00:00:00`,
+            booking: BOOKING_TERAKHIR[data.pasienId],
             status: 'Selesai',
         }
         setRecords((sebelumnya) => [record, ...sebelumnya])
@@ -201,7 +231,12 @@ function RekamMedis() {
                                             <span className="rekam-code">{pasien?.id}</span>
                                             <small>{pasien?.nama} · Pemilik {pasien?.pemilik}</small>
                                         </td>
-                                        <td>{formatTanggalRingkas(record.tanggal)}</td>
+                                        <td>
+                                            <span className={record.booking ? 'rekam-code' : 'rekam-booking-empty'}>
+                                                {record.booking?.id || 'Belum terhubung'}
+                                            </span>
+                                            {record.booking && <small>{formatTanggalWaktuRingkas(record.booking.waktu)}</small>}
+                                        </td>
                                         <td>{record.dokter}</td>
                                         <td><StatusBadge status={record.status} /></td>
                                         <td>
@@ -274,13 +309,14 @@ function Drawer({ title, subtitle, onClose, children, className = '' }) {
 
 function FormDrawer({ onClose, onSave }) {
     const [pasienId, setPasienId] = useState('')
-    const [dokter, setDokter] = useState('DrH. Syaiful Islam Tzar M. Yahya')
+    const [tanggalKunjungan, setTanggalKunjungan] = useState('')
+    const [dokter, setDokter] = useState('')
     const [berat, setBerat] = useState('')
     const [suhu, setSuhu] = useState('')
     const [keluhan, setKeluhan] = useState('')
     const [pemeriksaan, setPemeriksaan] = useState('')
     const [diagnosis, setDiagnosis] = useState('')
-    const [kategori, setKategori] = useState('Pemeriksaan Umum')
+    const [kategori, setKategori] = useState('')
     const [items, setItems] = useState([{ nama: '', dosis: '', biaya: '' }])
     const [error, setError] = useState('')
     const pasien = PASIEN.find((item) => item.id === pasienId)
@@ -291,13 +327,14 @@ function FormDrawer({ onClose, onSave }) {
 
     function simpan(event, buatTagihan = false) {
         event.preventDefault()
-        if (!pasien || !dokter || !diagnosis.trim()) {
-            setError('Pilih pasien, dokter, dan isi diagnosis utama sebelum menyimpan.')
+        if (!pasien || !tanggalKunjungan || !dokter || !kategori || !diagnosis.trim()) {
+            setError('Pilih pasien, tanggal kunjungan, dokter, layanan, dan isi diagnosis utama sebelum menyimpan.')
             return
         }
         const itemValid = items.filter((item) => item.nama.trim())
         onSave({
             pasienId,
+            tanggalKunjungan,
             dokter,
             berat,
             suhu,
@@ -316,21 +353,44 @@ function FormDrawer({ onClose, onSave }) {
                 <div className="rekam-form-content">
                     <section className="rekam-form-section">
                         <h3>Informasi Kunjungan & Tanda Vital</h3>
+                        <div className="rekam-form-grid">
+                            <label className="rekam-field">
+                                Pilih Pasien *
+                                <select
+                                    className={pasienId ? '' : 'rekam-placeholder'}
+                                    value={pasienId}
+                                    onChange={(event) => setPasienId(event.target.value)}
+                                    required
+                                >
+                                    <option value="" disabled>Pilih pasien</option>
+                                    {PASIEN.map((item) => (
+                                        <option key={item.id} value={item.id}>{item.nama} · {item.spesies} · {item.pemilik}</option>
+                                    ))}
+                                </select>
+                                {pasien && <small>{pasien.spesies} · Pemilik {pasien.pemilik}</small>}
+                            </label>
+                            <label className="rekam-field">
+                                Tanggal Kunjungan *
+                                <LocalizedDateInput
+                                    className="rekam-form-date"
+                                    value={tanggalKunjungan}
+                                    onChange={setTanggalKunjungan}
+                                    required
+                                    ariaLabel="Tanggal kunjungan"
+                                />
+                            </label>
+                        </div>
                         <label className="rekam-field">
-                            Pilih Pasien *
-                            <select value={pasienId} onChange={(event) => setPasienId(event.target.value)} required>
-                                <option value="">Pilih pasien</option>
-                                {PASIEN.map((item) => (
-                                    <option key={item.id} value={item.id}>{item.nama} · {item.spesies} · {item.pemilik}</option>
-                                ))}
-                            </select>
-                            {pasien && <small>{pasien.spesies} · Pemilik {pasien.pemilik}</small>}
-                        </label>
-                        <label className="rekam-field">
-                            Dokter Pemeriksa *
-                            <select value={dokter} onChange={(event) => setDokter(event.target.value)} required>
-                                <option>DrH. Syaiful Islam Tzar M. Yahya</option>
-                                <option>DrH. Indra Permana</option>
+                            Pilih Dokter Pemeriksa *
+                            <select
+                                className={dokter ? '' : 'rekam-placeholder'}
+                                value={dokter}
+                                onChange={(event) => setDokter(event.target.value)}
+                                required
+                            >
+                                <option value="" disabled>Pilih dokter pemeriksa</option>
+                                <option>drh. Syaiful Islam Tzar M. Yahya</option>
+                                <option>drh. Indra Permana</option>
                             </select>
                         </label>
                         <div className="rekam-form-grid">
@@ -354,8 +414,14 @@ function FormDrawer({ onClose, onSave }) {
                         <label className="rekam-field">Diagnosis *
                             <input value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} placeholder="Diagnosis utama" required />
                         </label>
-                        <label className="rekam-field">Kategori Layanan
-                            <select value={kategori} onChange={(event) => setKategori(event.target.value)}>
+                        <label className="rekam-field">Pilih Layanan *
+                            <select
+                                className={kategori ? '' : 'rekam-placeholder'}
+                                value={kategori}
+                                onChange={(event) => setKategori(event.target.value)}
+                                required
+                            >
+                                <option value="" disabled>Pilih layanan</option>
                                 {FILTER.slice(1).map((filter) => <option key={filter.value}>{filter.value}</option>)}
                             </select>
                         </label>
