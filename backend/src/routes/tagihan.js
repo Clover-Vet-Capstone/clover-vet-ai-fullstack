@@ -1,13 +1,15 @@
 import { Router } from 'express';
-import { verifikasiToken } from '../middleware/autentikasi.js';
+import { aksesOperasional } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
+import { tulisPdfTagihan } from '../services/pdfTagihan.js';
 import {
   validasiQueryDaftarTagihan, validasiBuatTagihan, validasiUbahStatusTagihan,
-  validasiQueryBarang, validasiQueryKaryawan,
+  validasiQueryBarang, validasiQueryKaryawan, validasiCatatPembayaran, validasiUbahDiskon,
 } from '../validasi/inputTagihan.js';
 import {
   daftarTagihan, detailTagihan, buatTagihan, ubahStatusTagihan, daftarBarang, daftarKaryawan,
+  catatPembayaran, ubahDiskonTagihan,
 } from '../services/tagihan.js';
 
 const router = Router();
@@ -19,37 +21,63 @@ function ambilNoTagihan(req) {
   return no;
 }
 
-router.get('/tagihan', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/tagihan', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryDaftarTagihan(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarTagihan(validasi.data));
 }));
 
-router.post('/tagihan', verifikasiToken, bungkusAsync(async (req, res) => {
+router.post('/tagihan', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiBuatTagihan(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.status(201).json(await buatTagihan(validasi.data, req.pengguna.id));
 }));
 
-router.get('/tagihan/:no_tagihan', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/tagihan/:no_tagihan', aksesOperasional, bungkusAsync(async (req, res) => {
   res.json(await detailTagihan(ambilNoTagihan(req)));
 }));
 
-router.patch('/tagihan/:no_tagihan/status', verifikasiToken, bungkusAsync(async (req, res) => {
+// Hanya untuk melunasi sisa; tagihan lunas (final) tidak bisa diubah
+router.patch('/tagihan/:no_tagihan/status', aksesOperasional, bungkusAsync(async (req, res) => {
   const no = ambilNoTagihan(req);
   const validasi = validasiUbahStatusTagihan(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan));
+  res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan, req.pengguna.id));
+}));
+
+// Catat deposit atau pelunasan
+router.post('/tagihan/:no_tagihan/pembayaran', aksesOperasional, bungkusAsync(async (req, res) => {
+  const no = ambilNoTagihan(req);
+  const validasi = validasiCatatPembayaran(req.body);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  res.status(201).json(await catatPembayaran(no, validasi.data, req.pengguna.id));
+}));
+
+// Atur diskon per item (selama belum final)
+router.patch('/tagihan/:no_tagihan/diskon', aksesOperasional, bungkusAsync(async (req, res) => {
+  const no = ambilNoTagihan(req);
+  const validasi = validasiUbahDiskon(req.body);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  res.json(await ubahDiskonTagihan(no, validasi.data.items));
+}));
+
+// Unduh invoice sebagai PDF
+router.get('/tagihan/:no_tagihan/pdf', aksesOperasional, bungkusAsync(async (req, res) => {
+  const no = ambilNoTagihan(req);
+  const tagihan = await detailTagihan(no); // 404 ditangani sebelum PDF mulai dikirim
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${no}.pdf"`);
+  tulisPdfTagihan(tagihan, res);
 }));
 
 // Dropdown untuk form tagihan
-router.get('/barang', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/barang', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryBarang(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarBarang(validasi.data));
 }));
 
-router.get('/karyawan', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/karyawan', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryKaryawan(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarKaryawan(validasi.data));

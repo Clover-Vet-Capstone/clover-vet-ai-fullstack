@@ -24,10 +24,16 @@ export const galat = {
     new GalatAplikasi(409, 'SLOT_PENUH', 'Slot sudah terisi'),
   duplikatBooking: () =>
     new GalatAplikasi(409, 'DUPLIKAT_BOOKING', 'Hewan ini sudah punya booking aktif di jam yang sama'),
+  duplikatData: (pesan = 'Data sudah ada') =>
+    new GalatAplikasi(409, 'DUPLIKAT_DATA', pesan),
+  masihDipakai: (pesan = 'Data masih dipakai') =>
+    new GalatAplikasi(409, 'MASIH_DIPAKAI', pesan),
   dataTidakValid: (fields) =>
     new GalatAplikasi(422, 'DATA_TIDAK_VALID', 'Data tidak valid', { fields }),
   kunciIdempotensiBentrok: () =>
     new GalatAplikasi(422, 'KUNCI_IDEMPOTENSI_BENTROK', 'Kunci yang sama dipakai dengan isi berbeda'),
   perpindahanStatusTidakValid: (dari, ke) =>
     new GalatAplikasi(422, 'PERPINDAHAN_STATUS_TIDAK_VALID', `Status ${dari} tidak bisa diubah ke ${ke}`),
+  sudahFinal: (pesan = 'Data sudah final dan tidak bisa diubah') =>
+    new GalatAplikasi(409, 'SUDAH_FINAL', pesan),
 };

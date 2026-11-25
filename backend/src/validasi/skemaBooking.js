@@ -22,7 +22,7 @@ export function tanggalAda(teks) {
 }
 
 // Skema utama (nama field mengikuti dokumen DS)
-export const skemaBooking = z
+export const skemaFieldBooking = z
   .object({
     nama_owner: teksWajib(100).regex(/^[\p{L}\s]+$/u, 'Hanya boleh huruf dan spasi'),
     no_hp: z.string().refine((v) => normalisasiNoHp(v) !== null, 'Nomor HP tidak valid'),
@@ -50,9 +50,10 @@ export const skemaBooking = z
     tanggal_kedatangan: z.string().refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)'),
     jam_kedatangan: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam tidak valid (format HH:MM)'),
     notes: teksOpsional(200),
-  })
+  });
+
   // Aturan yang melibatkan lebih dari satu field
-  .superRefine((data, ctx) => {
+export function aturanAntarField(data, ctx) {
     const jenis = cocokkanKategori(data.jenis_hewan, daftarNilai.jenisHewan);
     if (!jenis) return; // sudah dilaporkan oleh aturan field di atas
 
@@ -67,8 +68,11 @@ export const skemaBooking = z
     if (umur && !umurWajar(jenis, umur.umurBulan)) {
       ctx.addIssue({ code: 'custom', path: ['umur'], message: `Umur tidak wajar untuk ${jenis}` });
     }
-  })
+  }
+
   // Keluaran: data baku siap disimpan
+export const skemaBooking = skemaFieldBooking
+  .superRefine(aturanAntarField)
   .transform((d) => {
     const jenis = cocokkanKategori(d.jenis_hewan, daftarNilai.jenisHewan);
     const umur = d.umur ? normalisasiUmur(d.umur) : null;
@@ -102,7 +106,7 @@ const petaChatbot = {
   service: 'keperluan', date: 'tanggal_kedatangan', time: 'jam_kedatangan', notes: 'notes',
 };
 export const petaBalik = Object.fromEntries(Object.entries(petaChatbot).map(([a, b]) => [b, a]));
-const saluranChatbot = { whatsapp: 'chatbot_whatsapp', web: 'chatbot_web' };
+export const saluranChatbot = { whatsapp: 'chatbot_whatsapp', web: 'chatbot_web' };
 
 const skemaPembungkusChatbot = z.object({
   idempotency_key: z.string().trim().min(1, 'Wajib diisi').max(64, 'Maksimal 64 karakter'),

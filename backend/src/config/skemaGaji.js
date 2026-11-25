@@ -1,5 +1,12 @@
 // Tarif gaji per jabatan. Gaji pokok (gapok) ada di tabel karyawan.
 // Komponen yang tidak ada di objek sebuah jabatan berarti tidak berlaku untuk jabatan itu.
+export const kategoriGaji = {
+  grooming: 'grooming',
+  cukur: 'cukur',
+  rawatInap: 'rawat_inap',
+  operasi: 'operasi',
+};
+
 export const skemaGaji = {
   // Uang lembur proporsional per jam = gapok / (30 hari x 12 jam)
   pembagiJamLembur: 30 * 12,

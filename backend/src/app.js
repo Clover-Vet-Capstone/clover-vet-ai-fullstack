@@ -10,10 +10,40 @@ import rutReferensi from './routes/referensi.js';
 import rutTagihan from './routes/tagihan.js';
 import rutGaji from './routes/gaji.js';
 import rutChat from './routes/chat.js';
+import rutPasien from './routes/pasien.js';
+import rutRekamMedis from './routes/rekamMedis.js';
+import rutStatistik from './routes/statistik.js';
+import rutKaryawan from './routes/karyawan.js';
+import rutPengguna from './routes/pengguna.js';
+import rutPublik from './routes/publik.js';
+import rutLayanan from './routes/layanan.js';
+import rutHargaLayanan from './routes/hargaLayanan.js';
 
 const app = express();
+
+// Di belakang reverse proxy / Cloudflare Tunnel, isi TRUST_PROXY di .env dengan jumlah
+// proxy di depan backend (misalnya 1). Supaya alamat IP pengunjung terbaca benar
+// (dipakai pembatas percobaan login). Kosongkan kalau backend diakses langsung.
+if (process.env.TRUST_PROXY) {
+  const nilai = process.env.TRUST_PROXY;
+  app.set('trust proxy', /^\d+$/.test(nilai) ? Number(nilai) : nilai);
+}
+
 app.use(helmet());
-app.use(cors()); // nanti dibatasi hanya untuk website kita
+
+// CORS hanya berlaku untuk browser. Chatbot (server ke server) tidak terpengaruh.
+// CORS_ORIGIN = daftar alamat website yang boleh, dipisah koma, mis.
+//   CORS_ORIGIN=https://clovervet.example,http://localhost:5173
+// Kalau kosong: terbuka untuk semua saat pengembangan, tertutup saat NODE_ENV=production.
+const asalDiizinkan = (process.env.CORS_ORIGIN || '').split(',').map((a) => a.trim()).filter(Boolean);
+if (asalDiizinkan.length > 0) {
+  app.use(cors({ origin: asalDiizinkan }));
+} else if (process.env.NODE_ENV === 'production') {
+  app.use(cors({ origin: false }));
+} else {
+  app.use(cors());
+}
+
 app.use(express.json());
 
 app.get('/health', async (req, res) => {
@@ -30,9 +60,17 @@ app.use('/api', rutChatbot);
 app.use('/api', rutAuth);
 app.use('/api', rutBooking);
 app.use('/api', rutReferensi);
+app.use('/api', rutLayanan);
+app.use('/api', rutHargaLayanan);
 app.use('/api', rutTagihan);
 app.use('/api', rutGaji);
 app.use('/api', rutChat);
+app.use('/api', rutPasien);
+app.use('/api', rutRekamMedis);
+app.use('/api', rutStatistik);
+app.use('/api', rutKaryawan);
+app.use('/api', rutPengguna);
+app.use('/api', rutPublik);
 
 // Harus paling bawah
 app.use(rutTidakAda);

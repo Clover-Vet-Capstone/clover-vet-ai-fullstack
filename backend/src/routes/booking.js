@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { verifikasiToken } from '../middleware/autentikasi.js';
+import { aksesOperasional } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { validasiQueryDaftarBooking } from '../validasi/queryBooking.js';
@@ -19,13 +19,13 @@ function ambilBookingId(req) {
   return id;
 }
 
-router.get('/booking', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/booking', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryDaftarBooking(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarBooking(validasi.data));
 }));
 
-router.post('/booking', verifikasiToken, bungkusAsync(async (req, res) => {
+router.post('/booking', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiBookingAdmin(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   const hasil = await buatBooking(
@@ -35,18 +35,18 @@ router.post('/booking', verifikasiToken, bungkusAsync(async (req, res) => {
   res.status(hasil.dibuatBaru ? 201 : 200).json(await detailBooking(hasil.booking_id));
 }));
 
-router.get('/booking/:booking_id', verifikasiToken, bungkusAsync(async (req, res) => {
+router.get('/booking/:booking_id', aksesOperasional, bungkusAsync(async (req, res) => {
   res.json(await detailBooking(ambilBookingId(req)));
 }));
 
-router.patch('/booking/:booking_id', verifikasiToken, bungkusAsync(async (req, res) => {
+router.patch('/booking/:booking_id', aksesOperasional, bungkusAsync(async (req, res) => {
   const id = ambilBookingId(req);
   const validasi = validasiUbahBooking(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await ubahBooking(id, validasi.data));
 }));
 
-router.patch('/booking/:booking_id/status', verifikasiToken, bungkusAsync(async (req, res) => {
+router.patch('/booking/:booking_id/status', aksesOperasional, bungkusAsync(async (req, res) => {
   const id = ambilBookingId(req);
   const validasi = validasiUbahStatus(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);

@@ -12,7 +12,12 @@ export function buatToken(pengguna) {
     throw new GalatAplikasi(500, 'KESALAHAN_SERVER', 'JWT_RAHASIA belum dikonfigurasi di server');
   }
   return jwt.sign(
-    { sub: String(pengguna.id), nama_pengguna: pengguna.nama_pengguna, peran: pengguna.peran },
+    {
+      sub: String(pengguna.id),
+      nama_pengguna: pengguna.nama_pengguna,
+      peran: pengguna.peran,
+      karyawan_id: pengguna.karyawan_id ?? null,
+    },
     process.env.JWT_RAHASIA,
     { expiresIn: process.env.JWT_BERLAKU || '8h' },
   );
@@ -20,7 +25,8 @@ export function buatToken(pengguna) {
 
 export async function masuk(namaPengguna, kataSandi) {
   const { rows } = await pool.query(
-    'SELECT id, nama_pengguna, kata_sandi_hash, peran, aktif FROM pengguna WHERE nama_pengguna = $1',
+    `SELECT id, nama_pengguna, kata_sandi_hash, peran, aktif, karyawan_id
+       FROM pengguna WHERE nama_pengguna = $1`,
     [namaPengguna],
   );
   const pengguna = rows[0];
