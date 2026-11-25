@@ -516,33 +516,6 @@
     font-size: 11px;
 }
 
-.pasien-mode-toggle {
-    display: flex;
-    padding: 4px;
-    border-radius: 8px;
-    background: #f3f4f6;
-}
-
-.pasien-mode-toggle button {
-    min-height: 34px;
-    flex: 1;
-    padding: 7px 9px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    color: #6b7280;
-    font: inherit;
-    font-size: 12px;
-    cursor: pointer;
-}
-
-.pasien-mode-toggle button.aktif {
-    background: #fff;
-    color: #3b6249;
-    font-weight: 600;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
-}
-
 .pasien-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -790,6 +763,12 @@
     justify-content: center;
     gap: 5px;
     border-bottom: 1px solid #eef0f2;
+}
+
+.pasien-vitals-grid > .pasien-vital-extended {
+    min-height: 120px;
+    justify-content: flex-start;
+    padding-top: 14px;
 }
 
 .pasien-vitals-grid span {

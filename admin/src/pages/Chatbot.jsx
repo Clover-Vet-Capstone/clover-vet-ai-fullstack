@@ -86,7 +86,6 @@ function Chatbot() {
     }
 
     const jumlahPerluAdmin = list.filter((p) => p.handover).length
-
     const listTampil = list.filter((p) => {
         const kata = keyword.toLowerCase()
         const cocokKata =

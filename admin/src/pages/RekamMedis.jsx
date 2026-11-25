@@ -1,22 +1,22 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-    FiActivity, FiCalendar, FiClipboard, FiPlus, FiPrinter, FiSearch,
+    FiActivity, FiCalendar, FiClipboard, FiPlus, FiSearch,
     FiTrash2, FiUser, FiX,
 } from 'react-icons/fi'
 import { formatRupiah } from '../utils/format'
 import './RekamMedis.css'
 
 const PASIEN = [
-    { id: 'P1', nama: 'Mochi', spesies: 'Kucing Persia', pemilik: 'Rina', berat: '4.2', suhu: '38.5' },
-    { id: 'P2', nama: 'Bolu', spesies: 'Anjing Pomeranian', pemilik: 'Dewi', berat: '3.8', suhu: '38.7' },
-    { id: 'P3', nama: 'Oyen', spesies: 'Kucing Domestik', pemilik: 'Andi', berat: '4.6', suhu: '39.1' },
-    { id: 'P4', nama: 'Luna', spesies: 'Kelinci Holland Lop', pemilik: 'Nadia', berat: '2.1', suhu: '38.4' },
+    { id: 'PSN-001', nama: 'Mochi', spesies: 'Kucing Persia', pemilik: 'Rina', berat: '4.2', suhu: '38.5' },
+    { id: 'PSN-002', nama: 'Bolu', spesies: 'Anjing Pomeranian', pemilik: 'Dewi', berat: '3.8', suhu: '38.7' },
+    { id: 'PSN-003', nama: 'Oyen', spesies: 'Kucing Domestik', pemilik: 'Andi', berat: '4.6', suhu: '39.1' },
+    { id: 'PSN-004', nama: 'Luna', spesies: 'Kelinci Holland Lop', pemilik: 'Nadia', berat: '2.1', suhu: '38.4' },
 ]
 
 const DATA_AWAL = [
     {
-        id: 'RM-202611-004', tanggal: '2026-11-22T10:30:00', pasienId: 'P1',
+        id: 'RM-202611-004', tanggal: '2026-11-22T10:30:00', pasienId: 'PSN-001',
         dokter: 'DrH. Syaiful Islam Tzar M. Yahya', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)',
         status: 'Kontrol Ulang', kategori: 'Pemeriksaan Umum', berat: '4.2', suhu: '38.5',
         keluhan: 'Mochi kesulitan buang air kecil sejak kemarin dan lebih sering ke litter box.',
@@ -25,7 +25,7 @@ const DATA_AWAL = [
         items: [{ nama: 'Konsultasi dan pemeriksaan', dosis: 'Kontrol kembali 3 hari', biaya: 70000 }],
     },
     {
-        id: 'RM-202611-003', tanggal: '2026-11-21T14:15:00', pasienId: 'P2',
+        id: 'RM-202611-003', tanggal: '2026-11-21T14:15:00', pasienId: 'PSN-002',
         dokter: 'DrH. Indra Permana', diagnosis: 'Dermatitis alergi ringan',
         status: 'Selesai', kategori: 'Pemeriksaan Umum', berat: '3.8', suhu: '38.7',
         keluhan: 'Sering menggaruk area telinga dan leher.',
@@ -34,7 +34,7 @@ const DATA_AWAL = [
         items: [{ nama: 'Obat kutu tetes', dosis: 'Satu kali pemakaian', biaya: 75000 }],
     },
     {
-        id: 'RM-202611-002', tanggal: '2026-11-20T09:00:00', pasienId: 'P3',
+        id: 'RM-202611-002', tanggal: '2026-11-20T09:00:00', pasienId: 'PSN-003',
         dokter: 'DrH. Syaiful Islam Tzar M. Yahya', diagnosis: 'Vaksinasi rutin F3',
         status: 'Selesai', kategori: 'Vaksinasi', berat: '4.6', suhu: '39.1',
         keluhan: 'Kunjungan vaksinasi rutin. Nafsu makan dan aktivitas baik.',
@@ -43,7 +43,7 @@ const DATA_AWAL = [
         items: [{ nama: 'Vaksin F3', dosis: 'Dosis sesuai berat badan', biaya: 200000 }],
     },
     {
-        id: 'RM-202611-001', tanggal: '2026-11-18T16:45:00', pasienId: 'P4',
+        id: 'RM-202611-001', tanggal: '2026-11-18T16:45:00', pasienId: 'PSN-004',
         dokter: 'DrH. Indra Permana', diagnosis: 'Pemulihan pasca tindakan sterilisasi',
         status: 'Rawat Inap', kategori: 'Tindakan / Bedah', berat: '2.1', suhu: '38.4',
         keluhan: 'Pemantauan pasca tindakan sterilisasi.',
@@ -60,15 +60,15 @@ const FILTER = [
     { value: 'Tindakan / Bedah', label: 'Tindakan / Bedah' },
 ]
 
-function formatTanggal(tanggal) {
-    return new Intl.DateTimeFormat('id-ID', {
-        day: '2-digit', month: 'short', year: 'numeric',
-    }).format(new Date(tanggal))
-}
-
 function formatTanggalJam(tanggal) {
     return new Intl.DateTimeFormat('id-ID', {
         day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    }).format(new Date(tanggal))
+}
+
+function formatTanggalRingkas(tanggal) {
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit', month: 'short', year: 'numeric',
     }).format(new Date(tanggal))
 }
 
@@ -85,7 +85,7 @@ function RekamMedis() {
         const pasien = PASIEN.find((item) => item.id === record.pasienId)
         const query = keyword.trim().toLowerCase()
         const cocokKata = !query || [
-            record.id, record.diagnosis, record.dokter, pasien?.nama, pasien?.pemilik,
+            record.id, record.diagnosis, record.dokter, pasien?.id, pasien?.nama, pasien?.pemilik,
         ].some((value) => value?.toLowerCase().includes(query))
         return cocokKata && (filterKategori === 'Semua' || record.kategori === filterKategori)
     }), [records, keyword, filterKategori])
@@ -118,11 +118,6 @@ function RekamMedis() {
         setModeForm(false)
         setPesan(`Rekam medis ${nomor} berhasil disimpan`)
         if (buatTagihan) navigate('/tagihan/baru')
-    }
-
-    function cetakRekamMedis(record) {
-        setDetail(record)
-        window.setTimeout(() => window.print(), 150)
     }
 
     return (
@@ -158,7 +153,7 @@ function RekamMedis() {
                         <input
                             value={keyword}
                             onChange={(event) => setKeyword(event.target.value)}
-                            placeholder="Cari no. RM, nama hewan, pemilik, atau diagnosis..."
+                            placeholder="Cari no. RM, nama hewan, pemilik, ID pasien, atau diagnosis..."
                             aria-label="Cari rekam medis"
                         />
                     </label>
@@ -180,11 +175,10 @@ function RekamMedis() {
                     <table className="rekam-table">
                         <thead>
                             <tr>
-                                <th>No. RM</th>
-                                <th>Tanggal</th>
-                                <th>Pasien & Pemilik</th>
+                                <th>Kode Rekam Medis</th>
+                                <th>Data Pasien</th>
+                                <th>Data Booking Terakhir</th>
                                 <th>Dokter Pemeriksa</th>
-                                <th>Diagnosis Utama</th>
                                 <th>Status</th>
                                 <th>Aksi</th>
                             </tr>
@@ -192,7 +186,7 @@ function RekamMedis() {
                         <tbody>
                             {listTampil.length === 0 ? (
                                 <tr>
-                                    <td colSpan="7" className="rekam-empty">
+                                    <td colSpan="6" className="rekam-empty">
                                         {records.length === 0 ? 'Belum ada data rekam medis' : 'Tidak ada rekam medis yang cocok'}
                                     </td>
                                 </tr>
@@ -200,26 +194,19 @@ function RekamMedis() {
                                 const pasien = PASIEN.find((item) => item.id === record.pasienId)
                                 return (
                                     <tr key={record.id}>
-                                        <td className="rekam-code">{record.id}</td>
-                                        <td>{formatTanggal(record.tanggal)}</td>
                                         <td>
-                                            <span className="rekam-patient">{pasien?.nama} · {pasien?.spesies}</span>
-                                            <small>{pasien?.pemilik}</small>
+                                            <span className="rekam-code">{record.id}</span>
                                         </td>
+                                        <td>
+                                            <span className="rekam-code">{pasien?.id}</span>
+                                            <small>{pasien?.nama} · Pemilik {pasien?.pemilik}</small>
+                                        </td>
+                                        <td>{formatTanggalRingkas(record.tanggal)}</td>
                                         <td>{record.dokter}</td>
-                                        <td className="rekam-diagnosis" title={record.diagnosis}>{record.diagnosis}</td>
                                         <td><StatusBadge status={record.status} /></td>
                                         <td>
                                             <div className="rekam-row-actions">
                                                 <button className="rekam-outline" onClick={() => setDetail(record)}>Detail</button>
-                                                <button
-                                                    className="rekam-icon-button"
-                                                    onClick={() => cetakRekamMedis(record)}
-                                                    aria-label={`Cetak rekam medis ${record.id}`}
-                                                    title="Cetak rekam medis"
-                                                >
-                                                    <FiPrinter />
-                                                </button>
                                             </div>
                                         </td>
                                     </tr>
@@ -426,7 +413,7 @@ function DetailDrawer({ record, onClose, onBuatTagihan }) {
             <div className="rekam-detail-content">
                 <div className="rekam-detail-actions">
                     <StatusBadge status={record.status} />
-                    <button className="rekam-outline" onClick={() => window.print()}><FiPrinter /> Cetak PDF</button>
+                    <button className="rekam-outline" onClick={() => window.print()}>Cetak PDF</button>
                     <button className="rekam-primary" onClick={onBuatTagihan}>Buat Tagihan</button>
                 </div>
                 <section className="rekam-patient-snapshot">

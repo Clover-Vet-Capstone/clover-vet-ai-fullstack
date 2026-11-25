@@ -651,17 +651,6 @@
     font-weight: 400;
 }
 
-.booking-owner-contact-value[href] {
-    color: #2563eb;
-    font-weight: 400;
-    overflow-wrap: anywhere;
-    text-decoration: underline;
-}
-
-.booking-owner-contact-value[href]:hover {
-    color: #1d4ed8;
-}
-
 .booking-placeholder {
     color: #9ca3af;
 }

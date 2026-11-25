@@ -472,7 +472,6 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
         : []
     const pasienDipilih = patients.find((patient) => patient.id === patientId)
     const phone = pasienDipilih?.owner_phone || ''
-    const whatsapp = phone.replace(/\D/g, '').replace(/^0/, '62')
 
     function ubahLayanan(value) {
         setService(value)
@@ -537,7 +536,7 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
                             <div className="booking-field booking-owner-contact">
                                 <span>Kontak Pemilik</span>
                                 {phone
-                                    ? <a className="booking-owner-contact-value" href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" aria-live="polite">{phone}</a>
+                                    ? <span className="booking-owner-contact-value" aria-live="polite">{phone}</span>
                                     : <span className="booking-owner-contact-value booking-placeholder" aria-live="polite">08xxxxxxxxxx</span>}
                             </div>
                         </div>
@@ -605,7 +604,9 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
     const petugasTersedia = waktuTersedia
         ? daftarPetugasTersedia(bookings, service, date, time, booking.id)
         : []
-    const bisaReschedule = !['selesai', 'dibatalkan'].includes(booking.status)
+    const tampilkanReschedule = !['sedang_diperiksa', 'selesai'].includes(booking.status)
+    const bisaReschedule = tampilkanReschedule && booking.status !== 'dibatalkan'
+    const tabReschedule = tab === 'reschedule' && bisaReschedule
     const nextStatus = {
         terjadwal: { status: 'sedang_diperiksa', label: 'Mulai Pemeriksaan' },
         sedang_diperiksa: { status: 'selesai', label: 'Tandai Selesai' },
@@ -643,11 +644,13 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
             <div className="booking-detail-layout">
                 <div className="booking-detail-content">
                 <div className="booking-detail-tabs" role="tablist" aria-label="Jadwal booking">
-                    <button type="button" role="tab" aria-selected={tab === 'jadwal'} className={tab === 'jadwal' ? 'aktif' : ''} onClick={() => setTab('jadwal')}>Jadwal Saat Ini</button>
-                    <button type="button" role="tab" aria-selected={tab === 'reschedule'} className={tab === 'reschedule' ? 'aktif' : ''} onClick={() => setTab('reschedule')} disabled={!bisaReschedule}>Reschedule</button>
+                    <button type="button" role="tab" aria-selected={!tabReschedule} className={!tabReschedule ? 'aktif' : ''} onClick={() => setTab('jadwal')}>Jadwal Saat Ini</button>
+                    {tampilkanReschedule && (
+                        <button type="button" role="tab" aria-selected={tabReschedule} className={tabReschedule ? 'aktif' : ''} onClick={() => setTab('reschedule')} disabled={!bisaReschedule}>Reschedule</button>
+                    )}
                 </div>
 
-                {tab === 'jadwal' ? (
+                {!tabReschedule ? (
                     <>
                         <section className="booking-detail-card">
                             <div className="booking-detail-pet">

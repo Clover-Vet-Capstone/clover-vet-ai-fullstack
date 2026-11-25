@@ -27,7 +27,6 @@
 .rekam-primary,
 .rekam-outline,
 .rekam-cancel,
-.rekam-icon-button,
 .rekam-add-item {
     display: inline-flex;
     align-items: center;
@@ -75,8 +74,7 @@
     color: #374151;
 }
 
-.rekam-cancel:hover,
-.rekam-icon-button:hover {
+.rekam-cancel:hover {
     background: #f7f6f2;
 }
 
@@ -241,7 +239,7 @@
 
 .rekam-table {
     width: 100%;
-    min-width: 1040px;
+    min-width: 1020px;
     border-collapse: collapse;
     color: #1f2937;
     font-size: 13px;
@@ -258,13 +256,12 @@
     white-space: nowrap;
 }
 
-.rekam-table th:nth-child(1) { width: 150px; }
-.rekam-table th:nth-child(2) { width: 105px; }
-.rekam-table th:nth-child(3) { width: 175px; }
-.rekam-table th:nth-child(4) { width: 190px; }
-.rekam-table th:nth-child(5) { width: auto; }
-.rekam-table th:nth-child(6) { width: 116px; }
-.rekam-table th:nth-child(7) { width: 120px; }
+.rekam-table th:nth-child(1) { width: 180px; }
+.rekam-table th:nth-child(2) { width: 230px; }
+.rekam-table th:nth-child(3) { width: 170px; }
+.rekam-table th:nth-child(4) { width: 220px; }
+.rekam-table th:nth-child(5) { width: 120px; }
+.rekam-table th:nth-child(6) { width: 100px; }
 
 .rekam-table td {
     height: 68px;
@@ -305,12 +302,6 @@
     font-size: 12px;
 }
 
-.rekam-diagnosis {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .rekam-badge {
     display: inline-flex;
     align-items: center;
@@ -346,14 +337,6 @@
     min-height: 32px;
     padding: 6px 11px;
     font-size: 12px;
-}
-
-.rekam-icon-button {
-    width: 32px;
-    height: 32px;
-    border: 1px solid #e5e7eb;
-    background: #fff;
-    color: #3b6249;
 }
 
 .rekam-empty {
