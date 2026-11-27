@@ -86,6 +86,7 @@ async function jalankan() {
     await client.query('TRUNCATE harga_layanan RESTART IDENTITY');
     for (const b of baris) {
       await client.query(
+        // bagian slip tagihan beda dengan fe (crosscheck : 27/11/2026)
         `INSERT INTO harga_layanan
            (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,

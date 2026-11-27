@@ -9,9 +9,11 @@ export const aturanBooking = {
 };
 
 export const daftarNilai = {
-  jenisHewan: ['Kucing', 'Anjing', 'Kelinci', 'Hamster', 'Lainnya'],
+  jenisHewan: ['Kucing', 'Anjing', 'Kelinci', 'Hamster', 'Lainnya'], // beda data
   jenisKelamin: ['Jantan', 'Betina'],
-  statusBooking: ['menunggu', 'dikonfirmasi', 'selesai', 'dibatalkan'],
+  // hasil diskusi : sesuaiin fe
+  statusBooking: ['menunggu', 'dikonfirmasi', 'selesai', 'dibatalkan'], // beda data
+  // need discuss booking online user flow integration
   saluran: [
     'chatbot_whatsapp',
     'chatbot_web',
@@ -21,7 +23,9 @@ export const daftarNilai = {
   ],
 };
 
+// di fe, ini berupa input (crosscheck fe: 27/11/2026)
 // Daftar ras dari dokumen DS
+// perlu validasi dari ds
 export const rasPerJenis = {
   Kucing: [
     'Domestic Shorthair', 'Kampung', 'Persia', 'Anggora', 'British Shorthair',
@@ -36,9 +40,12 @@ export const rasPerJenis = {
 };
 
 // Batas umur wajar (tahun) per jenis, dari dokumen DS
+// validasi untuk apaaa
 export const batasUmurTahun = { Kucing: 25, Anjing: 20, Kelinci: 12, Hamster: 4 };
 
 // Perpindahan status yang diizinkan
+// beda data
+// hasil diskusi: sesuaiin fe
 export const perpindahanStatus = {
   menunggu: ['dikonfirmasi', 'dibatalkan'],
   dikonfirmasi: ['selesai', 'dibatalkan'],

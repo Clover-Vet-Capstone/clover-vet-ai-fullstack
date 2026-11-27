@@ -18,6 +18,8 @@
         "anjing",
         "lainnya"
       ],
+
+      // sumber???
       "price": 55000,
       "price_unit": "per kunjungan",
       "website_regular_price": 110000,
@@ -42,6 +44,9 @@
       "description": "Biaya jasa dokter untuk kontrol.",
       "source_priority": "website"
     },
+    
+    // sumber: foto data saphira di wa (22/11/2026)
+    // accurate (approved by fe): 27/11/2026
     {
       "category": "vaksinasi",
       "species": [
@@ -72,6 +77,8 @@
       "price_unit": "per vaksinasi",
       "source_priority": "website"
     },
+    
+    // 1 missed (crosscheck by fe: 27/11/2026)
     {
       "category": "vaksinasi",
       "species": [
@@ -83,7 +90,7 @@
           "price": 325000
         },
         {
-          "name": "Vanguard 5L4CV",
+          "name": "Vanguard 5L4CV", // tidak ditemukan
           "price": 395000
         },
         {
@@ -102,6 +109,8 @@
       "price_unit": "per vaksinasi",
       "source_priority": "website"
     },
+
+    // promotion information missed (crosscheck fe : 27/11/2026)
     {
       "category": "sterilisasi",
       "species": [
@@ -111,19 +120,21 @@
         {
           "name": "Steril kucing jantan",
           "regular_price": 600000,
-          "promo_price": 210000,
-          "discount_percent": 65
+          "promo_price": 210000, // tidak ditemukan
+          "discount_percent": 65 // tidak ditemukan
         },
         {
           "name": "Steril kucing betina",
           "regular_price": 900000,
-          "promo_price": 315000,
-          "discount_percent": 65
+          "promo_price": 315000, // tidak ditemukan
+          "discount_percent": 65 // tidak ditemukan
         }
       ],
       "promotion_condition": "Promo website untuk 20 pendaftar pertama dan berakhir setelah kuota terpenuhi. Syarat dan ketentuan berlaku; konfirmasi ke admin.",
       "source_priority": "website"
     },
+
+    // promotion information missed (crosscheck fe : 27/11/2026)
     {
       "category": "sterilisasi",
       "species": [
@@ -133,32 +144,32 @@
         {
           "name": "Steril anjing jantan small breed (<5 kg)",
           "regular_price": 950000,
-          "promo_price": 570000,
-          "discount_percent": 40
+          "promo_price": 570000, // tidak ditemukan
+          "discount_percent": 40 // tidak ditemukan
         },
         {
           "name": "Steril anjing betina small breed (<5 kg)",
           "regular_price": 1500000,
-          "promo_price": 900000,
-          "discount_percent": 40
+          "promo_price": 900000, // tidak ditemukan
+          "discount_percent": 40 // tidak ditemukan
         },
         {
           "name": "Steril anjing jantan medium breed (5–12 kg)",
           "regular_price": 1350000,
-          "promo_price": 810000,
-          "discount_percent": 40
+          "promo_price": 810000, // tidak ditemukan
+          "discount_percent": 40 // tidak ditemukan
         },
         {
           "name": "Steril anjing betina medium breed (5–12 kg)",
           "regular_price": 2000000,
-          "promo_price": 1200000,
-          "discount_percent": 40
+          "promo_price": 1200000, // tidak ditemukan
+          "discount_percent": 40 // tidak ditemukan
         },
         {
           "name": "Steril anjing jantan large breed (>12 kg)",
           "regular_price": 1950000,
-          "promo_price": 1170000,
-          "discount_percent": 40
+          "promo_price": 1170000, // tidak ditemukan
+          "discount_percent": 40 // tidak ditemukan
         },
         {
           "name": "Steril anjing betina large breed (>12 kg)",
@@ -172,6 +183,8 @@
       "source_priority": "website",
       "notes": "Website mencantumkan kategori medium 5–12 kg dan large >12 kg. Harga steril anjing betina large breed belum tersedia; arahkan ke admin."
     },
+
+    // tidak ditemukan di katalog (crosscheck fe : 27/11/2026)
     {
       "category": "grooming",
       "species": [
@@ -242,6 +255,8 @@
       "benefit": "Gratis vitamin untuk pasien grooming.",
       "source_priority": "website"
     },
+
+    // 1 missed information (crosscheck fe: 27/11/2026)
     {
       "category": "pet_hotel",
       "species": [
@@ -250,7 +265,7 @@
       "price_unit": "per malam",
       "items": [
         {
-          "name": "Pet hotel kucing termasuk dry food",
+          "name": "Pet hotel kucing termasuk dry food", // tidak ditemukan
           "price": 65000
         },
         {
@@ -261,6 +276,8 @@
       "notes": "Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.",
       "source_priority": "website"
     },
+
+    // 2 missed information (crosscheck fe : 27/11/2026)
     {
       "category": "pet_hotel",
       "species": [
@@ -269,10 +286,12 @@
       "price_unit": "per malam",
       "items": [
         {
+          // tidak ditemukan
           "name": "Pet hotel anjing small breed",
           "price": 95000
         },
         {
+          // tidak ditemukan
           "name": "Pet hotel anjing medium breed",
           "price": 135000
         },
@@ -284,6 +303,8 @@
       "notes": "Tanyakan ketersediaan kandang dan ketentuan menginap kepada admin.",
       "source_priority": "website"
     },
+
+    // information not found on catalog (crosscheck fe: 27/11/2026)
     {
       "category": "home_visit",
       "name": "Biaya kunjungan dokter ke rumah",
@@ -376,6 +397,7 @@
           "price": 100000
         },
         {
+          // ditemukannn
           "name": "Oksigenasi per sesi (15 menit)",
           "price": 120000
         }
@@ -448,6 +470,7 @@
           "price": 100000
         },
         {
+          // ditemukan, tapi data berbeda dengan katalog (crosscheck fe: 27/11/2026)
           "name": "X-ray 2 view",
           "price": 500000
         },
@@ -459,6 +482,8 @@
       "source_priority": "katalog",
       "notes": "Katalog tidak merinci semua tes berdasarkan spesies. Pastikan ketersediaan dan kecocokan pemeriksaan kepada dokter/admin."
     },
+
+    // sterilisasi sudah di awal (repetitif), enukleasi tidak ditemukan
     {
       "category": "tindakan_bedah",
       "species": [
@@ -485,6 +510,7 @@
       "source_priority": "katalog",
       "notes": "Untuk harga steril yang sedang berlaku, prioritaskan harga promo website jika kuota promo masih tersedia."
     },
+    // sterilisasi sudah di awal (repetitif), enukleasi, pembersihan dan jahit luka tidak ditemukan
     {
       "category": "tindakan_bedah",
       "species": [
@@ -523,6 +549,8 @@
       "source_priority": "katalog",
       "notes": "Untuk harga steril yang sedang berlaku, prioritaskan harga promo website jika kuota promo masih tersedia."
     },
+
+    // ditemukan tetapi data tidak sesuai katalog (crosscheck fe: 27/11/2026)
     {
       "category": "rawat_inap",
       "species": [
@@ -569,6 +597,8 @@
       "source_priority": "katalog",
       "notes": "Tarif per malam. Konfirmasi ketersediaan kandang dan ketentuan rawat inap kepada admin."
     },
+
+    // tidak ditemukan di katalog (crosscheck fe: 27/11/2026)
     {
       "category": "grooming_tambahan",
       "species": [
@@ -594,6 +624,8 @@
       ],
       "source_priority": "katalog"
     },
+
+    // repetitif 
     {
       "category": "pemasangan_urin_kateter",
       "name": "Jasa pemasangan urin kateter",
@@ -626,6 +658,8 @@
       "source_priority": "katalog",
       "notes": "Biaya jasa pemasangan pada bagian tindakan poli. Dibedakan dari harga barang kateter."
     },
+
+    // barang tidak ditemukan, hanya kateter
     {
       "category": "barang_kateter_urin",
       "name": "Kateter urin (barang)",

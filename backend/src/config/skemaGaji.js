@@ -9,6 +9,7 @@ export const kategoriGaji = {
 
 export const skemaGaji = {
   // Uang lembur proporsional per jam = gapok / (30 hari x 12 jam)
+  // question ? tidak ditemukan
   pembagiJamLembur: 30 * 12,
 
   jabatan: {
@@ -30,9 +31,10 @@ export const skemaGaji = {
       feeGrooming: 5000,
       feeCukur: 7500,
       persenRawatInap: 5,
-      lembur: { jenis: 'tetap', perJam: 13000 },
+      lembur: { jenis: 'tetap', perJam: 13000 }, // beda data 
     },
     dokter: {
+      // beda data 
       persenTindakan: 5, // % dari omzet dokter, dikurangi makanan, operasi, alat, grooming, cukur
       persenOperasi: 10, // % dari omzet operasi dokter
       lembur: { jenis: 'proporsional' },
