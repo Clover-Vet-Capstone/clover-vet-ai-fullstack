@@ -13,7 +13,7 @@ const teksWajib = (maks) =>
 const teksOpsional = (maks) =>
   opsional(z.string().trim().max(maks, `Maksimal ${maks} karakter`));
 
-const namaOwner = teksWajib(100).regex(/^[\p{L}\s]+$/u, 'Hanya boleh huruf dan spasi');
+const namaOwner = teksWajib(100).regex(/^[\p{L}][\p{L}\s.'’-]*$/u, 'Hanya boleh huruf, spasi, titik, apostrof, dan tanda hubung');
 const noHp = z.string().refine((v) => normalisasiNoHp(v) !== null, 'Nomor HP tidak valid');
 const jenisHewan = z.string().refine(
   (v) => cocokkanKategori(v, daftarNilai.jenisHewan) !== null,

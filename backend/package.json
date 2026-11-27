@@ -11,7 +11,8 @@
     "start": "node src/server.js",
     "tes:integrasi": "node --test src/integrasi/api.integrasi.js",
     "cek:integrasi": "node scripts/cek-integrasi.js",
-    "seed-harga": "node scripts/seedHargaLayanan.js"
+    "seed-harga": "node scripts/seedHargaLayanan.js",
+    "uji:chat": "node scripts/ujiChat.js"
   },
   "keywords": [],
   "author": "",

@@ -7,6 +7,9 @@ import { pool } from '../src/db/pool.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FILE_JSON = path.join(__dirname, '..', 'data', 'layanan_harga.json');
 
+const FILE_META = path.join(__dirname, '..', 'data', 'layanan_meta.json');
+const kunci = (x) => `${x.kategori}|${x.nama}|${[...x.spesies].sort().join('|')}`;
+
 function gabung(...teks) {
   const hasil = teks.filter(Boolean).join(' ');
   return hasil || null;
@@ -83,13 +86,25 @@ async function jalankan() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    // Gabungkan service_id, show_price, dan status dari layanan_meta.json
+    const meta = JSON.parse(fs.readFileSync(FILE_META, 'utf8').replace(/^\uFEFF/, ''));
+    const petaMeta = new Map(meta.map((m) => [kunci(m), m]));
+    for (const b of baris) {
+      const m = petaMeta.get(kunci(b));
+      if (!m) throw new Error(`Tidak ada di layanan_meta.json: ${b.kategori} | ${b.nama}`);
+      b.service_id = m.service_id;
+      b.show_price = m.show_price;
+      b.status = m.status;
+    }
+
     await client.query('TRUNCATE harga_layanan RESTART IDENTITY');
     for (const b of baris) {
       await client.query(
         `INSERT INTO harga_layanan
-           (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [b.kategori, b.nama, b.spesies, b.harga, b.harga_normal, b.satuan, b.keterangan_promo, b.catatan, b.status]
+           (service_id, kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status, show_price)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+        [b.service_id, b.kategori, b.nama, b.spesies, b.harga, b.harga_normal, b.satuan, b.keterangan_promo, b.catatan, b.status, b.show_price]
       );
     }
     await client.query('COMMIT');

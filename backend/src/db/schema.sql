@@ -44,6 +44,7 @@ CREATE TABLE layanan (
   nama        VARCHAR(50) NOT NULL UNIQUE,
   jalur       VARCHAR(10) CHECK (jalur IN ('medis','grooming')),  -- kosong = kapasitas slot tidak dicek
   aktif       BOOLEAN NOT NULL DEFAULT TRUE,
+  bisa_dibooking BOOLEAN NOT NULL DEFAULT TRUE,                  -- FALSE = tidak muncul di booking; tetap bisa dipakai tagihan dan gaji
   harga       BIGINT CHECK (harga >= 0),                          -- kosong = belum bisa masuk tagihan
   kategori_id SMALLINT REFERENCES kategori_layanan(id)            -- dasar perhitungan gaji
 );
@@ -52,6 +53,7 @@ CREATE INDEX idx_layanan_kategori ON layanan (kategori_id);
 -- ---------- Daftar harga layanan (info untuk chatbot dan dashboard) ----------
 CREATE TABLE harga_layanan (
   id               INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  service_id       VARCHAR(10) UNIQUE CHECK (service_id ~ '^SVC-[0-9]{3}$'),
   kategori         VARCHAR(50)  NOT NULL CHECK (kategori ~ '^[a-z0-9_]+$'),
   nama             VARCHAR(200) NOT NULL,
   spesies          TEXT[]       NOT NULL
@@ -64,6 +66,7 @@ CREATE TABLE harga_layanan (
   catatan          TEXT,
   status           VARCHAR(20)  NOT NULL DEFAULT 'aktif'
                    CHECK (status IN ('aktif','perlu_konfirmasi')),
+  show_price       BOOLEAN      NOT NULL DEFAULT TRUE,
   aktif            BOOLEAN      NOT NULL DEFAULT TRUE,
   dibuat_pada      TIMESTAMPTZ  NOT NULL DEFAULT now(),
   diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now(),
@@ -120,7 +123,7 @@ CREATE TABLE booking (
   jam_kedatangan     TIME NOT NULL,
   umur               VARCHAR(20) CHECK (umur ~ '^[0-9]+ (bulan|tahun)$'),
   umur_bulan         INTEGER CHECK (umur_bulan > 0),
-  notes              VARCHAR(200),
+  notes              VARCHAR(500),
   status_booking     VARCHAR(12) NOT NULL DEFAULT 'menunggu'
                      CHECK (status_booking IN ('menunggu','dikonfirmasi','selesai','dibatalkan')),
   saluran            VARCHAR(20) NOT NULL
@@ -267,6 +270,10 @@ CREATE TABLE percakapan (
   saluran             VARCHAR(20) NOT NULL DEFAULT 'whatsapp'
                       CHECK (saluran IN ('whatsapp','web')),
   chatbot_aktif       BOOLEAN NOT NULL DEFAULT TRUE,
+  state_chatbot       JSONB,
+  alasan_handover     VARCHAR(40),
+  darurat             BOOLEAN NOT NULL DEFAULT FALSE,
+  draft_booking       JSONB,
   pesan_terakhir_pada TIMESTAMPTZ NOT NULL DEFAULT now(),
   dibuat_pada         TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -349,5 +356,7 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
     ('cukur',                  'Cukur',                    'grooming', TRUE,  'cukur')
   ) AS v(kode, nama, jalur, aktif, kategori_kode)
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
+
+UPDATE layanan SET bisa_dibooking = FALSE WHERE kode = 'cukur';
 
 INSERT INTO dokter (nama) VALUES ('drh. Indra Permana'), ('drh. Syaiful Islam Tzar M. Yahya');

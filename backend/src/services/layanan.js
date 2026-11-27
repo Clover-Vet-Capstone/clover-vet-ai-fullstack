@@ -3,7 +3,7 @@ import { galat } from '../utils/galat.js';
 
 // Dipakai juga oleh daftar layanan di services/referensi.js
 export const SELECT_LAYANAN = `
-  SELECT l.id::int AS id, l.kode, l.nama, l.jalur, l.harga::float8 AS harga, l.aktif,
+  SELECT l.id::int AS id, l.kode, l.nama, l.jalur, l.harga::float8 AS harga, l.aktif, l.bisa_dibooking,
          l.kategori_id::int AS kategori_id, k.kode AS kategori_kode, k.nama AS kategori_nama
     FROM layanan l
     LEFT JOIN kategori_layanan k ON k.id = l.kategori_id`;

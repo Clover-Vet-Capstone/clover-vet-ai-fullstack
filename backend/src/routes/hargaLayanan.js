@@ -13,7 +13,7 @@ const router = Router();
 // Layanan yang bisa dibooking (tabel layanan, bukan harga_layanan)
 async function ambilLayananBooking() {
   const { rows } = await pool.query(
-    'SELECT kode, nama, jalur FROM layanan WHERE aktif = TRUE ORDER BY id',
+    'SELECT kode, nama, jalur FROM layanan WHERE aktif = TRUE AND bisa_dibooking = TRUE ORDER BY id',
   );
   return rows;
 }
@@ -41,8 +41,8 @@ router.get('/chatbot/layanan', kunciLayanan, bungkusAsync(async (req, res) => {
   }
 
   const hasil = await pool.query(
-    `SELECT id, kategori, nama, spesies, harga::integer AS harga, harga_normal::integer AS harga_normal, satuan,
-            keterangan_promo, catatan, status
+    `SELECT id, service_id, kategori, nama, spesies, harga::integer AS harga, harga_normal::integer AS harga_normal, satuan,
+            keterangan_promo, catatan, status, show_price
        FROM harga_layanan
       WHERE ${kondisi.join(' AND ')}
       ORDER BY kategori, nama`,

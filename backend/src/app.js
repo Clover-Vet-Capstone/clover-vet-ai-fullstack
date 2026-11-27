@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { pool } from './db/pool.js';
 import rutChatbot from './routes/chatbot.js';
+import rutWebhook from './routes/webhook.js';
 import { rutTidakAda, penangananGalat } from './middleware/penangananGalat.js';
 import rutAuth from './routes/auth.js';
 import rutBooking from './routes/booking.js';
@@ -16,6 +17,7 @@ import rutStatistik from './routes/statistik.js';
 import rutKaryawan from './routes/karyawan.js';
 import rutPengguna from './routes/pengguna.js';
 import rutPublik from './routes/publik.js';
+import rutMedia from './routes/media.js';
 import rutLayanan from './routes/layanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
 
@@ -57,6 +59,7 @@ app.get('/health', async (req, res) => {
 });
 
 app.use('/api', rutChatbot);
+app.use('/api', rutWebhook);
 app.use('/api', rutAuth);
 app.use('/api', rutBooking);
 app.use('/api', rutReferensi);
@@ -71,9 +74,10 @@ app.use('/api', rutStatistik);
 app.use('/api', rutKaryawan);
 app.use('/api', rutPengguna);
 app.use('/api', rutPublik);
+app.use(rutMedia); // foto pelanggan untuk dashboard: GET /media/:nama (di luar /api)
 
 // Harus paling bawah
 app.use(rutTidakAda);
 app.use(penangananGalat);
 
-export default app;
+export default app;

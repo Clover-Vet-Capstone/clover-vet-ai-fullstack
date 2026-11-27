@@ -24,7 +24,7 @@ export function tanggalAda(teks) {
 // Skema utama (nama field mengikuti dokumen DS)
 export const skemaFieldBooking = z
   .object({
-    nama_owner: teksWajib(100).regex(/^[\p{L}\s]+$/u, 'Hanya boleh huruf dan spasi'),
+    nama_owner: teksWajib(100).regex(/^[\p{L}][\p{L}\s.'’-]*$/u, 'Hanya boleh huruf, spasi, titik, apostrof, dan tanda hubung'),    
     no_hp: z.string().refine((v) => normalisasiNoHp(v) !== null, 'Nomor HP tidak valid'),
     alamat: teksOpsional(300),
     nama_hewan: teksWajib(50),
