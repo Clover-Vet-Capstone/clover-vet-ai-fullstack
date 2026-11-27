@@ -1,6 +1,6 @@
 /* ===== Layout halaman ===== */
 .tagihan-page {
-    max-width: 1120px;
+    max-width: 1440px;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -339,7 +339,7 @@ small {
 
 .detail-pasien {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 12px;
     background: var(--color-bg);
     border-radius: 8px;
@@ -385,6 +385,9 @@ small {
 }
 
 /* ===== Form ===== */
+.field-dokter {
+    margin-top: 16px;
+}
 .form-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -523,4 +526,242 @@ small {
     .detail-pasien {
         grid-template-columns: 1fr;
     }
+}
+
+/* ===== Revisi 22/11: deposit, final, PDF ===== */
+.badge-deposit {
+    background: #e4eefb;
+    color: #2f5f9e;
+}
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.badge-ikon {
+    font-size: 11px;
+}
+
+.ringkasan-card small {
+    font-size: 12px;
+}
+
+.teks-hijau {
+    color: #2e7d4f;
+}
+
+.modal-header-aksi {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.btn-outline:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.info-final {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #e3f1e6;
+    color: #2e7d4f;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.total-box {
+    width: 300px;
+}
+
+.total-box .garis-atas {
+    border-top: 1px solid var(--color-border);
+    padding-top: 6px;
+    margin-top: 2px;
+}
+
+.riwayat-bayar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    background: var(--color-bg);
+    border-radius: 8px;
+    padding: 10px 14px;
+}
+
+.riwayat-bayar div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.field-inline {
+    margin-bottom: 0;
+    max-width: 260px;
+}
+
+.modal input {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    outline: none;
+}
+
+.modal input:focus {
+    border-color: var(--color-button);
+}
+
+.pilihan-bayar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.pilihan-bayar label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    padding: 7px 14px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.pilihan-bayar label.aktif {
+    border-color: var(--color-button);
+    background: var(--color-footer-bg);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+
+.pilihan-bayar input {
+    accent-color: var(--color-button);
+}
+
+.ringkas-bayar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 14px;
+    background: var(--color-bg);
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+
+.ringkas-bayar div {
+    display: flex;
+    justify-content: space-between;
+}
+
+.catatan-bayar {
+    display: block;
+    margin-top: 10px;
+    line-height: 1.5;
+}
+
+.total-akhir-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    padding-top: 8px;
+}
+
+.total-baris {
+    display: flex;
+    justify-content: space-between;
+    width: 260px;
+    padding: 2px 12px;
+    font-size: 14px;
+}
+
+.info-terkunci {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+    padding: 40px 20px;
+}
+
+.info-terkunci svg {
+    font-size: 28px;
+    color: var(--color-primary);
+}
+
+@media (max-width: 600px) {
+    .total-box {
+        width: 100%;
+    }
+}
+
+/* ===== Pembayaran: metode, keterangan, lunas bersyarat ===== */
+.badge-bersyarat {
+    background: #f3e8fb;
+    color: #7a3fa0;
+}
+
+.riwayat-bayar .riwayat-baris {
+    align-items: flex-start;
+    padding: 6px 0;
+    border-bottom: 1px dashed var(--color-border);
+}
+
+.riwayat-bayar .riwayat-baris:last-of-type {
+    border-bottom: none;
+}
+
+.riwayat-baris > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.riwayat-baris small {
+    color: #777;
+}
+
+.riwayat-catatan {
+    font-style: italic;
+}
+
+.riwayat-bayar .riwayat-pajak {
+    padding-top: 6px;
+    border-top: 1px solid var(--color-border);
+    color: #777;
+}
+
+.form-bayar .form-row label {
+    margin-bottom: 0;
+}
+
+.cek-bersyarat {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.cek-bersyarat input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    margin: 0;
+    accent-color: var(--color-button);
+}
+
+.info-keterangan {
+    font-size: 13px;
+    color: #555;
 }

@@ -1,6 +1,6 @@
 import {
     FiHome, FiUsers, FiCalendar, FiFileText, 
-    FiCreditCard, FiMessageCircle, FiBarChart2, FiDollarSign,
+    FiCreditCard, FiMessageCircle, FiDollarSign, FiLayers, FiBriefcase, FiFile,
 } from 'react-icons/fi'
 
 export const menu = [
@@ -10,6 +10,8 @@ export const menu = [
     { to: '/rekam-medis', label: 'Rekam Medis', icon: FiFileText },
     { to: '/tagihan', label: 'Tagihan', icon: FiCreditCard },
     { to: '/chatbot', label: 'Chatbot', icon: FiMessageCircle },
-    { to: '/statistik', label: 'Statistik', icon: FiBarChart2 },
     { to: '/laporan-gaji', label: 'Laporan Gaji', icon: FiDollarSign },
+    { to: '/slip-gaji', label: 'Slip Gaji', icon: FiFile },
+    { to: '/layanan', label: 'Layanan', icon: FiLayers },
+    { to: '/karyawan', label: 'Karyawan', icon: FiBriefcase },
 ]
