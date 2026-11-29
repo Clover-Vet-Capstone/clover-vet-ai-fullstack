@@ -223,3 +223,9 @@
     color: #777;
     margin-bottom: 12px;
 }
+
+.alert-sukses.alert-error {
+    background: #fdecec;
+    color: #b42318;
+    border-color: #f5c2c0;
+}

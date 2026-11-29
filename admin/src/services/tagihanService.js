@@ -1,4 +1,4 @@
-import { getLayananAktif } from './layananService'
+import { getLayananAktif, getBarangAktif } from './layananService'
 import { getDokterAktif, cariKaryawan } from './karyawanService'
 
 export const STATUS = {
@@ -181,8 +181,29 @@ export function getTagihan(id) {
     return respon(t)
 }
 
-export function getLayananList() {
-    return getLayananAktif()
+const KATEGORI_BARANG ={ obat: 'Obat', alat: 'Alat Hewan', makanan: 'Pakan' }
+
+export async function getLayananList() {
+    const [layanan, barang] = await Promise.all([getLayananAktif(), getBarangAktif()])
+    const itemLayanan = layanan.data
+        .filter((l) => l.harga != null)
+        .map((l) => ({
+            id: `L${l.id}`,
+            tipe: 'layanan',
+            layanan_id: l.id,
+            nama: l.nama,
+            kategori: l.kategori_nama ?? 'Tindakan',
+            harga: l.harga,
+        }))
+    const itemBarang = barang.data.map((b) => ({
+        id: `B${b.id}`,
+        tipe:b.jenis,
+        barang_id: b.id,
+        nama: b.nama,
+        kategori: KATEGORI_BARANG[b.jenis],
+        harga: b.harga,
+    })) 
+    return [...itemLayanan, ...itemBarang]   
 }
 
 export function getDokterList() {
