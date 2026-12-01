@@ -52,6 +52,25 @@
     border-bottom-color: var(--color-primary);
 }
 
+.navbar-menu .navbar-login-link {
+    align-self: center;
+    padding: 9px 16px;
+    border: 1px solid var(--color-button);
+    border-radius: var(--radius-button);
+    color: var(--color-button);
+    font-weight: 600;
+}
+
+.navbar-menu .navbar-login-link:hover {
+    background: var(--color-button);
+    color: var(--color-white);
+}
+
+.navbar-menu .navbar-login-link.active {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+}
+
 .navbar-toggle {
     display: none;
     background: none;
@@ -86,6 +105,12 @@
     .navbar-menu a {
         padding: 14px 24px;
         border-bottom: none;
+    }
+
+    .navbar-menu .navbar-login-link {
+        align-self: stretch;
+        margin: 8px 24px 14px;
+        text-align: center;
     }
 
     .navbar-menu a.active {

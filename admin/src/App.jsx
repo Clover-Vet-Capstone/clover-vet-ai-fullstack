@@ -13,31 +13,40 @@ import SlipGaji from './pages/SlipGaji.jsx'
 import Layanan from './pages/Layanan.jsx'
 import Karyawan from './pages/Karyawan.jsx'
 import NotFound from './pages/NotFound.jsx'
+import { AuthProvider } from './components/AuthContext.jsx'
+import { RequireAuth, RequireAuthPage, RequireRole } from './components/ProtectedRoute.jsx'
 
+function akses(path, page) {
+  return <RequireRole path={path}>{page}</RequireRole>
+}
 
 function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<Login />} />
+    <AuthProvider>
+      <Routes>
+        <Route path="/login" element={<Login />} />
 
-      <Route element={<AdminLayout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/pasien" element={<Pasien />} />
-        <Route path="/booking" element={<Booking />} />
-        <Route path="/rekam-medis" element={<RekamMedis />} />
-        <Route path="/tagihan" element={<Tagihan />} />
-        <Route path="/tagihan/baru" element={<TagihanForm />} />
-        <Route path="/chatbot" element={<Chatbot />} />
-        <Route path="/laporan-gaji" element={<LaporanGaji />} />
-        <Route path="/slip-gaji" element={<SlipGaji />} />
-        <Route path="/tagihan/:id/edit" element={<TagihanForm />} />
-        <Route path="/layanan" element={<Layanan />} />
-        <Route path="/karyawan" element={<Karyawan />} />
-      </Route>
+        <Route element={<RequireAuth />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={akses('/dashboard', <Dashboard />)} />
+            <Route path="/pasien" element={akses('/pasien', <Pasien />)} />
+            <Route path="/booking" element={akses('/booking', <Booking />)} />
+            <Route path="/rekam-medis" element={akses('/rekam-medis', <RekamMedis />)} />
+            <Route path="/tagihan" element={akses('/tagihan', <Tagihan />)} />
+            <Route path="/tagihan/baru" element={akses('/tagihan', <TagihanForm />)} />
+            <Route path="/tagihan/:id/edit" element={akses('/tagihan', <TagihanForm />)} />
+            <Route path="/chatbot" element={akses('/chatbot', <Chatbot />)} />
+            <Route path="/laporan-gaji" element={akses('/laporan-gaji', <LaporanGaji />)} />
+            <Route path="/slip-gaji" element={akses('/slip-gaji', <SlipGaji />)} />
+            <Route path="/layanan" element={akses('/layanan', <Layanan />)} />
+            <Route path="/karyawan" element={akses('/karyawan', <Karyawan />)} />
+          </Route>
+        </Route>
 
-      <Route path="*" element={<NotFound />} />
-    </Routes>
+        <Route path="*" element={<RequireAuthPage><NotFound /></RequireAuthPage>} />
+      </Routes>
+    </AuthProvider>
   )
 }
 

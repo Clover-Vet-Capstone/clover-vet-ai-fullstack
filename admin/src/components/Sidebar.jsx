@@ -2,12 +2,21 @@ import { useEffect, useState } from 'react'
 import { NavLink } from "react-router-dom";
 import { menu } from "../constants/menu";
 import { getPercakapanList } from "../services/chatbotService";
+import { useAuth } from './useAuth'
+import { canAccessPath, getCustomerLogoutUrl } from '../services/mockAuth'
+import { FiLogOut } from 'react-icons/fi'
 import './Sidebar.css'
 
 const JEDA_REFRESH_MS = 3000
 
 function Sidebar() {
     const [jumlahPerluDibalas, setJumlahPerluDibalas] = useState(0)
+    const { user, logout } = useAuth()
+
+    function handleLogout() {
+        logout()
+        window.location.replace(getCustomerLogoutUrl())
+    }
 
     useEffect(() => {
         let aktif = true
@@ -49,8 +58,9 @@ function Sidebar() {
                 <span>Admin Dashboard</span>
             </div>
 
-            <nav className="sidebar-menu">
-                {menu.map(({ to, label, icon: Icon }) => (  
+            <div className="sidebar-content">
+                <nav className="sidebar-menu">
+                {menu.filter(({ to }) => canAccessPath(user.role, to)).map(({ to, label, icon: Icon }) => (  
                     <NavLink key={to} to={to} className="sidebar-link">
                         <Icon />
                         <span>{label}</span>
@@ -65,7 +75,12 @@ function Sidebar() {
                         )}
                     </NavLink>
                 ))}
-            </nav>
+                </nav>
+                <button className="sidebar-logout" type="button" onClick={handleLogout}>
+                    <FiLogOut aria-hidden="true" />
+                    <span>Logout</span>
+                </button>
+            </div>
         </aside>
     )
 }

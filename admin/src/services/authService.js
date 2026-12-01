@@ -1,13 +1,12 @@
-import { cariKaryawan } from "./karyawanService"; 
-
-const ID_PENGGUNA_SEMENTARA = 'K5'
+import { getAdminSession } from './mockAuth'
 
 export function getPenggunaAktif() {
-    const k = cariKaryawan(ID_PENGGUNA_SEMENTARA)
+    const session = getAdminSession()
+    if (!session) throw new Error('Tidak ada sesi staf yang aktif.')
     return {
-        id: k.id,
-        nama: k.nama,
-        peran: k.peran,
-        hak_akses: k.hak_akses,
+        id: session.id,
+        nama: session.nama,
+        peran: session.peran,
+        hak_akses: session.role,
     }
 }
