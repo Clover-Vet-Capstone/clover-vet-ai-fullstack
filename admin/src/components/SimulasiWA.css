@@ -1,0 +1,182 @@
+.sim-wa {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 360px;
+    max-width: calc(100vw - 32px);
+    height: 540px;
+    max-height: calc(100vh - 48px);
+    display: flex;
+    flex-direction: column;
+    background: var(--color-white);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+    z-index: 60;
+}
+
+.sim-wa-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
+    background: var(--color-primary);
+    color: var(--color-white);
+}
+
+.sim-wa-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sim-wa-info small {
+    opacity: 0.85;
+    font-size: 12px;
+}
+
+.sim-wa-header button {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.sim-wa-header button:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.sim-wa-status {
+    padding: 6px 12px;
+    font-size: 12px;
+    background: #e7f1ea;
+    color: #2d5a3a;
+    border-bottom: 1px solid var(--color-border);
+}
+
+.sim-wa-status.handover {
+    background: #fff3d6;
+    color: #7a5a00;
+}
+
+.sim-wa-pesan {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: #efeae2;
+}
+
+.sim-wa-kosong {
+    margin: auto;
+    padding: 0 8px;
+    font-size: 13px;
+    text-align: center;
+    color: #666;
+}
+
+.sim-baris {
+    display: flex;
+}
+
+.sim-baris.keluar {
+    justify-content: flex-end;
+}
+
+.sim-bubble {
+    max-width: 80%;
+    padding: 6px 10px 4px;
+    border-radius: 10px;
+    font-size: 14px;
+    line-height: 1.4;
+    background: var(--color-white);
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.08);
+}
+
+.sim-baris.keluar .sim-bubble {
+    background: #d9fdd3;
+}
+
+.sim-bubble p {
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: #222;
+}
+
+.sim-pengirim {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--color-primary);
+    margin-bottom: 2px;
+}
+
+.sim-jam {
+    display: block;
+    text-align: right;
+    font-size: 10px;
+    color: #888;
+}
+
+.sim-gambar {
+    display: block;
+    max-width: 100%;
+    border-radius: 6px;
+    margin-bottom: 4px;
+}
+
+.sim-mengetik {
+    font-style: italic;
+    color: #777;
+}
+
+.sim-wa-galat {
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #a12b2b;
+    background: #fdeaea;
+}
+
+.sim-wa-input {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    border-top: 1px solid var(--color-border);
+    background: var(--color-white);
+}
+
+.sim-wa-input textarea {
+    flex: 1;
+    resize: none;
+    padding: 8px 10px;
+    font: inherit;
+    font-size: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+.sim-wa-input button {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    border: none;
+    border-radius: 8px;
+    background: var(--color-primary);
+    color: var(--color-white);
+    cursor: pointer;
+}
+
+.sim-wa-input button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

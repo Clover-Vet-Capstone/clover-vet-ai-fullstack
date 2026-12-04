@@ -48,12 +48,13 @@ router.post('/tagihan/:no_tagihan/revisi', aksesOperasional, bungkusAsync(async 
   res.status(201).json(await revisiTagihan(no, validasi.data, req.pengguna.id));
 }));
 
-router.patch('/tagihan/:no_tagihan/status', aksesOperasional, bungkusAsync(async (req, res) => {
-  const no = ambilNoTagihan(req);
-  const validasi = validasiUbahStatusTagihan(req.body);
-  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan, req.pengguna.id, validasi.data.metode));
-}));
+
+// router.patch('/tagihan/:no_tagihan/status', aksesOperasional, bungkusAsync(async (req, res) => {
+//   const no = ambilNoTagihan(req);
+//   const validasi = validasiUbahStatusTagihan(req.body);
+//   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+//   res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan, req.pengguna.id, validasi.data.metode));
+// }));
 
 // Catat DP, pelunasan, atau lunas bersyarat
 router.post('/tagihan/:no_tagihan/pembayaran', aksesOperasional, bungkusAsync(async (req, res) => {

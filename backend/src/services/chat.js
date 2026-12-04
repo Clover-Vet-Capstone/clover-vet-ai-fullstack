@@ -223,7 +223,7 @@ export async function kirimPesanAdmin(roomId, isi, penggunaId) {
 
   // Kirim ke WhatsApp dulu. Kalau gagal, error 502 dilempar dan pesan TIDAK disimpan,
   // jadi riwayat chat tidak menampilkan pesan yang sebenarnya tidak sampai ke pelanggan.
-  if (ruang.rows[0].saluran === 'whatsapp') {
+  if (ruang.rows[0].saluran === 'whatsapp' && process.env.WEBHOOK_SIMULASI !== '1') {
     await kirimTeksWhatsApp(roomId, isi);
   }
 

@@ -18,6 +18,7 @@ import rutKaryawan from './routes/karyawan.js';
 import rutPengguna from './routes/pengguna.js';
 import rutPublik from './routes/publik.js';
 import rutMedia from './routes/media.js';
+import rutSimulasi from './routes/simulasi.js';
 import rutLayanan from './routes/layanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
 
@@ -68,6 +69,7 @@ app.use('/api', rutHargaLayanan);
 app.use('/api', rutTagihan);
 app.use('/api', rutGaji);
 app.use('/api', rutChat);
+app.use('/api', rutSimulasi);
 app.use('/api', rutPasien);
 app.use('/api', rutRekamMedis);
 app.use('/api', rutStatistik);
@@ -80,4 +82,4 @@ app.use(rutMedia); // foto pelanggan untuk dashboard: GET /media/:nama (di luar 
 app.use(rutTidakAda);
 app.use(penangananGalat);
 
-export default app;
+export default app;

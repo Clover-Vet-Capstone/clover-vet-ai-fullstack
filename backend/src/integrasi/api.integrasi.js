@@ -766,7 +766,7 @@ test('sesi percakapan: progres tersimpan lintas pesan, divalidasi, jadi booking,
   assert.equal(awal.data.sesi, null);
 
   // Pelanggan memberi nama; no HP diambil dari nomor room
-  const satu = await simpan({ data: { nama_owner: 'Andi' }, field_ditanya: 'nama_hewan' });
+  const satu = await simpan({ data: { nama_owner: 'Andi', alamat: 'Jl. Mawar No. 1, Depok' }, field_ditanya: 'nama_hewan' });
   assert.equal(satu.status, 200, JSON.stringify(satu.data));
   assert.equal(satu.data.sesi.data.nama_owner, 'Andi');
   assert.equal(satu.data.sesi.data.no_hp, '081299990002');
@@ -797,7 +797,10 @@ test('sesi percakapan: progres tersimpan lintas pesan, divalidasi, jadi booking,
 
   // Dilengkapi lalu diselesaikan menjadi booking
   const lengkap = await simpan({
-    data: { jenis_hewan: 'Kucing', keperluan: 'vaksinasi', tanggal_kedatangan: tanggal, jam_kedatangan: '14:00' },
+    data: {
+      jenis_hewan: 'Kucing', ras_hewan: 'Persia', jenis_kelamin: 'Jantan', umur: '2 tahun', warna_bulu: 'Putih',
+      keperluan: 'vaksinasi', tanggal_kedatangan: tanggal, jam_kedatangan: '14:00',
+    },
   });
   assert.equal(lengkap.data.sesi.siap_diselesaikan, true);
 

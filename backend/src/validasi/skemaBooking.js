@@ -100,9 +100,9 @@ export const skemaBooking = skemaFieldBooking
 
 // ---------- Adaptor untuk chatbot (nama field AE) ----------
 const petaChatbot = {
-  owner_name: 'nama_owner', owner_phone: 'no_hp', alamat: 'alamat',
+  owner_name: 'nama_owner', owner_phone: 'no_hp', owner_address: 'alamat',
   pet_name: 'nama_hewan', pet_species: 'jenis_hewan', pet_breed: 'ras_hewan',
-  jenis_kelamin: 'jenis_kelamin', warna_bulu: 'warna_bulu', pet_age: 'umur',
+  pet_gender: 'jenis_kelamin', pet_color: 'warna_bulu', pet_age: 'umur',
   service: 'keperluan', date: 'tanggal_kedatangan', time: 'jam_kedatangan', notes: 'notes',
 };
 export const petaBalik = Object.fromEntries(Object.entries(petaChatbot).map(([a, b]) => [b, a]));

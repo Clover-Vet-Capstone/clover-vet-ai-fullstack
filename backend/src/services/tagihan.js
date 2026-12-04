@@ -197,11 +197,20 @@ export async function detailTagihan(noTagihan) {
 async function cariPasien(klien, data) {
   if (data.booking_id) {
     const { rows } = await klien.query(
-      'SELECT pemilik_id, hewan_id, dokter_id FROM booking WHERE booking_id = $1',
+      'SELECT pemilik_id, hewan_id, dokter_id, status_booking FROM booking WHERE booking_id = $1',
       [data.booking_id],
     );
     if (rows.length === 0) {
       throw galat.dataTidakValid([{ field: 'booking_id', pesan: 'Booking tidak ditemukan' }]);
+    }
+    if (rows[0].status_booking === 'dibatalkan') {
+      throw galat.dataTidakValid([{ field: 'booking_id', pesan: 'Booking sudah dibatalkan' }]);
+    }
+    const { rows: sudahAda } = await klien.query(
+      'SELECT no_tagihan FROM tagihan WHERE booking_id = $1', [data.booking_id],
+    );
+    if (sudahAda.length > 0) {
+      throw galat.dataTidakValid([{ field: 'booking_id', pesan: `Booking ini sudah punya tagihan (${sudahAda[0].no_tagihan})` }]);
     }
     return { ...rows[0], booking_id: data.booking_id };
   }
@@ -400,6 +409,10 @@ export async function buatTagihan(data, penggunaId) {
     await klien.query('BEGIN');
     const pasien = await cariPasien(klien, data);
 
+    const dokterId = data.dokter_id ?? pasien.dokter_id;
+    if (dokterId == null) {
+      throw galat.dataTidakValid([{ field: 'dokter_id', pesan: 'Dokter wajib diisi' }]);
+    }    
     const baris = [];
     for (const [indeks, item] of data.items.entries()) {
       baris.push(await lengkapiItem(klien, item, indeks));
@@ -416,7 +429,7 @@ export async function buatTagihan(data, penggunaId) {
       `INSERT INTO tagihan (no_tagihan, tanggal_tagihan, booking_id, pemilik_id, hewan_id, dokter_id, total, dibuat_oleh)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [noTagihan, nomor.tanggal, pasien.booking_id, pasien.pemilik_id, pasien.hewan_id,
-        data.dokter_id ?? pasien.dokter_id, total, penggunaId ?? null],
+        dokterId, total, penggunaId ?? null],
     );
     for (const b of baris) await sisipItem(klien, noTagihan, b);
     if (bayarAwal > 0) {
