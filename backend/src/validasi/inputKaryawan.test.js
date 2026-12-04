@@ -9,8 +9,10 @@ test('buat karyawan: gaji pokok bawaan 0, dokter_id jadi null', () => {
   assert.equal(hasil.data.dokter_id, null);
 });
 
-test('buat karyawan: dokter wajib punya dokter_id, jabatan lain tidak boleh', () => {
-  assert.equal(validasiBuatKaryawan({ nama: 'Dr', jabatan: 'dokter' }).ok, false);
+test('buat karyawan: dokter boleh tanpa dokter_id (dibuat otomatis), jabatan lain tidak boleh pakai dokter_id', () => {
+  const tanpaId = validasiBuatKaryawan({ nama: 'Dr', jabatan: 'dokter' });
+  assert.equal(tanpaId.ok, true);
+  assert.equal(tanpaId.data.dokter_id, null);
   assert.equal(validasiBuatKaryawan({ nama: 'Dr', jabatan: 'dokter', dokter_id: 1 }).ok, true);
   assert.equal(validasiBuatKaryawan({ nama: 'Rina', jabatan: 'paramedis', dokter_id: 1 }).ok, false);
 });

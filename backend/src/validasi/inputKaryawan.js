@@ -49,7 +49,11 @@ const skemaBuat = z.object({
 export function validasiBuatKaryawan(body) {
   const hasil = jalankan(skemaBuat, body);
   if (!hasil.ok) return hasil;
-  const masalah = cekJabatanDokter(hasil.data.jabatan, hasil.data.dokter_id);
+  // Jabatan dokter boleh tanpa dokter_id: baris di tabel dokter dibuat otomatis oleh service.
+  // Kalau dokter_id dikirim, hanya jabatan dokter yang boleh memakainya.
+  const masalah = hasil.data.dokter_id == null
+    ? null
+    : cekJabatanDokter(hasil.data.jabatan, hasil.data.dokter_id);
   if (masalah) return { ok: false, galat: [masalah] };
   return {
     ok: true,

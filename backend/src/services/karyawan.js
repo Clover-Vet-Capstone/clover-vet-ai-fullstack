@@ -20,18 +20,32 @@ const ubahGalatDuplikat = (err) =>
     ? galat.duplikatData('Dokter ini sudah terhubung ke karyawan lain')
     : err);
 
+// Jabatan dokter tanpa dokter_id: baris di tabel dokter dibuat otomatis (nama sama dengan
+// karyawan) dalam satu transaksi dengan karyawannya, jadi tidak ada dokter yatim kalau gagal.
+// Dengan dokter_id: dokter yang sudah ada ditautkan (dokter itu harus aktif dan belum terhubung).
 export async function buatKaryawan(d) {
   await cekDokter(d.dokter_id);
+  const klien = await pool.connect();
   try {
-    const { rows } = await pool.query(
+    await klien.query('BEGIN');
+    let dokterId = d.dokter_id;
+    if (d.jabatan === 'dokter' && dokterId == null) {
+      const baru = await klien.query('INSERT INTO dokter (nama) VALUES ($1) RETURNING id', [d.nama]);
+      dokterId = baru.rows[0].id;
+    }
+    const { rows } = await klien.query(
       `INSERT INTO karyawan (nama, jabatan, dokter_id, gaji_pokok, tanggal_masuk)
        VALUES ($1, $2, $3, $4, COALESCE($5::date, (now() AT TIME ZONE 'Asia/Jakarta')::date))
        RETURNING ${KOLOM}`,
-      [d.nama, d.jabatan, d.dokter_id, d.gaji_pokok, d.tanggal_masuk],
+      [d.nama, d.jabatan, dokterId, d.gaji_pokok, d.tanggal_masuk],
     );
+    await klien.query('COMMIT');
     return rows[0];
   } catch (err) {
+    await klien.query('ROLLBACK').catch(() => {});
     throw ubahGalatDuplikat(err);
+  } finally {
+    klien.release();
   }
 }
 

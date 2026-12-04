@@ -14,10 +14,25 @@ const PESAN_FOTO_GAGAL = 'Maaf kak, fotonya belum berhasil masuk. Admin akan mem
 const CATATAN_FOTO_GAGAL = '[Pelanggan mengirim foto, tetapi fotonya gagal disimpan. Lihat langsung di WhatsApp.]';
 const BATAS_TEKS = 4000;
 
+const tidurNyata = (ms) => new Promise((selesai) => { setTimeout(selesai, ms); });
+
+// Jeda sebelum bubble berikutnya muncul, supaya pelanggan sempat membaca bubble sebelumnya
+// (mis. rekap data) sebelum pertanyaan lanjutan ("sudah benar?") datang. Makin panjang bubble
+// sebelumnya, makin lama jedanya. Ditambah indikator "mengetik" milik bubble berikutnya (tundaMs).
+//   WEBHOOK_JEDA_BUBBLE_MS       jeda dasar (bawaan 1500). Isi 0 untuk mematikan jeda.
+//   WEBHOOK_JEDA_BUBBLE_MAKS_MS  batas atas jeda (bawaan 6000)
+export function hitungJedaBacaMs(bubbleSebelumnya) {
+  const dasar = Number(process.env.WEBHOOK_JEDA_BUBBLE_MS || 1500);
+  const maks = Number(process.env.WEBHOOK_JEDA_BUBBLE_MAKS_MS || 6000);
+  if (!(dasar > 0)) return 0;
+  return Math.min(maks, dasar + String(bubbleSebelumnya).length * 10);
+}
+
 // WEBHOOK_SIMULASI=1 hanya untuk uji tanpa Evolution: bubble tidak dikirim ke WhatsApp,
 // tapi tetap tercatat di riwayat chat. JANGAN dipakai di produksi.
+// Jeda "mengetik" tetap ditunggu supaya simulasi terasa seperti WhatsApp sungguhan.
 export function kirimWhatsAppBawaan(roomId, teks, opsi) {
-  if (process.env.WEBHOOK_SIMULASI === '1') return Promise.resolve();
+  if (process.env.WEBHOOK_SIMULASI === '1') return tidurNyata(opsi?.tundaMs ?? 0);
   return kirimTeksWhatsApp(roomId, teks, opsi);
 }
 
@@ -27,6 +42,8 @@ const bawaan = {
   ambilMedia: ambilMediaWhatsApp, simpanMedia,
   get debounceMs() { return Number(process.env.WEBHOOK_DEBOUNCE_MS) || 8000; },
 };
+
+
 
 // ---------- Membaca payload Evolution (event messages.upsert) ----------
 // Bagian yang sama untuk teks dan gambar: hanya pesan dari pelanggan di chat pribadi yang diterima.
@@ -210,7 +227,12 @@ async function prosesBatch(roomId, a, d) {
     // booking_created: sudah tersimpan lewat POST /api/bookings
   }
 
+  const tidur = d.tidur ?? tidurNyata;
+  let sebelumnya = null;
   for (const bubble of hasil.bubbles) {
+    // Bubble pertama langsung; bubble berikutnya menunggu pelanggan selesai membaca bubble sebelumnya
+    if (sebelumnya !== null) await tidur(hitungJedaBacaMs(sebelumnya));
+    sebelumnya = bubble;
     try {
       // "delay" Evolution menampilkan indikator mengetik selama jeda itu
       await d.kirimTeksWhatsApp(roomId, bubble, { tundaMs: Math.min(5000, 1000 + bubble.length * 30) });
