@@ -75,3 +75,18 @@ test('ubah status: hanya empat status yang dikenal', () => {
   assert.deepEqual(bidang(validasiUbahStatus({ status_booking: 'terserah' })), ['status_booking']);
   assert.equal(validasiUbahStatus({ status_booking: 'selesai' }).ok, true);
 });
+
+test('jadwal ulang: semua field wajib, dokter_id boleh null atau tidak dikirim', () => {
+  const dasarJadwal = { keperluan: 'Grooming', tanggal_kedatangan: '2026-12-12', jam_kedatangan: '10:30' };
+  const ok = validasiJadwalBooking(dasarJadwal);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.data.keperluan, 'grooming');
+  assert.equal(ok.data.dokter_id, undefined);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: null }).data.dokter_id, null);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: 2 }).data.dokter_id, 2);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: 0 }).ok, false);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, jam_kedatangan: '25:00' }).ok, false);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, tanggal_kedatangan: '2026-02-30' }).ok, false);
+  assert.equal(validasiJadwalBooking({ tanggal_kedatangan: '2026-12-12' }).ok, false);
+  assert.equal(validasiJadwalBooking(null).ok, false);
+});

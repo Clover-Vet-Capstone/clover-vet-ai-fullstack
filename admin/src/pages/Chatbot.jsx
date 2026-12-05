@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { FiArrowLeft, FiSearch, FiSend, FiAlertTriangle, FiSmartphone } from 'react-icons/fi'
+import { FiArrowLeft, FiSearch, FiSend, FiAlertTriangle } from 'react-icons/fi'
 import {
-    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan, getSimulasiAktif,
+    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan,
     labelAlasan, tampilNoHp, labelPengirim, labelPengirimSingkat,
 } from '../services/chatbotService'
-import SimulasiWA from '../components/SimulasiWA'
 import './Chatbot.css'
 
 const FILTER = [
@@ -41,8 +40,6 @@ function Chatbot() {
     const [aktifId, setAktifId] = useState(null)
     const [percakapan, setPercakapan] = useState(null)
     const [galatMuat, setGalatMuat] = useState('')
-    const [simulasiAktif, setSimulasiAktif] = useState(false)
-    const [bukaSimulasi, setBukaSimulasi] = useState(false)
     const aktifRef = useRef(null)
 
     function muatList() {
@@ -58,7 +55,6 @@ function Chatbot() {
 
     useEffect(() => {
         muatList()
-        getSimulasiAktif().then(setSimulasiAktif)
         let sedangMuat = false
 
         const timer = setInterval(async () => {
@@ -125,11 +121,6 @@ function Chatbot() {
                     <h1>Chatbot</h1>
                     <p>Pantau percakapan WhatsApp dan balas pelanggan yang perlu dibantu admin</p>
                 </div>
-                {simulasiAktif && (
-                    <button type="button" className="btn-simulasi" onClick={() => setBukaSimulasi(true)}>
-                        <FiSmartphone /> Simulasi WhatsApp
-                    </button>
-                )}
             </div>
 
             {galatMuat && <p className="chat-galat">{galatMuat}</p>}
@@ -215,8 +206,6 @@ function Chatbot() {
                     )}
                 </section>
             </div>
-
-            {bukaSimulasi && <SimulasiWA onTutup={() => setBukaSimulasi(false)} />}
         </div>
     )
 }

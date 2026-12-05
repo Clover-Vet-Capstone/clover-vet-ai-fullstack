@@ -869,3 +869,51 @@ test('sesi percakapan: progres tersimpan lintas pesan, divalidasi, jadi booking,
   // Tanpa kunci layanan: ditolak
   assert.equal((await api('GET', alamat)).status, 401);
 });
+
+test('jadwal ulang booking: slot, status, dokter, dan batasannya', async () => {
+  const besok = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  const buat = (nama, jam, keperluan = 'grooming') => api('POST', '/api/booking', {
+    token: tokenAdmin,
+    body: {
+      nama_owner: 'Sari Uji', no_hp: '081200000111', nama_hewan: nama, jenis_hewan: 'Kucing',
+      keperluan, tanggal_kedatangan: besok, jam_kedatangan: jam, saluran: 'admin_whatsapp',
+    },
+  });
+  const jadwal = (id, body) => api('PATCH', `/api/booking/${id}/jadwal`, { token: tokenAdmin, body });
+
+  const a = (await buat('Kopi', '10:00')).data;
+  const b = (await buat('Susu', '11:00')).data;
+  assert.equal(a.status_booking, 'menunggu');
+
+  // Slot grooming jam 11:00 sudah terisi booking lain
+  const penuh = await jadwal(a.booking_id, { keperluan: 'grooming', tanggal_kedatangan: besok, jam_kedatangan: '11:00' });
+  assert.equal(penuh.status, 409);
+  assert.equal(penuh.data.error.kode, 'SLOT_PENUH');
+  assert.equal((await api('GET', `/api/booking/${a.booking_id}`, dengan(tokenAdmin))).data.jam_kedatangan, '10:00');
+
+  // Pindah ke slot kosong + pilih dokter: jadi dikonfirmasi
+  const ok = await jadwal(a.booking_id, { keperluan: 'grooming', tanggal_kedatangan: besok, jam_kedatangan: '12:00', dokter_id: 1 });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.status_booking, 'dikonfirmasi');
+  assert.equal(ok.data.jam_kedatangan, '12:00');
+  assert.equal(ok.data.dokter.id, 1);
+
+  // Hanya ganti layanan ke jalur medis di jam yang sama: tidak bentrok dengan booking dirinya sendiri
+  const medis = await jadwal(a.booking_id, { keperluan: 'vaksinasi', tanggal_kedatangan: besok, jam_kedatangan: '12:00' });
+  assert.equal(medis.status, 200);
+  assert.equal(medis.data.keperluan.kode, 'vaksinasi');
+  assert.equal(medis.data.dokter.id, 1, 'dokter tidak dikirim = tidak diubah');
+  assert.equal((await jadwal(a.booking_id, { keperluan: 'vaksinasi', tanggal_kedatangan: besok, jam_kedatangan: '12:00', dokter_id: null })).data.dokter, null);
+
+  // Validasi dan batasan
+  assert.equal((await jadwal(a.booking_id, { keperluan: 'vaksinasi', tanggal_kedatangan: besok, jam_kedatangan: '23:00' })).status, 422);
+  assert.equal((await jadwal(a.booking_id, { keperluan: 'tidak_ada', tanggal_kedatangan: besok, jam_kedatangan: '12:00' })).status, 422);
+  assert.equal((await jadwal(a.booking_id, { keperluan: 'vaksinasi', tanggal_kedatangan: besok, jam_kedatangan: '12:00', dokter_id: 999 })).status, 422);
+  assert.equal((await jadwal('CVB-9999', { keperluan: 'vaksinasi', tanggal_kedatangan: besok, jam_kedatangan: '12:00' })).status, 404);
+  assert.equal((await api('PATCH', `/api/booking/${a.booking_id}/jadwal`, { body: {} })).status, 401);
+
+  // Booking yang sudah dibatalkan tidak bisa dijadwal ulang
+  await api('PATCH', `/api/booking/${b.booking_id}/status`, { token: tokenAdmin, body: { status_booking: 'dibatalkan' } });
+  const batal = await jadwal(b.booking_id, { keperluan: 'grooming', tanggal_kedatangan: besok, jam_kedatangan: '15:00' });
+  assert.equal(batal.status, 422);
+});

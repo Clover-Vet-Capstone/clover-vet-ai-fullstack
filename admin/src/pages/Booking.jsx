@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
     FiCalendar, FiCheck, FiClock, FiMessageCircle, FiPlus, FiSearch,
     FiX,
 } from 'react-icons/fi'
 import LocalizedDateInput from '../components/LocalizedDateInput'
-import { getPasienList, PASIEN_CONTOH } from '../services/tagihanService'
-import { getPenggunaAktif } from '../services/authService'
+import {
+    getBookingList, getKatalogBooking, getPasienBooking, buatBookingAdmin, ubahStatusBooking, ubahJadwalBooking, pesanGalat,
+} from '../services/bookingService'
 import { formatTanggalInput } from '../utils/format'
 import './Booking.css'
+
+const JEDA_REFRESH_MS = 4000
 
 const STATUS = {
     menunggu_konfirmasi: 'Menunggu Konfirmasi',
@@ -17,20 +20,6 @@ const STATUS = {
     selesai: 'Selesai',
     dibatalkan: 'Dibatalkan',
 }
-
-const LAYANAN = [
-    'Konsultasi Umum',
-    'Vaksinasi',
-    'Grooming',
-    'Sterilisasi / Bedah',
-    'Kontrol Ulang',
-]
-
-const DOKTER = [
-    { nama: 'drh. Syaiful Islam Tzar M. Yahya', peran: 'dokter' },
-    { nama: 'drh. Indra Permana', peran: 'dokter' },
-    { nama: 'Bagas (Groomer)', peran: 'groomer' },
-]
 
 const SLOT_JAM = Array.from({ length: 23 }, (_, index) => {
     const totalMenit = 9 * 60 + index * 30
@@ -45,55 +34,15 @@ function tanggalLokal(offset = 0) {
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-function kodeBooking(tanggal, nomor) {
-    return `BKG-${tanggal.slice(0, 4)}${tanggal.slice(5, 7)}-${String(nomor).padStart(3, '0')}`
-}
-
-function buatBookingContoh() {
-    const hariIni = tanggalLokal()
-    const besok = tanggalLokal(1)
-    return [
-        {
-            id: kodeBooking(hariIni, 4), date: hariIni, time: '09:00', patient: PASIEN_CONTOH[0],
-            service: 'Konsultasi Umum', assignee: 'drh. Syaiful Islam Tzar M. Yahya',
-            notes: 'Mochi lebih sering ke litter box dan kesulitan buang air kecil.',
-            status: 'menunggu_konfirmasi', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T07:45:00`,
-        },
-        {
-            id: kodeBooking(hariIni, 3), date: hariIni, time: '10:00', patient: PASIEN_CONTOH[1],
-            service: 'Konsultasi Umum', assignee: 'drh. Indra Permana',
-            notes: 'Bolu sering menggaruk area telinga.',
-            status: 'terjadwal', source: { role: 'admin', name: 'Salsa Admin' }, createdAt: `${hariIni}T08:10:00`,
-        },
-        {
-            id: kodeBooking(hariIni, 2), date: hariIni, time: '11:00', patient: PASIEN_CONTOH[2],
-            service: 'Vaksinasi', assignee: 'drh. Syaiful Islam Tzar M. Yahya',
-            notes: 'Vaksinasi rutin F3.',
-            status: 'sedang_diperiksa', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T08:40:00`,
-        },
-        {
-            id: kodeBooking(hariIni, 1), date: hariIni, time: '13:00', patient: PASIEN_CONTOH[3],
-            service: 'Grooming', assignee: 'Bagas (Groomer)',
-            notes: 'Grooming ringan dan potong kuku.',
-            status: 'selesai', source: { role: 'admin', name: 'Salsa Admin' }, createdAt: `${hariIni}T09:00:00`,
-        },
-        {
-            id: kodeBooking(besok, 5), date: besok, time: '14:00', patient: PASIEN_CONTOH[0],
-            service: 'Kontrol Ulang', assignee: 'drh. Indra Permana',
-            notes: 'Kontrol pasca perawatan.',
-            status: 'dibatalkan', source: { role: 'ai', name: 'Clover AI' }, createdAt: `${hariIni}T10:20:00`,
-        },
-    ]
-}
-
 function tanggalPanjang(tanggal) {
     return new Intl.DateTimeFormat('id-ID', {
         day: '2-digit', month: 'short', year: 'numeric',
     }).format(new Date(`${tanggal}T00:00:00`))
 }
 
-function jalurLayanan(service) {
-    return service === 'Grooming' ? 'grooming' : 'medis'
+// 'grooming' atau 'medis'; null = layanan tanpa batas kapasitas slot (mis. rawat inap)
+function jalurLayanan(katalog, service) {
+    return katalog.layanan.find((item) => item.nama === service)?.jalur ?? null
 }
 
 function slotBelumLewat(date, time) {
@@ -104,35 +53,37 @@ function slotBelumLewat(date, time) {
     return jam * 60 + menit > menitSekarang
 }
 
-function slotTersedia(bookings, service, date, time, excludeId) {
+function slotTersedia(katalog, bookings, service, date, time, excludeId) {
     if (!service || !date || !time || !slotBelumLewat(date, time)) return false
-    const jalur = jalurLayanan(service)
+    const jalur = jalurLayanan(katalog, service)
+    if (!jalur) return true
     return !bookings.some((booking) =>
         booking.id !== excludeId &&
         STATUS_BOOKING_AKTIF.includes(booking.status) &&
         booking.date === date &&
         booking.time === time &&
-        jalurLayanan(booking.service) === jalur
+        jalurLayanan(katalog, booking.service) === jalur
     )
 }
 
-function daftarSlotTersedia(bookings, service, date, excludeId) {
+function daftarSlotTersedia(katalog, bookings, service, date, excludeId) {
     if (!service || !date) return []
-    return SLOT_JAM.filter((time) => slotTersedia(bookings, service, date, time, excludeId))
+    return SLOT_JAM.filter((time) => slotTersedia(katalog, bookings, service, date, time, excludeId))
 }
 
-function daftarLayananTersedia(bookings, date, time, excludeId) {
-    if (!date) return LAYANAN
-    return LAYANAN.filter((service) => {
-        if (time) return slotTersedia(bookings, service, date, time, excludeId)
-        return daftarSlotTersedia(bookings, service, date, excludeId).length > 0
+function daftarLayananTersedia(katalog, bookings, date, time, excludeId) {
+    const semua = katalog.layanan.map((item) => item.nama)
+    if (!date) return semua
+    return semua.filter((service) => {
+        if (time) return slotTersedia(katalog, bookings, service, date, time, excludeId)
+        return daftarSlotTersedia(katalog, bookings, service, date, excludeId).length > 0
     })
 }
 
-function daftarPetugasTersedia(bookings, service, date, time, excludeId) {
+function daftarPetugasTersedia(katalog, bookings, service, date, time, excludeId) {
     if (!service || !date || !time) return []
-    return DOKTER.filter((person) => {
-        const sesuaiLayanan = service === 'Grooming'
+    return katalog.petugas.filter((person) => {
+        const sesuaiLayanan = jalurLayanan(katalog, service) === 'grooming'
             ? person.peran === 'groomer'
             : person.peran === 'dokter'
         if (!sesuaiLayanan) return false
@@ -149,27 +100,72 @@ function daftarPetugasTersedia(bookings, service, date, time, excludeId) {
 function Booking() {
     const navigate = useNavigate()
     const location = useLocation()
-    const [bookings, setBookings] = useState(buatBookingContoh)
-    const [pasienTersimpan, setPasienTersimpan] = useState([])
+    const [bookings, setBookings] = useState([])
+    const [pasienList, setPasienList] = useState([])
+    const [katalog, setKatalog] = useState({ layanan: [], petugas: [] })
+    const [memuat, setMemuat] = useState(true)
+    const [galatMuat, setGalatMuat] = useState('')
     const [tanggalAktif, setTanggalAktif] = useState(tanggalLokal())
     const [keyword, setKeyword] = useState('')
     const [filterStatus, setFilterStatus] = useState('semua')
-    const [detail, setDetail] = useState(null)
+    const [detailId, setDetailId] = useState(null)
     const [formTerbuka, setFormTerbuka] = useState(Boolean(location.state?.pasienId))
     const [pesan, setPesan] = useState('')
     const pasienIdAwal = location.state?.pasienId || ''
+    const detail = bookings.find((item) => item.id === detailId) ?? null
+
+    // Daftar booking dimuat berkala, jadi booking baru dari chatbot muncul sendiri
+    useEffect(() => {
+        let aktif = true
+        let sedangMuat = false
+
+        async function muat() {
+            if (sedangMuat) return
+            sedangMuat = true
+            try {
+                const data = await getBookingList()
+                if (aktif) {
+                    setBookings(data)
+                    setGalatMuat('')
+                }
+            } catch (error) {
+                if (aktif) setGalatMuat(pesanGalat(error))
+            } finally {
+                sedangMuat = false
+                if (aktif) setMemuat(false)
+            }
+        }
+
+        muat()
+        const timer = setInterval(() => { if (!document.hidden) muat() }, JEDA_REFRESH_MS)
+        return () => {
+            aktif = false
+            clearInterval(timer)
+        }
+    }, [])
 
     useEffect(() => {
         let aktif = true
-        getPasienList().then((data) => {
-            if (aktif) setPasienTersimpan(data)
+        getKatalogBooking().then((data) => {
+            if (aktif) setKatalog(data)
         }).catch(() => {
-            if (aktif) setPesan('Data pasien dari layanan belum dapat dimuat.')
+            if (aktif) setPesan('Daftar layanan dan dokter belum dapat dimuat.')
         })
         return () => { aktif = false }
     }, [])
 
-    const pasienList = useMemo(() => [...PASIEN_CONTOH, ...pasienTersimpan], [pasienTersimpan])
+    // Pasien dimuat ulang tiap form dibuka, supaya pasien yang baru didaftarkan ikut muncul
+    useEffect(() => {
+        if (!formTerbuka) return undefined
+        let aktif = true
+        getPasienBooking().then((data) => {
+            if (aktif) setPasienList(data)
+        }).catch(() => {
+            if (aktif) setPesan('Data pasien dari layanan belum dapat dimuat.')
+        })
+        return () => { aktif = false }
+    }, [formTerbuka])
+
     const bookingTanggal = bookings.filter((item) => item.date === (tanggalAktif || tanggalLokal()))
     const bookingTampil = bookings.filter((item) => {
         const q = keyword.trim().toLowerCase()
@@ -190,36 +186,50 @@ function Booking() {
         dibatalkan: bookingTanggal.filter((item) => item.status === 'dibatalkan').length,
     }
 
-    function ubahBooking(id, perubahan) {
-        setBookings((sebelumnya) => sebelumnya.map((item) => item.id === id ? { ...item, ...perubahan } : item))
-        setDetail((sebelumnya) => sebelumnya?.id === id ? { ...sebelumnya, ...perubahan } : sebelumnya)
+    // Hasil dari backend menggantikan (atau menambah) baris booking di daftar
+    function terapkan(booking) {
+        setBookings((sebelumnya) => sebelumnya.some((item) => item.id === booking.id)
+            ? sebelumnya.map((item) => item.id === booking.id ? booking : item)
+            : [booking, ...sebelumnya])
     }
 
-    function simpanBooking(data) {
-        const bulanTanggal = data.date
-        const awalanKode = `BKG-${bulanTanggal.slice(0, 4)}${bulanTanggal.slice(5, 7)}-`
-        const urutan = bookings.filter((item) => item.id.startsWith(awalanKode)).length + 1
-        const pengguna = getPenggunaAktif()
-        const booking = {
-            id: kodeBooking(bulanTanggal, urutan),
+    async function simpanBooking(data) {
+        const booking = await buatBookingAdmin({
+            patient: data.patient,
+            layananKode: katalog.layanan.find((item) => item.nama === data.service)?.kode,
+            dokterId: katalog.petugas.find((item) => item.nama === data.assignee)?.id,
             date: data.date,
             time: data.time,
-            patient: data.patient,
-            service: data.service,
-            assignee: data.assignee,
             notes: data.notes.trim(),
-            status: 'menunggu_konfirmasi',
-            source: { role: pengguna.peran === 'dokter' ? 'dokter' : 'admin', name: pengguna.nama },
-            createdAt: new Date().toISOString(),
-        }
-        setBookings((sebelumnya) => [booking, ...sebelumnya])
+        })
+        terapkan(booking)
         setFormTerbuka(false)
         setPesan(`Booking ${booking.id} berhasil dibuat`)
         setTanggalAktif(booking.date)
     }
 
+    async function ubahStatus(id, status) {
+        try {
+            terapkan(await ubahStatusBooking(id, status))
+            setPesan(`Status booking ${id} diperbarui menjadi ${STATUS[status]}`)
+        } catch (error) {
+            setPesan(pesanGalat(error))
+        }
+    }
+
+    async function jadwalUlang(id, jadwal) {
+        const booking = await ubahJadwalBooking(id, {
+            layananKode: katalog.layanan.find((item) => item.nama === jadwal.service)?.kode,
+            date: jadwal.date,
+            time: jadwal.time,
+            dokterId: jadwal.assignee ? katalog.petugas.find((item) => item.nama === jadwal.assignee)?.id : undefined,
+        })
+        terapkan(booking)
+        setPesan(`Jadwal booking ${id} berhasil diubah`)
+    }
+
     function tampilkanDetail(booking) {
-        setDetail(booking)
+        setDetailId(booking.id)
     }
 
     return (
@@ -235,6 +245,12 @@ function Booking() {
                     </button>
                 </div>
             </header>
+
+            {galatMuat && (
+                <div className="booking-alert" role="alert">
+                    <span>{galatMuat}</span>
+                </div>
+            )}
 
             {pesan && (
                 <div className="booking-alert" role="status">
@@ -306,7 +322,7 @@ function Booking() {
                         </thead>
                         <tbody>
                             {bookingTampil.length === 0 ? (
-                                <tr><td className="booking-empty" colSpan="7">Tidak ada booking untuk filter ini.</td></tr>
+                                <tr><td className="booking-empty" colSpan="7">{memuat ? 'Memuat data booking...' : 'Tidak ada booking untuk filter ini.'}</td></tr>
                             ) : bookingTampil.map((booking) => (
                                 <tr key={booking.id}>
                                     <td>
@@ -345,6 +361,7 @@ function Booking() {
             {formTerbuka && (
                 <FormDrawer
                     patients={pasienList}
+                    katalog={katalog}
                     bookings={bookings}
                     initialPatientId={pasienIdAwal}
                     onClose={() => setFormTerbuka(false)}
@@ -355,16 +372,11 @@ function Booking() {
                 <DetailDrawer
                     key={detail.id}
                     booking={detail}
+                    katalog={katalog}
                     bookings={bookings}
-                    onClose={() => setDetail(null)}
-                    onChangeStatus={(status) => {
-                        ubahBooking(detail.id, { status })
-                        setPesan(`Status booking ${detail.id} diperbarui menjadi ${STATUS[status]}`)
-                    }}
-                    onReschedule={(schedule) => {
-                        ubahBooking(detail.id, { ...schedule, status: 'terjadwal' })
-                        setPesan(`Jadwal booking ${detail.id} berhasil diubah`)
-                    }}
+                    onClose={() => setDetailId(null)}
+                    onChangeStatus={(status) => ubahStatus(detail.id, status)}
+                    onReschedule={(schedule) => jadwalUlang(detail.id, schedule)}
                     onTagihan={() => navigate('/tagihan/baru', {
                         state: { pasienId: detail.patient.id, bookingId: detail.id, bookingDraft: detail },
                     })}
@@ -444,7 +456,7 @@ function Drawer({ title, subtitle, onClose, children, className = '' }) {
     )
 }
 
-function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
+function FormDrawer({ patients, katalog, bookings, initialPatientId, onClose, onSave }) {
     const [patientId, setPatientId] = useState(initialPatientId)
     const [service, setService] = useState('')
     const [assignee, setAssignee] = useState('')
@@ -454,10 +466,10 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
     const [error, setError] = useState('')
     const [saving, setSaving] = useState(false)
 
-    const layananTersedia = daftarLayananTersedia(bookings, date, time)
-    const slotTersedia = daftarSlotTersedia(bookings, service, date)
+    const layananTersedia = daftarLayananTersedia(katalog, bookings, date, time)
+    const slotTersedia = daftarSlotTersedia(katalog, bookings, service, date)
     const petugasTersedia = slotTersedia.includes(time)
-        ? daftarPetugasTersedia(bookings, service, date, time)
+        ? daftarPetugasTersedia(katalog, bookings, service, date, time)
         : []
     const pasienDipilih = patients.find((patient) => patient.id === patientId)
     const phone = pasienDipilih?.owner_phone || ''
@@ -472,7 +484,7 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
         setDate(value)
         setTime('')
         setAssignee('')
-        if (service && !daftarLayananTersedia(bookings, value, '').includes(service)) {
+        if (service && !daftarLayananTersedia(katalog, bookings, value, '').includes(service)) {
             setService('')
         }
     }
@@ -486,7 +498,9 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
             return
         }
 
-        if (!service || !date || !slotTersedia.includes(time) || !petugasTersedia.some((person) => person.nama === assignee)) {
+        // Dokter / petugas wajib dipilih kalau ada yang tersedia untuk layanan ini
+        if (!service || !date || !slotTersedia.includes(time) ||
+            (petugasTersedia.length > 0 && !petugasTersedia.some((person) => person.nama === assignee))) {
             setError('Pilih layanan, tanggal, slot yang tersedia, dan dokter / petugas.')
             return
         }
@@ -501,8 +515,8 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
                 time,
                 notes,
             })
-        } catch {
-            setError('Booking belum berhasil disimpan. Silakan coba kembali.')
+        } catch (error) {
+            setError(pesanGalat(error) || 'Booking belum berhasil disimpan. Silakan coba kembali.')
             setSaving(false)
         }
     }
@@ -577,7 +591,7 @@ function FormDrawer({ patients, bookings, initialPatientId, onClose, onSave }) {
     )
 }
 
-function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule, onTagihan }) {
+function DetailDrawer({ booking, katalog, bookings, onClose, onChangeStatus, onReschedule, onTagihan }) {
     const [date, setDate] = useState('')
     const [time, setTime] = useState('')
     const [service, setService] = useState('')
@@ -587,18 +601,17 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
     const isGrooming = booking.service === 'Grooming'
     const phone = booking.patient.owner_phone || ''
     const whatsapp = phone.replace(/\D/g, '').replace(/^0/, '62')
-    const slotTersedia = daftarSlotTersedia(bookings, service, date, booking.id)
+    const slotTersedia = daftarSlotTersedia(katalog, bookings, service, date, booking.id)
     const waktuTersedia = slotTersedia.includes(time)
-    const layananTersedia = daftarLayananTersedia(bookings, date, waktuTersedia ? time : '', booking.id)
+    const layananTersedia = daftarLayananTersedia(katalog, bookings, date, waktuTersedia ? time : '', booking.id)
     const petugasTersedia = waktuTersedia
-        ? daftarPetugasTersedia(bookings, service, date, time, booking.id)
+        ? daftarPetugasTersedia(katalog, bookings, service, date, time, booking.id)
         : []
     const tampilkanReschedule = !['sedang_diperiksa', 'selesai'].includes(booking.status)
     const bisaReschedule = tampilkanReschedule && booking.status !== 'dibatalkan'
     const tabReschedule = tab === 'reschedule' && bisaReschedule
     const nextStatus = {
-        terjadwal: { status: 'sedang_diperiksa', label: 'Mulai Pemeriksaan' },
-        sedang_diperiksa: { status: 'selesai', label: 'Tandai Selesai' },
+        terjadwal: { status: 'selesai', label: 'Tandai Selesai' },
         menunggu_konfirmasi: { status: 'terjadwal', label: 'Konfirmasi Booking' },
     }[booking.status]
 
@@ -606,7 +619,7 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
         setDate(value)
         setTime('')
         setAssignee('')
-        if (service && !daftarLayananTersedia(bookings, value, '', booking.id).includes(service)) {
+        if (service && !daftarLayananTersedia(katalog, bookings, value, '', booking.id).includes(service)) {
             setService('')
         }
     }
@@ -617,15 +630,19 @@ function DetailDrawer({ booking, bookings, onClose, onChangeStatus, onReschedule
         setAssignee('')
     }
 
-    function reschedule() {
+    async function reschedule() {
         if (!service || !date || !slotTersedia.includes(time) ||
-            !petugasTersedia.some((person) => person.nama === assignee)) {
+            (petugasTersedia.length > 0 && !petugasTersedia.some((person) => person.nama === assignee))) {
             setError('Pilih layanan, tanggal, slot yang tersedia, dan dokter / petugas.')
             return
         }
         setError('')
-        onReschedule({ date, time, service, assignee })
-        setTab('jadwal')
+        try {
+            await onReschedule({ date, time, service, assignee })
+            setTab('jadwal')
+        } catch (error) {
+            setError(pesanGalat(error))
+        }
     }
 
     return (

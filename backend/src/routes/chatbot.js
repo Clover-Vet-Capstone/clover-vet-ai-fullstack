@@ -48,7 +48,11 @@ function keNamaChatbot(err) {
 
 router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
   const validasi = validasiBookingChatbot(req.body);
-  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  if (!validasi.ok) {
+    // Hanya nama field dan alasannya (tanpa isi data), supaya kelihatan kenapa booking ditolak
+    console.warn('Booking chatbot ditolak (validasi):', JSON.stringify(validasi.galat));
+    throw galat.dataTidakValid(validasi.galat);
+  }
 
   try {
     const booking = await buatBooking(validasi.data);
@@ -59,6 +63,7 @@ router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
     });
   } catch (err) {
     throw keNamaChatbot(err);
+    console.warn('Booking chatbot ditolak:', err?.kode, JSON.stringify(err?.detail?.fields ?? []));    
   }
 }));
 

@@ -140,14 +140,13 @@ export async function getPercakapanList() {
     return urutkan(data.data.map((r) => bentukRingkas(r, dibaca)))
 }
 
-// tandaiBaca=false dipakai simulator, supaya membaca pesan simulasi tidak menghapus penanda belum dibaca
-export async function getPercakapan(id, { tandaiBaca = true } = {}) {
+export async function getPercakapan(id) {
     const data = await apiFetch(`/api/chat/${encodeURIComponent(id)}/pesan?batas=100`)
     const pesan = data.pesan.map(bentukPesan)
     const handover = !data.chatbot_aktif
     const terakhirStaf = [...pesan].reverse().find((m) => m.pengirim_nama)
 
-    if (tandaiBaca) tandaiDibaca(id, data.pesan.at(-1)?.dibuat_pada)
+    tandaiDibaca(id, data.pesan.at(-1)?.dibuat_pada)
 
     return {
         id: data.room_id,
@@ -171,20 +170,4 @@ export async function kirimBalasanAdmin(id, teks) {
 export async function ubahPenanganan(id, handover) {
     await apiFetch(`/api/chat/${encodeURIComponent(id)}/chatbot`, { method: 'PATCH', body: { aktif: !handover } })
     return getPercakapan(id)
-}
-
-// ---------- Simulasi pelanggan WhatsApp (hanya jalan kalau WEBHOOK_SIMULASI=1 di backend) ----------
-export async function getSimulasiAktif() {
-    try {
-        return (await apiFetch('/api/simulasi/whatsapp')).aktif === true
-    } catch {
-        return false
-    }
-}
-
-export function kirimPesanSimulasi({ isi, nomor, nama }) {
-    return apiFetch('/api/simulasi/whatsapp/pesan', {
-        method: 'POST',
-        body: { isi, ...(nomor ? { nomor } : {}), ...(nama ? { nama } : {}) },
-    })
 }
