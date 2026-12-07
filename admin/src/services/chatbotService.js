@@ -67,7 +67,7 @@ function tandaiDibaca(roomId, waktu) {
 
 // ---------- Bentuk data backend -> bentuk yang dipakai halaman ----------
 function petaPengirim(peran) {
-    if (peran === 'ai' || peran === 'pelanggan' || peran === 'dokter') return peran
+    if (peran === 'ai' || peran === 'pelanggan' || peran === 'dokter' || peran === 'sistem') return peran
     return 'admin' // admin dan superadmin sama-sama tampil sebagai Admin
 }
 

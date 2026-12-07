@@ -1,8 +1,6 @@
 import { z } from 'zod';
-import { daftarNilai, rasPerJenis } from '../config/aturan.js';
-import {
-  normalisasiNoHp, normalisasiUmur, umurWajar, cocokkanKategori,
-} from '../utils/normalisasi.js';
+import { daftarNilai } from '../config/aturan.js';
+import {  normalisasiNoHp, normalisasiUmur, cocokkanKategori, bakukanTeks } from '../utils/normalisasi.js';
 
 // Teks kosong ("" atau spasi saja) dianggap tidak diisi (null)
 const kosongJadiNull = (nilai) =>
@@ -28,10 +26,7 @@ export const skemaFieldBooking = z
     no_hp: z.string().refine((v) => normalisasiNoHp(v) !== null, 'Nomor HP tidak valid'),
     alamat: teksOpsional(300),
     nama_hewan: teksWajib(50),
-    jenis_hewan: z.string().refine(
-      (v) => cocokkanKategori(v, daftarNilai.jenisHewan) !== null,
-      `Harus salah satu dari: ${daftarNilai.jenisHewan.join(', ')}`,
-    ),
+    jenis_hewan: teksWajib(50),
     ras_hewan: teksOpsional(50),
     jenis_kelamin: opsional(
       z.string().refine(
@@ -54,19 +49,11 @@ export const skemaFieldBooking = z
 
   // Aturan yang melibatkan lebih dari satu field
 export function aturanAntarField(data, ctx) {
-    const jenis = cocokkanKategori(data.jenis_hewan, daftarNilai.jenisHewan);
+    const jenis = bakukanTeks(data.jenis_hewan, daftarNilai.jenisHewan);
     if (!jenis) return; // sudah dilaporkan oleh aturan field di atas
 
-    if (data.ras_hewan && jenis !== 'Lainnya'
-        && !cocokkanKategori(data.ras_hewan, rasPerJenis[jenis])) {
-      ctx.addIssue({ code: 'custom', path: ['ras_hewan'], message: `Ras tidak sesuai dengan jenis ${jenis}` });
-    }
-    if (data.keperluan === 'sterilisasi' && !['Kucing', 'Anjing'].includes(jenis)) {
+    if (data.keperluan === 'sterilisasi' && !/\b(kucing|anjing)\b/i.test(jenis)) {
       ctx.addIssue({ code: 'custom', path: ['keperluan'], message: 'Sterilisasi hanya untuk Kucing atau Anjing' });
-    }
-    const umur = data.umur ? normalisasiUmur(data.umur) : null;
-    if (umur && !umurWajar(jenis, umur.umurBulan)) {
-      ctx.addIssue({ code: 'custom', path: ['umur'], message: `Umur tidak wajar untuk ${jenis}` });
     }
   }
 
@@ -74,7 +61,7 @@ export function aturanAntarField(data, ctx) {
 export const skemaBooking = skemaFieldBooking
   .superRefine(aturanAntarField)
   .transform((d) => {
-    const jenis = cocokkanKategori(d.jenis_hewan, daftarNilai.jenisHewan);
+    const jenis = bakukanTeks(d.jenis_hewan, daftarNilai.jenisHewan);
     const umur = d.umur ? normalisasiUmur(d.umur) : null;
     return {
       nama_owner: d.nama_owner,
@@ -82,9 +69,7 @@ export const skemaBooking = skemaFieldBooking
       alamat: d.alamat ?? null,
       nama_hewan: d.nama_hewan,
       jenis_hewan: jenis,
-      ras_hewan: d.ras_hewan
-        ? (jenis === 'Lainnya' ? d.ras_hewan : cocokkanKategori(d.ras_hewan, rasPerJenis[jenis]))
-        : null,
+      ras_hewan: d.ras_hewan ? bakukanTeks(d.ras_hewan) : null,
       jenis_kelamin: d.jenis_kelamin
         ? cocokkanKategori(d.jenis_kelamin, daftarNilai.jenisKelamin)
         : null,
@@ -106,11 +91,11 @@ const petaChatbot = {
   service: 'keperluan', date: 'tanggal_kedatangan', time: 'jam_kedatangan', notes: 'notes',
 };
 export const petaBalik = Object.fromEntries(Object.entries(petaChatbot).map(([a, b]) => [b, a]));
-export const saluranChatbot = { whatsapp: 'chatbot_whatsapp', web: 'chatbot_web' };
+export const saluranChatbot = { whatsapp: 'chatbot_whatsapp' };
 
 const skemaPembungkusChatbot = z.object({
   idempotency_key: z.string().trim().min(1, 'Wajib diisi').max(64, 'Maksimal 64 karakter'),
-  channel: z.string().refine((v) => v in saluranChatbot, 'Harus whatsapp atau web'),
+  channel: z.string().refine((v) => v in saluranChatbot, 'Harus whatsapp'),
 });
 
 function formatGalat(isu, peta = {}) {

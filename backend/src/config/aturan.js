@@ -35,9 +35,6 @@ export const rasPerJenis = {
   Hamster: ['Syrian', 'Campbell', 'Winter White', 'Roborovski'],
 };
 
-// Batas umur wajar (tahun) per jenis, dari dokumen DS
-export const batasUmurTahun = { Kucing: 25, Anjing: 20, Kelinci: 12, Hamster: 4 };
-
 // Perpindahan status yang diizinkan
 export const perpindahanStatus = {
   menunggu: ['dikonfirmasi', 'dibatalkan'],

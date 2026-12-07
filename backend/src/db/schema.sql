@@ -18,8 +18,7 @@ CREATE TABLE hewan (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   pemilik_id    BIGINT NOT NULL REFERENCES pemilik(id),
   nama_hewan    VARCHAR(50) NOT NULL,
-  jenis_hewan   VARCHAR(10) NOT NULL
-                CHECK (jenis_hewan IN ('Kucing','Anjing','Kelinci','Hamster','Lainnya')),
+  jenis_hewan   VARCHAR(50) NOT NULL,
   ras_hewan     VARCHAR(50),
   jenis_kelamin VARCHAR(10) CHECK (jenis_kelamin IN ('Jantan','Betina')),
   warna_bulu    VARCHAR(50),

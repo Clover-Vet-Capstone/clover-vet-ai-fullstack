@@ -25,6 +25,7 @@ export async function apiFetch(path, { method = 'GET', body, signal } = {}) {
         res = await fetch(`${API_URL}${path}`, {
             method,
             headers: {
+                'ngrok-skip-browser-warning': 'true',
                 ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
                 ...(token ? { Authorization: `Bearer ${token}` } : {}),
             },

@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { pool } from './db/pool.js';
 import rutChatbot from './routes/chatbot.js';
 import rutWebhook from './routes/webhook.js';
+import { kunciWebhook } from './middleware/kunciWebhook.js';
 import { rutTidakAda, penangananGalat } from './middleware/penangananGalat.js';
 import rutAuth from './routes/auth.js';
 import rutBooking from './routes/booking.js';
@@ -45,6 +46,10 @@ if (asalDiizinkan.length > 0) {
 } else {
   app.use(cors());
 }
+// Webhook Evolution membawa foto dalam bentuk base64 (bisa beberapa MB), jauh di atas batas JSON bawaan (100 KB).
+// Rahasia diperiksa lebih dulu supaya hanya Evolution yang boleh mengirim body sebesar ini.
+// Pembaca JSON umum di bawahnya melewati body yang sudah terbaca.
+app.use('/api/webhook', kunciWebhook, express.json({ limit: process.env.WEBHOOK_BODY_LIMIT || '15mb' }));
 
 app.use(express.json());
 
@@ -56,6 +61,10 @@ app.get('/health', async (req, res) => {
     console.error(err.message);
     res.status(500).json({ status: 'error', database: 'tidak terhubung' });
   }
+});
+
+app.get('/', (req, res) => {
+  res.json({ message: 'API jalan' });
 });
 
 app.use('/api', rutChatbot);

@@ -1,4 +1,4 @@
-import { batasUmurTahun } from '../config/aturan.js';
+
 
 // 62812... / +62 812-... / 0812... -> 0812..., atau null kalau tidak valid
 export function normalisasiNoHp(masukan) {
@@ -33,4 +33,9 @@ export function cocokkanKategori(masukan, daftar) {
   if (typeof masukan !== 'string') return null;
   const cari = masukan.trim().toLowerCase();
   return daftar.find((nilai) => nilai.toLowerCase() === cari) ?? null;
+}
+
+export function bakukanTeks(masukan, daftar = []) {
+  const teks = String(masukan ?? '').trim().replace(/\s+/g, ' ');
+  return cocokkanKategori(teks, daftar) ?? teks;
 }
