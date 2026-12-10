@@ -17,7 +17,6 @@ import rutRekamMedis from './routes/rekamMedis.js';
 import rutStatistik from './routes/statistik.js';
 import rutKaryawan from './routes/karyawan.js';
 import rutPengguna from './routes/pengguna.js';
-import rutPublik from './routes/publik.js';
 import rutMedia from './routes/media.js';
 import rutLayanan from './routes/layanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
@@ -82,7 +81,6 @@ app.use('/api', rutRekamMedis);
 app.use('/api', rutStatistik);
 app.use('/api', rutKaryawan);
 app.use('/api', rutPengguna);
-app.use('/api', rutPublik);
 app.use(rutMedia); // foto pelanggan untuk dashboard: GET /media/:nama (di luar /api)
 
 // Harus paling bawah

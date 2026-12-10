@@ -14,25 +14,8 @@ export const daftarNilai = {
   statusBooking: ['menunggu', 'dikonfirmasi', 'selesai', 'dibatalkan'],
   saluran: [
     'chatbot_whatsapp',
-    'chatbot_web',
-    'admin_whatsapp',
-    'datang_langsung',
-    'form_website',
+    'admin_whatsapp'
   ],
-};
-
-// Daftar ras dari dokumen DS
-export const rasPerJenis = {
-  Kucing: [
-    'Domestic Shorthair', 'Kampung', 'Persia', 'Anggora', 'British Shorthair',
-    'Maine Coon', 'Bengal', 'Ragdoll', 'Scottish Fold',
-  ],
-  Anjing: [
-    'Golden Retriever', 'Poodle', 'Shih Tzu', 'Pomeranian', 'Siberian Husky',
-    'Labrador Retriever', 'Pug', 'Chihuahua', 'Beagle', 'Lokal', 'Corgi',
-  ],
-  Kelinci: ['Holland Lop', 'Rex', 'Anggora', 'Lokal'],
-  Hamster: ['Syrian', 'Campbell', 'Winter White', 'Roborovski'],
 };
 
 // Perpindahan status yang diizinkan

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus } from './inputAdmin.js';
+import {
+  validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus, validasiJadwalBooking,
+} from './inputAdmin.js';
 
 const dasar = {
   nama_owner: 'Rina Sari',
@@ -22,11 +24,6 @@ test('booking admin valid: data dinormalkan dan nilai bawaan terisi', () => {
   assert.equal(hasil.data.status_booking, 'menunggu');
   assert.equal(hasil.data.dokter_id, null);
   assert.equal(hasil.data.idempotency_key, null);
-});
-
-test('datang langsung: status awal otomatis dikonfirmasi', () => {
-  const hasil = validasiBookingAdmin({ ...dasar, saluran: 'datang_langsung' });
-  assert.equal(hasil.data.status_booking, 'dikonfirmasi');
 });
 
 test('status awal boleh ditentukan admin (menunggu atau dikonfirmasi)', () => {

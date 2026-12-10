@@ -59,9 +59,10 @@ test('jam tidak valid ditolak', () => {
   assert.deepEqual(bidangGalat(hasil), ['time']);
 });
 
-test('ras tidak sesuai jenis hewan ditolak', () => {
+test('ras bebas: ras apa pun diterima', () => {
   const hasil = validasiBookingChatbot({ ...dasar, pet_breed: 'Golden Retriever' });
-  assert.deepEqual(bidangGalat(hasil), ['pet_breed']);
+  assert.equal(hasil.ok, true);
+  assert.equal(hasil.data.ras_hewan, 'Golden Retriever');
 });
 
 test('sterilisasi untuk kelinci ditolak', () => {
@@ -69,8 +70,8 @@ test('sterilisasi untuk kelinci ditolak', () => {
   assert.deepEqual(bidangGalat(hasil), ['service']);
 });
 
-test('umur tidak wajar untuk jenis hewan ditolak', () => {
-  const hasil = validasiBookingChatbot({ ...dasar, pet_age: '34 tahun' });
+test('format umur salah ditolak', () => {
+  const hasil = validasiBookingChatbot({ ...dasar, pet_age: 'dua tahun' });
   assert.deepEqual(bidangGalat(hasil), ['pet_age']);
 });
 

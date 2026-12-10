@@ -50,6 +50,7 @@ function buatDep(ubah = {}) {
   const catatan = { dikirim: [], dicatat: [], panggilanChatbot: [], handover: [], darurat: [], state: [] };
   const d = {
     debounceMs: 15,
+    tidur: async () => {}, // lewati jeda baca antar-bubble supaya tes cepat
     catatPesan: async (x) => { catatan.dicatat.push(x); },
     ambilStateChatbot: async () => ({ chatbot_aktif: true, state_chatbot: { lama: true } }),
     simpanStateChatbot: async (_r, s) => { catatan.state.push(s); },

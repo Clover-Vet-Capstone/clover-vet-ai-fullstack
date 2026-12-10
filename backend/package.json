@@ -18,6 +18,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1188.0",
     "bcryptjs": "^3.0.3",
     "clover-vet-ai": "file:..",
     "cors": "^2.8.6",

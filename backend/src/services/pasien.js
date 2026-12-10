@@ -2,7 +2,6 @@ import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
 import { normalisasiNoHp } from '../utils/normalisasi.js';
 import { escapeLike } from './bookingAdmin.js';
-import { bakukanRas } from '../validasi/inputPasien.js';
 
 // "Pasien" = satu hewan beserta pemiliknya
 const SUMBER = `
@@ -41,7 +40,7 @@ function bangunFilter(f) {
   const nilai = [];
   const param = (v) => { nilai.push(v); return `$${nilai.length}`; };
 
-  if (f.jenis_hewan) kondisi.push(`h.jenis_hewan = ${param(f.jenis_hewan)}`);
+  if (f.jenis_hewan) kondisi.push(`lower(h.jenis_hewan) = lower(${param(f.jenis_hewan)})`);
   if (f.steril !== undefined) kondisi.push(`h.steril = ${param(f.steril)}`);
   if (f.q) {
     const pola = param(`%${escapeLike(f.q)}%`);
@@ -173,18 +172,6 @@ export async function ubahPasien(id, data) {
     );
     if (rows.length === 0) throw galat.tidakDitemukan('Pasien tidak ditemukan');
     const lama = rows[0];
-
-    // Jenis dan ras saling terkait, jadi diperiksa bersama dengan nilai akhirnya
-    if (Object.hasOwn(data, 'jenis_hewan') || Object.hasOwn(data, 'ras_hewan')) {
-      const jenisAkhir = data.jenis_hewan ?? lama.jenis_hewan;
-      const rasAkhir = Object.hasOwn(data, 'ras_hewan') ? data.ras_hewan : lama.ras_hewan;
-      const ras = bakukanRas(jenisAkhir, rasAkhir);
-      if (ras.galat) {
-        const sisipan = Object.hasOwn(data, 'ras_hewan') ? '' : ' (kirim juga ras_hewan yang baru)';
-        throw galat.dataTidakValid([{ field: 'ras_hewan', pesan: ras.galat + sisipan }]);
-      }
-      data = { ...data, ras_hewan: ras.ras };
-    }
 
     const pemilik = bangunSet(data, KOLOM_PEMILIK, 2);
     if (pemilik.ada) {

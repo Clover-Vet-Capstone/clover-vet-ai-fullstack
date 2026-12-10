@@ -7,9 +7,9 @@ test('tanpa filter: tidak ada WHERE', () => {
 });
 
 test('dua filter digabung dengan AND dan nomor parameter berurutan', () => {
-  const { where, nilai } = bangunFilter({ status_booking: 'menunggu', saluran: 'form_website' });
+  const { where, nilai } = bangunFilter({ status_booking: 'menunggu', saluran: 'admin_whatsapp' });
   assert.equal(where, 'WHERE b.status_booking = $1 AND b.saluran = $2');
-  assert.deepEqual(nilai, ['menunggu', 'form_website']);
+  assert.deepEqual(nilai, ['menunggu', 'admin_whatsapp']);
 });
 
 test('karakter khusus pencarian di-escape', () => {

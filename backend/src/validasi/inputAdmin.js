@@ -17,7 +17,7 @@ function daftarGalat(error) {
 }
 
 // ---------- Admin membuat booking ----------
-export const SALURAN_ADMIN = ['admin_whatsapp', 'datang_langsung'];
+export const SALURAN_ADMIN = ['admin_whatsapp'];
 const STATUS_AWAL = ['menunggu', 'dikonfirmasi'];
 
 const skemaTambahanAdmin = z.object({
@@ -47,8 +47,7 @@ export function validasiBookingAdmin(body) {
     data: {
       ...utama.data,
       saluran: t.saluran,
-      // Datang langsung: pelanggan sudah hadir, jadi langsung dikonfirmasi (usulan, menunggu PIC)
-      status_booking: t.status_booking ?? (t.saluran === 'datang_langsung' ? 'dikonfirmasi' : 'menunggu'),
+      status_booking: t.status_booking ?? 'menunggu',
       dokter_id: t.dokter_id ?? null,
       idempotency_key: t.idempotency_key ?? null,
     },

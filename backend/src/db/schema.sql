@@ -126,8 +126,7 @@ CREATE TABLE booking (
   status_booking     VARCHAR(12) NOT NULL DEFAULT 'menunggu'
                      CHECK (status_booking IN ('menunggu','dikonfirmasi','selesai','dibatalkan')),
   saluran            VARCHAR(20) NOT NULL
-                     CHECK (saluran IN ('chatbot_whatsapp','chatbot_web','admin_whatsapp',
-                                        'datang_langsung','form_website')),
+                     CHECK (saluran IN ('chatbot_whatsapp','admin_whatsapp')),
   dibuat_oleh        BIGINT REFERENCES pengguna(id),
   dibuat_pada        TIMESTAMPTZ NOT NULL DEFAULT now(),
   diperbarui_pada    TIMESTAMPTZ NOT NULL DEFAULT now(),

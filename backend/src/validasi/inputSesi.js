@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { daftarNilai } from '../config/aturan.js';
-import { normalisasiNoHp, cocokkanKategori } from '../utils/normalisasi.js';
+import { normalisasiNoHp, cocokkanKategori, bakukanTeks } from '../utils/normalisasi.js';
 import {
   skemaFieldBooking, skemaBooking, aturanAntarField, saluranChatbot,
 } from './skemaBooking.js';
@@ -47,7 +47,7 @@ export function validasiDataSesi(dataBaru, dataLama = {}) {
   // Disimpan dalam bentuk baku supaya data di sesi rapi
   const data = { ...hasil.data };
   if (typeof data.no_hp === 'string') data.no_hp = normalisasiNoHp(data.no_hp);
-  if (typeof data.jenis_hewan === 'string') data.jenis_hewan = cocokkanKategori(data.jenis_hewan, daftarNilai.jenisHewan);
+  if (typeof data.jenis_hewan === 'string') data.jenis_hewan = bakukanTeks(data.jenis_hewan, daftarNilai.jenisHewan);
   if (typeof data.jenis_kelamin === 'string') data.jenis_kelamin = cocokkanKategori(data.jenis_kelamin, daftarNilai.jenisKelamin);
   return { ok: true, data };
 }
@@ -82,7 +82,7 @@ export function validasiKirimanSesi(body, dataLama = {}) {
 // mengembalikan booking yang sama, bukan booking ganda.
 export function validasiBookingDariSesi(sesi, channel = 'whatsapp') {
   if (typeof channel !== 'string' || !Object.hasOwn(saluranChatbot, channel)) {
-    return { ok: false, galat: [{ field: 'channel', pesan: 'Harus whatsapp atau web' }] };
+    return { ok: false, galat: [{ field: 'channel', pesan: 'Harus whatsapp' }] };
   }
   const hasil = skemaBooking.safeParse(sesi.data);
   if (!hasil.success) return { ok: false, galat: hasil.error.issues.map(formatIsu) };

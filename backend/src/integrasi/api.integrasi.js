@@ -519,46 +519,6 @@ test('alur booking dari chatbot, ringkasan, dan statistik', async () => {
   assert.equal(ringkasan.data.booking_menunggu_konfirmasi, 1);
 });
 
-test('jalur booking website: publik tanpa login, batas per nomor HP, kirim ulang aman', async () => {
-  const { tanggalHariIni, tambahHari } = await import('../utils/waktu.js');
-  const tanggal = tambahHari(tanggalHariIni(), 4);
-
-  const ref = await api('GET', '/api/publik/referensi');
-  assert.equal(ref.status, 200);
-  assert.ok(ref.data.layanan.some((l) => l.kode === 'vaksinasi'));
-  assert.ok(!JSON.stringify(ref.data).includes('harga'), 'data internal tidak bocor ke publik');
-
-  const ket = await api('GET', `/api/publik/ketersediaan?keperluan=vaksinasi&tanggal=${tanggal}`);
-  assert.equal(ket.status, 200);
-  assert.ok(ket.data.slot.some((s) => s.tersedia));
-
-  const form = (key, hewan, jam) => ({
-    idempotency_key: key, nama_owner: 'Rani Wijaya', no_hp: '081300000001', nama_hewan: hewan,
-    jenis_hewan: 'Kucing', keperluan: 'vaksinasi', tanggal_kedatangan: tanggal, jam_kedatangan: jam,
-  });
-  const baru = await api('POST', '/api/publik/booking', { body: form('web-int-0001', 'Pico', '10:00') });
-  assert.equal(baru.status, 201, JSON.stringify(baru.data));
-  assert.equal(baru.data.status_booking, 'menunggu');
-  assert.ok(!JSON.stringify(baru.data).includes('081300000001'), 'nomor HP tidak dikembalikan');
-
-  const ulang = await api('POST', '/api/publik/booking', { body: form('web-int-0001', 'Pico', '10:00') });
-  assert.equal(ulang.status, 200);
-  assert.equal(ulang.data.booking_id, baru.data.booking_id);
-  assert.equal((await api('POST', '/api/publik/booking', { body: form('web-int-0001', 'Beda', '10:00') })).status, 422);
-
-  // Muncul di dashboard dengan saluran form_website, walau pengirim mencoba menyetel saluran lain
-  const dibuat = await api('POST', '/api/publik/booking', { body: { ...form('web-int-0002', 'Pico2', '11:00'), saluran: 'admin_whatsapp', status_booking: 'dikonfirmasi' } });
-  assert.equal(dibuat.data.status_booking, 'menunggu');
-  const detail = await api('GET', `/api/booking/${dibuat.data.booking_id}`, dengan(tokenAdmin));
-  assert.equal(detail.data.saluran, 'form_website');
-
-  // Batas 3 booking menunggu per nomor HP
-  assert.equal((await api('POST', '/api/publik/booking', { body: form('web-int-0003', 'Pico3', '12:00') })).status, 201);
-  const keempat = await api('POST', '/api/publik/booking', { body: form('web-int-0004', 'Pico4', '13:00') });
-  assert.equal(keempat.status, 429);
-  assert.equal(keempat.data.error.kode, 'BATAS_BOOKING_MENUNGGU');
-});
-
 test('alur gambar chatbot: path dan analisis dicatat, dashboard menerima url_media', async () => {
   const header = { 'X-Service-Key': KUNCI_LAYANAN };
   const room = '6281300000001@s.whatsapp.net';
@@ -787,9 +747,9 @@ test('sesi percakapan: progres tersimpan lintas pesan, divalidasi, jadi booking,
   assert.equal(dua.data.sesi.field_berikutnya, 'jenis_hewan');
 
   // Isi yang salah ditolak dan tidak mengubah sesi
-  assert.equal((await simpan({ data: { jenis_hewan: 'ular' } })).status, 422);
+  assert.equal((await simpan({ data: { jenis_kelamin: 'campur' } })).status, 422);
   assert.equal((await simpan({ data: { foo: 1 } })).status, 422);
-  assert.equal((await baca()).data.sesi.data.jenis_hewan, undefined);
+  assert.equal((await baca()).data.sesi.data.jenis_kelamin, undefined);
 
   // Belum lengkap: tidak bisa diselesaikan, dan sesi tetap aktif
   assert.equal((await selesai()).status, 422);
