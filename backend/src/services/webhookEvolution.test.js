@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ekstrakPesanMasuk, terimaPesan, kirimWhatsAppBawaan, ekstrakGambarMasuk, terimaGambar,
+  ekstrakPesanMasuk, terimaPesan, kirimWhatsAppBawaan, ekstrakGambarMasuk, terimaGambar, PESAN_OTOMATIS,
 } from './webhookEvolution.js';
 
 const payload = (ubah = {}) => ({
@@ -113,7 +113,7 @@ test('chatbot tidak tersedia: serahkan ke admin, kirim pesan penenang, state lam
   assert.deepEqual(catatan.handover.map((h) => h.alasan), ['chatbot_tidak_tersedia']);
   assert.equal(catatan.state.length, 0);
   assert.equal(catatan.dikirim.length, 1);
-  assert.match(catatan.dikirim[0].teks, /admin akan balas langsung/);
+  assert.equal(catatan.dikirim[0].teks, PESAN_OTOMATIS.chatbotGagal);
 });
 
 test('event handover dan emergency ditindaklanjuti sebelum bubble dikirim', async () => {
@@ -229,6 +229,7 @@ test('terima gambar: disimpan, dicatat dengan path_media, diserahkan ke admin, p
   assert.equal(catatan.dicatat[0].serahkan_otomatis, false);
   assert.deepEqual(catatan.handover, [{ r: '6281234567890@s.whatsapp.net', alasan: 'foto_diterima' }]);
   assert.equal(catatan.dikirim.length, 1);
+  assert.equal(catatan.dikirim[0].teks, PESAN_OTOMATIS.fotoDiterima);
   assert.equal(catatan.dicatat[1].pengirim, 'chatbot');
 });
 
@@ -254,6 +255,13 @@ test('terima gambar: gagal disimpan, tetap dicatat sebagai teks dan diserahkan k
   assert.match(catatan.dicatat[0].isi, /gagal disimpan/);
   assert.equal(catatan.dicatat[0].path_media, undefined);
   assert.equal(catatan.handover[0].alasan, 'foto_gagal_disimpan');
+  assert.equal(catatan.dikirim[0].teks, PESAN_OTOMATIS.fotoGagal);
+});
+
+test('pesan otomatis ke pelanggan netral: tidak menyebut admin, chatbot, atau AI', () => {
+  for (const [nama, teks] of Object.entries(PESAN_OTOMATIS)) {
+    assert.doesNotMatch(teks, /admin|chat ?bot|\bbot\b|\bAI\b|otomatis|robot|asisten/i, `${nama} membuka siapa yang membalas`);
+  }
 });
 
 test('terima gambar: ID pesan yang sama tidak diproses dua kali; gagal kirim konfirmasi tidak melempar error', async () => {

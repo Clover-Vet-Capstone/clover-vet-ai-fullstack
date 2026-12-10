@@ -4,7 +4,7 @@ import { normalisasiNoHp } from '../utils/normalisasi.js';
 import { cekDokter } from './booking.js';
 import { escapeLike } from './bookingAdmin.js';
 import { hitungPajak, tentukanKeterangan } from '../config/pembayaran.js';
-import { hitungPotongan, KATEGORI_BARANG, KATEGORI_LAYANAN_BAWAAN } from '../config/itemTagihan.js';
+import { hitungPotongan, KATEGORI_BARANG, KATEGORI_LAYANAN_BAWAAN, kunciItem } from '../config/itemTagihan.js';
 
 const SUMBER = `
   FROM tagihan t
@@ -119,7 +119,7 @@ export async function detailTagihan(noTagihan) {
     pool.query(
       `SELECT ti.id::int AS id, ti.tipe, ti.nama_item, ti.jumlah,
               ti.harga_satuan::float8 AS harga_satuan, ti.subtotal::float8 AS subtotal,
-              ti.layanan_id::int AS layanan_id, ti.barang_id::int AS barang_id, ti.gelombang::int AS gelombang,
+              ti.layanan_id::int AS layanan_id, ti.harga_layanan_id::int AS harga_layanan_id, ti.barang_id::int AS barang_id, ti.gelombang::int AS gelombang,
               ti.kategori, ti.diskon_tipe, ti.diskon_nilai::float8 AS diskon_nilai,
               ti.diskon::float8 AS diskon, (ti.subtotal - ti.diskon)::float8 AS subtotal_bersih,
               k.id AS karyawan_id, k.nama AS karyawan_nama
@@ -166,6 +166,7 @@ export async function detailTagihan(noTagihan) {
       id: i.id,
       tipe: i.tipe,
       layanan_id: i.layanan_id,
+      harga_layanan_id: i.harga_layanan_id,
       barang_id: i.barang_id,
       nama_item: i.nama_item,
       kategori: i.kategori,
@@ -226,24 +227,35 @@ async function cariPasien(klien, data) {
 // lama = baris item yang sama di tagihan ini (saat edit): nama, kategori, dan harga lamanya dipertahankan,
 // jadi item yang sudah ada tidak gagal hanya karena layanannya sekarang nonaktif.
 async function lengkapiItem(klien, item, indeks, lama = null) {
-  const kolomId = item.tipe === 'layanan' ? 'layanan_id' : 'barang_id';
+  const kolomId = item.tipe !== 'layanan' ? 'barang_id' : (item.layanan_id != null ? 'layanan_id' : 'harga_layanan_id');
   let nama; let kategori; let harga;
   if (lama) {
     nama = lama.nama_item;
     kategori = lama.kategori;
     harga = item.harga_satuan ?? lama.harga_satuan;
   } else {
-    const { rows } = item.tipe === 'layanan'
-      ? await klien.query(
-        `SELECT l.nama, l.harga, k.nama AS kategori
-           FROM layanan l LEFT JOIN kategori_layanan k ON k.id = l.kategori_id
-          WHERE l.id = $1 AND l.aktif`,
-        [item.layanan_id],
-      )
-      : await klien.query(
-        'SELECT nama, harga FROM barang WHERE id = $1 AND jenis = $2 AND aktif',
-        [item.barang_id, item.tipe],
-      );
+    let rows;
+    if (item.tipe === 'layanan' && item.harga_layanan_id != null) {
+      // Katalog DS: harga hanya dipakai kalau DS sudah menyatakan aktif (bukan perlu_konfirmasi)
+      ({ rows } = await klien.query(
+        `SELECT hl.nama, CASE WHEN hl.status = 'aktif' THEN hl.harga END AS harga, k.nama AS kategori
+           FROM harga_layanan hl LEFT JOIN kategori_layanan k ON k.id = hl.kategori_id
+          WHERE hl.id = $1 AND hl.aktif`,
+        [item.harga_layanan_id],
+      ));
+    } else {
+      ({ rows } = item.tipe === 'layanan'
+        ? await klien.query(
+          `SELECT l.nama, l.harga, k.nama AS kategori
+             FROM layanan l LEFT JOIN kategori_layanan k ON k.id = l.kategori_id
+            WHERE l.id = $1 AND l.aktif`,
+          [item.layanan_id],
+        )
+        : await klien.query(
+          'SELECT nama, harga FROM barang WHERE id = $1 AND jenis = $2 AND aktif',
+          [item.barang_id, item.tipe],
+        ));
+    }
     if (rows.length === 0) {
       throw galat.dataTidakValid([{ field: `items.${indeks}.${kolomId}`, pesan: 'Item tidak ditemukan atau tidak aktif' }]);
     }
@@ -251,7 +263,7 @@ async function lengkapiItem(klien, item, indeks, lama = null) {
     kategori = item.tipe === 'layanan' ? (rows[0].kategori ?? KATEGORI_LAYANAN_BAWAAN) : KATEGORI_BARANG[item.tipe];
     harga = item.harga_satuan ?? (rows[0].harga === null ? null : Number(rows[0].harga));
     if (harga === null) {
-      throw galat.dataTidakValid([{ field: `items.${indeks}.${kolomId}`, pesan: `Harga "${nama}" belum diisi` }]);
+      throw galat.dataTidakValid([{ field: `items.${indeks}.${kolomId}`, pesan: `Harga "${nama}" belum tersedia (belum diisi atau menunggu konfirmasi DS). Isi harga_satuan secara manual` }]);
     }
   }
   if (item.karyawan_id != null) {
@@ -281,10 +293,10 @@ const totalItem = (baris) => baris.reduce((j, b) => j + b.harga_satuan * b.jumla
 async function sisipItem(klien, noTagihan, b) {
   await klien.query(
     `INSERT INTO tagihan_item
-       (no_tagihan, tipe, layanan_id, barang_id, karyawan_id, nama_item, kategori, jumlah,
+       (no_tagihan, tipe, layanan_id, harga_layanan_id, barang_id, karyawan_id, nama_item, kategori, jumlah,
         harga_satuan, diskon_tipe, diskon_nilai, diskon, gelombang)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [noTagihan, b.tipe, b.layanan_id ?? null, b.barang_id ?? null, b.karyawan_id ?? null,
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    [noTagihan, b.tipe, b.layanan_id ?? null, b.harga_layanan_id ?? null, b.barang_id ?? null, b.karyawan_id ?? null,
       b.nama_item, b.kategori, b.jumlah, b.harga_satuan, b.diskon_tipe, b.diskon_nilai, b.diskon, b.gelombang ?? 1],
   );
 }
@@ -294,7 +306,7 @@ async function fotoSebelumRevisi(klien, noTagihan) {
   const { rows: [r] } = await klien.query(
     `SELECT t.dokter_id, t.total::float8 AS total,
             (SELECT COALESCE(jsonb_agg(to_jsonb(x) ORDER BY x.id), '[]'::jsonb)
-               FROM (SELECT id, tipe, layanan_id, barang_id, karyawan_id, nama_item, kategori, jumlah,
+               FROM (SELECT id, tipe, layanan_id, harga_layanan_id, barang_id, karyawan_id, nama_item, kategori, jumlah,
                             harga_satuan, diskon_tipe, diskon_nilai, diskon, gelombang
                        FROM tagihan_item WHERE no_tagihan = t.no_tagihan) x) AS items
        FROM tagihan t WHERE t.no_tagihan = $1`,
@@ -463,20 +475,20 @@ export async function revisiTagihan(noTagihan, data, penggunaId) {
     if (data.dokter_id != null && data.dokter_id !== foto.dokter_id) await cekDokter(data.dokter_id);
 
     const { rows: lama } = await klien.query(
-      `SELECT tipe, layanan_id, barang_id, nama_item, kategori, harga_satuan::float8 AS harga_satuan, gelombang
+      `SELECT tipe, layanan_id, harga_layanan_id, barang_id, nama_item, kategori, harga_satuan::float8 AS harga_satuan, gelombang
          FROM tagihan_item WHERE no_tagihan = $1 ORDER BY id`,
       [noTagihan],
     );
     const antrean = new Map();
     for (const l of lama) {
-      const kunci = `${l.tipe}:${l.layanan_id ?? l.barang_id}`;
+      const kunci = kunciItem(l);
       antrean.set(kunci, [...(antrean.get(kunci) ?? []), l]);
     }
     const gelombangBaru = t.banyak_bayar > 0 ? Math.max(1, ...lama.map((l) => l.gelombang)) + 1 : 1;
 
     const baris = [];
     for (const [indeks, item] of data.items.entries()) {
-      const kunci = `${item.tipe}:${item.layanan_id ?? item.barang_id}`;
+      const kunci = kunciItem(item);
       const cocok = antrean.get(kunci)?.shift() ?? null;
       const lengkap = await lengkapiItem(klien, item, indeks, cocok);
       baris.push({ ...lengkap, gelombang: cocok ? cocok.gelombang : gelombangBaru });

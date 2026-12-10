@@ -19,6 +19,8 @@ import rutKaryawan from './routes/karyawan.js';
 import rutPengguna from './routes/pengguna.js';
 import rutMedia from './routes/media.js';
 import rutLayanan from './routes/layanan.js';
+import rutBarang from './routes/barang.js';
+import rutKatalogLayanan from './routes/katalogLayanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
 
 const app = express();
@@ -72,6 +74,8 @@ app.use('/api', rutAuth);
 app.use('/api', rutBooking);
 app.use('/api', rutReferensi);
 app.use('/api', rutLayanan);
+app.use('/api', rutBarang);
+app.use('/api', rutKatalogLayanan);
 app.use('/api', rutHargaLayanan);
 app.use('/api', rutTagihan);
 app.use('/api', rutGaji);

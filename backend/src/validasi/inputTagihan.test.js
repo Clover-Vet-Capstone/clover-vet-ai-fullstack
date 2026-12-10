@@ -192,3 +192,17 @@ test('item sama digabung di buat tagihan dan revisi; yang tidak bisa digabung di
   const pelaksana = validasiBuatTagihan({ hewan_id: 5, items: [{ ...itemLayanan, karyawan_id: 1 }, { ...itemLayanan, karyawan_id: 2 }] });
   assert.deepEqual(pelaksana.data.items.map((i) => i.karyawan_id), [1, 2]);
 });
+
+test('item layanan boleh dari katalog DS (harga_layanan_id), tapi hanya salah satu dari dua id', () => {
+  const ok = validasiBuatTagihan({ hewan_id: 1, items: [{ tipe: 'layanan', harga_layanan_id: 7 }] });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.data.items[0].harga_layanan_id, 7);
+
+  const keduanya = validasiBuatTagihan({ hewan_id: 1, items: [{ tipe: 'layanan', layanan_id: 1, harga_layanan_id: 7 }] });
+  assert.equal(keduanya.ok, false);
+  assert.ok(keduanya.galat.some((g) => g.field === 'items.0.harga_layanan_id'));
+
+  const barang = validasiBuatTagihan({ hewan_id: 1, items: [{ tipe: 'obat', barang_id: 2, harga_layanan_id: 7 }] });
+  assert.equal(barang.ok, false);
+  assert.ok(barang.galat.some((g) => g.field === 'items.0.harga_layanan_id'));
+});

@@ -56,3 +56,62 @@ test('bacaMedia: nama tidak valid atau tidak ada menghasilkan null', async () =>
   }
   assert.equal(await bacaMedia(`${'a'.repeat(32)}.png`), null);
 });
+
+// ---------- R2 dengan fallback lokal ----------
+const ENV_R2 = {
+  R2_ENDPOINT: 'https://akun.r2.cloudflarestorage.com',
+  R2_ACCESS_KEY_ID: 'kunci',
+  R2_SECRET_ACCESS_KEY: 'rahasia',
+  R2_BUCKET: 'clover-media',
+  R2_PUBLIC_URL: 'https://pub-abc123.r2.dev',
+};
+
+async function denganR2(isi, jalankan) {
+  const asli = Object.fromEntries(Object.keys(ENV_R2).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, isi);
+  try {
+    await jalankan();
+  } finally {
+    for (const [k, v] of Object.entries(asli)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
+}
+
+test('R2 aktif dan berhasil: alamat https R2, tidak ada file lokal baru', async () => {
+  await denganR2(ENV_R2, async () => {
+    const sebelum = (await readdir(folder)).length;
+    let dipanggil = null;
+    const lokasi = await simpanMedia(PNG, {
+      unggah: async (nama, buf, jenis) => {
+        dipanggil = { nama, jenis, ukuran: buf.length };
+        return `https://pub-abc123.r2.dev/media/${nama}`;
+      },
+    });
+    assert.match(lokasi, /^https:\/\/pub-abc123\.r2\.dev\/media\/[0-9a-f]{32}\.png$/);
+    assert.equal(dipanggil.jenis, 'png');
+    assert.equal(dipanggil.ukuran, PNG.length);
+    assert.equal((await readdir(folder)).length, sebelum);
+  });
+});
+
+test('R2 aktif tapi gagal: jatuh ke penyimpanan lokal', async () => {
+  await denganR2(ENV_R2, async () => {
+    const lokasi = await simpanMedia(PNG, {
+      unggah: async () => { throw new Error('R2 mati'); },
+    });
+    assert.match(lokasi, /^media\/[0-9a-f]{32}\.png$/);
+    const hasil = await bacaMedia(lokasi.replace('media/', ''));
+    assert.ok(hasil.buf.equals(PNG));
+  });
+});
+
+test('R2 belum dikonfigurasi lengkap: tidak mencoba R2', async () => {
+  await denganR2({ ...ENV_R2, R2_BUCKET: '' }, async () => {
+    const lokasi = await simpanMedia(PNG, {
+      unggah: async () => { throw new Error('tidak boleh dipanggil'); },
+    });
+    assert.match(lokasi, /^media\/[0-9a-f]{32}\.png$/);
+  });
+});

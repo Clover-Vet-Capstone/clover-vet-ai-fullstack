@@ -8,9 +8,16 @@ import {
 import { kirimTeksWhatsApp, ambilMediaWhatsApp } from './evolution.js';
 import { simpanMedia } from './media.js';
 
-const PESAN_CHATBOT_GAGAL = 'Mohon tunggu sebentar ya kak, admin akan balas langsung di chat ini 🙏';
-const PESAN_FOTO_DITERIMA = 'Fotonya sudah kami terima ya kak 🙏 Admin akan membalas langsung di chat ini.';
-const PESAN_FOTO_GAGAL = 'Maaf kak, fotonya belum berhasil masuk. Admin akan membalas langsung di chat ini ya 🙏';
+// Pesan otomatis ke pelanggan. Sengaja netral: tidak menyebut admin, chatbot, atau AI, karena pelanggan
+// tidak boleh tahu sedang berbicara dengan siapa (pengalihan chatbot ke admin tidak diumumkan).
+export const PESAN_OTOMATIS = {
+  chatbotGagal: 'Mohon tunggu sebentar ya kak, pesan kakak sudah kami terima dan segera kami balas di chat ini 🙏',
+  fotoDiterima: 'Fotonya sudah kami terima ya kak 🙏 Kami segera membalas di chat ini.',
+  fotoGagal: 'Maaf kak, fotonya belum berhasil masuk. Boleh dikirim ulang ya kak 🙏 Kami tetap segera membalas di chat ini.',
+};
+const PESAN_CHATBOT_GAGAL = PESAN_OTOMATIS.chatbotGagal;
+const PESAN_FOTO_DITERIMA = PESAN_OTOMATIS.fotoDiterima;
+const PESAN_FOTO_GAGAL = PESAN_OTOMATIS.fotoGagal;
 const CATATAN_FOTO_GAGAL = '[Pelanggan mengirim foto, tetapi fotonya gagal disimpan. Lihat langsung di WhatsApp.]';
 const BATAS_TEKS = 4000;
 

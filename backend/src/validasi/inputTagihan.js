@@ -76,7 +76,8 @@ function cekItemSama(items, ctx) {
 const skemaItem = z
   .object({
     tipe: salahSatu(TIPE_ITEM),
-    layanan_id: idPositif.nullish(),
+    layanan_id: idPositif.nullish(), // layanan dari tabel layanan (cara lama)
+    harga_layanan_id: idPositif.nullish(), // layanan dari katalog DS (GET /api/katalog-layanan)
     barang_id: idPositif.nullish(),
     karyawan_id: idPositif.nullish(), // pelaksana, untuk komisi di laporan gaji
     jumlah: z.number().int('Harus bilangan bulat').min(1, 'Minimal 1').max(999, 'Maksimal 999').default(1),
@@ -89,8 +90,11 @@ const skemaItem = z
   .superRefine((i, ctx) => {
     cekDiskon(i, ctx);
     if (i.tipe === 'layanan') {
-      if (i.layanan_id == null) {
+      if (i.layanan_id == null && i.harga_layanan_id == null) {
         ctx.addIssue({ code: 'custom', path: ['layanan_id'], message: 'Wajib diisi untuk tipe layanan' });
+      }
+      if (i.layanan_id != null && i.harga_layanan_id != null) {
+        ctx.addIssue({ code: 'custom', path: ['harga_layanan_id'], message: 'Isi salah satu saja: layanan_id atau harga_layanan_id' });
       }
       if (i.barang_id != null) {
         ctx.addIssue({ code: 'custom', path: ['barang_id'], message: 'Tidak boleh diisi untuk tipe layanan' });
@@ -101,6 +105,9 @@ const skemaItem = z
       }
       if (i.layanan_id != null) {
         ctx.addIssue({ code: 'custom', path: ['layanan_id'], message: 'Tidak boleh diisi untuk tipe obat atau alat' });
+      }
+      if (i.harga_layanan_id != null) {
+        ctx.addIssue({ code: 'custom', path: ['harga_layanan_id'], message: 'Tidak boleh diisi untuk tipe obat atau alat' });
       }
     }
   });
@@ -135,7 +142,7 @@ export function validasiBuatTagihan(body) {
 // ---------- Revisi tagihan ----------
 // Invoice tidak diedit di tempat. Perubahan isi dicatat sebagai Revisi ke-N (nomor invoice tetap) dan
 // kondisi sebelumnya tersimpan di riwayat. items menggantikan item lama; item lama dikenali dari
-// tipe + layanan_id/barang_id, dan kalau harga_satuan tidak dikirim, harga lamanya dipertahankan.
+// tipe + layanan_id/harga_layanan_id/barang_id, dan kalau harga_satuan tidak dikirim, harga lamanya dipertahankan.
 const alasanOpsional = z.preprocess(
   (v) => (typeof v === 'string' && v.trim() === '' ? null : v),
   z.string().trim().max(200, 'Maksimal 200 karakter').nullish(),

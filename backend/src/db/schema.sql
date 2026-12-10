@@ -67,6 +67,8 @@ CREATE TABLE harga_layanan (
                    CHECK (status IN ('aktif','perlu_konfirmasi')),
   show_price       BOOLEAN      NOT NULL DEFAULT TRUE,
   aktif            BOOLEAN      NOT NULL DEFAULT TRUE,
+  -- Kategori gaji (grooming, cukur, rawat_inap, operasi); diisi seed dari config/kategoriGajiDS.js
+  kategori_id      SMALLINT REFERENCES kategori_layanan(id),
   dibuat_pada      TIMESTAMPTZ  NOT NULL DEFAULT now(),
   diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now(),
   CONSTRAINT harga_layanan_unik UNIQUE (kategori, nama, spesies)
@@ -199,6 +201,7 @@ CREATE TABLE tagihan_item (
   no_tagihan   VARCHAR(20) NOT NULL REFERENCES tagihan(no_tagihan) ON DELETE CASCADE,
   tipe         VARCHAR(10) NOT NULL CHECK (tipe IN ('layanan','obat','alat','makanan')),
   layanan_id   SMALLINT REFERENCES layanan(id),
+  harga_layanan_id INTEGER REFERENCES harga_layanan(id),   -- layanan dari katalog DS (cara baru)
   barang_id    INTEGER  REFERENCES barang(id),
   karyawan_id  SMALLINT REFERENCES karyawan(id),
   nama_item    VARCHAR(100) NOT NULL,
@@ -212,9 +215,11 @@ CREATE TABLE tagihan_item (
   subtotal     BIGINT GENERATED ALWAYS AS (jumlah * harga_satuan) STORED,
   CONSTRAINT tagihan_item_persen_check CHECK (diskon_tipe <> '%' OR diskon_nilai <= 100),
   CHECK (
-    (tipe = 'layanan' AND layanan_id IS NOT NULL AND barang_id IS NULL)
+    (tipe = 'layanan' AND barang_id IS NULL
+       AND ((layanan_id IS NOT NULL)::int + (harga_layanan_id IS NOT NULL)::int) = 1)
     OR
-    (tipe IN ('obat','alat','makanan') AND barang_id IS NOT NULL AND layanan_id IS NULL)
+    (tipe IN ('obat','alat','makanan') AND barang_id IS NOT NULL
+       AND layanan_id IS NULL AND harga_layanan_id IS NULL)
   )
 );
 
@@ -387,5 +392,3 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
 
 UPDATE layanan SET bisa_dibooking = FALSE WHERE kode = 'cukur';
-
-INSERT INTO dokter (nama) VALUES ('drh. Indra Permana'), ('drh. Syaiful Islam Tzar M. Yahya');

@@ -1,5 +1,6 @@
 // Penyimpanan foto dari pelanggan WhatsApp.
-// Saat ini disimpan di folder lokal (MEDIA_DIR). Penyimpanan R2 ditambahkan di langkah berikutnya.
+// Utama: bucket Cloudflare R2 (kalau kelima R2_* di .env terisi). Kalau R2 tidak dikonfigurasi atau
+// unggahan gagal, foto disimpan di folder lokal (MEDIA_DIR) supaya foto pelanggan tidak hilang.
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,8 +22,45 @@ export function deteksiJenis(buf) {
   return null;
 }
 
-// Mengembalikan path relatif yang disimpan di pesan.path_media, mis. "media/9f3a....jpg"
-export async function simpanMedia(buf) {
+// R2 dianggap aktif hanya kalau semua isiannya ada
+export function r2Dikonfigurasi() {
+  return Boolean(
+    process.env.R2_ENDPOINT && process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY
+    && process.env.R2_BUCKET && process.env.R2_PUBLIC_URL,
+  );
+}
+
+let klienR2 = null;
+
+// Unggah satu file ke R2. Mengembalikan alamat https publik, mis. "https://pub-xxx.r2.dev/media/9f3a....jpg"
+// SDK dimuat saat pertama dipakai, jadi tanpa R2 tidak ada yang dimuat.
+export async function unggahKeR2(nama, buf, jenis) {
+  const { S3Client, PutObjectCommand } = await import('@aws-sdk/client-s3');
+  klienR2 ??= new S3Client({
+    region: 'auto',
+    endpoint: process.env.R2_ENDPOINT,
+    credentials: {
+      accessKeyId: process.env.R2_ACCESS_KEY_ID,
+      secretAccessKey: process.env.R2_SECRET_ACCESS_KEY,
+    },
+  });
+  await klienR2.send(
+    new PutObjectCommand({
+      Bucket: process.env.R2_BUCKET,
+      Key: `media/${nama}`,
+      Body: buf,
+      ContentType: MIME[jenis],
+    }),
+    { abortSignal: AbortSignal.timeout(Number(process.env.R2_TIMEOUT_MS) || 8000) },
+  );
+  return `${process.env.R2_PUBLIC_URL.replace(/\/+$/, '')}/media/${nama}`;
+}
+
+// Mengembalikan yang disimpan di pesan.path_media:
+//   - R2 berhasil : alamat https lengkap dari R2
+//   - R2 mati/tidak dikonfigurasi : path relatif lokal, mis. "media/9f3a....jpg" (disajikan GET /media/:nama)
+// `unggah` hanya untuk uji, supaya tidak perlu R2 sungguhan.
+export async function simpanMedia(buf, { unggah = unggahKeR2 } = {}) {
   if (!Buffer.isBuffer(buf) || buf.length === 0) {
     throw new GalatAplikasi(422, 'MEDIA_KOSONG', 'Isi media kosong');
   }
@@ -35,6 +73,16 @@ export async function simpanMedia(buf) {
   }
 
   const nama = `${randomUUID().replace(/-/g, '')}.${jenis}`;
+
+  if (r2Dikonfigurasi()) {
+    try {
+      return await unggah(nama, buf, jenis);
+    } catch (err) {
+      // Jangan catat isi file, cukup jenis errornya; lanjut ke penyimpanan lokal
+      console.error(`Unggah foto ke R2 gagal, disimpan lokal: ${err.name}`);
+    }
+  }
+
   await mkdir(folder(), { recursive: true });
   await writeFile(path.join(folder(), nama), buf);
   return `media/${nama}`;

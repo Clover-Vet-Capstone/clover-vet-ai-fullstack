@@ -52,3 +52,13 @@ test('gabung item: jumlah gabungan tidak boleh melebihi 999', () => {
   assert.equal(gabungItemSama([baris({ jumlah: 600 }), baris({ jumlah: 400 })]).konflik.length, 1);
   assert.equal(gabungItemSama([baris({ jumlah: 600 }), baris({ jumlah: 399 })]).konflik.length, 0);
 });
+
+test('layanan DS (harga_layanan_id) dan layanan lama dengan id sama tidak digabung', () => {
+  const { items, konflik } = gabungItemSama([
+    { tipe: 'layanan', layanan_id: 3, jumlah: 1, diskon: 0, diskon_tipe: 'Rp' },
+    { tipe: 'layanan', harga_layanan_id: 3, jumlah: 1, diskon: 0, diskon_tipe: 'Rp' },
+    { tipe: 'layanan', harga_layanan_id: 3, jumlah: 2, diskon: 0, diskon_tipe: 'Rp' },
+  ]);
+  assert.equal(konflik.length, 0);
+  assert.deepEqual(items.map((i) => [i.layanan_id ?? null, i.harga_layanan_id ?? null, i.jumlah]), [[3, null, 1], [null, 3, 3]]);
+});

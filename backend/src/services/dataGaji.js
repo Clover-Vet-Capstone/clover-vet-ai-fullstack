@@ -32,7 +32,8 @@ export async function ambilJamLembur(bulan) {
 }
 
 // Jumlah grooming dan cukur per karyawan (pelaksana di item tagihan yang sudah dibayar).
-// Layanan dikenali dari kategorinya (layanan.kategori_id -> kategori_layanan.kode), bukan dari kode layanan.
+// Layanan dikenali dari kategorinya (layanan.kategori_id atau harga_layanan.kategori_id -> kategori_layanan.kode),
+// bukan dari kode layanan.
 // Bulan dihitung menurut waktu Jakarta, berdasarkan kapan tagihan dibayar.
 export async function ambilJumlahGroomingCukur(bulan) {
   const { awal, akhir } = ambilRentang(bulan);
@@ -41,8 +42,9 @@ export async function ambilJumlahGroomingCukur(bulan) {
        SELECT ti.karyawan_id, kl.kode AS kategori, ti.jumlah
          FROM tagihan_item ti
          JOIN tagihan t ON t.no_tagihan = ti.no_tagihan
-         JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN layanan l ON l.id = ti.layanan_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         WHERE ti.tipe = 'layanan'
           AND t.status_tagihan = 'dibayar'
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
@@ -70,8 +72,9 @@ export async function ambilOmzetRawatInap(bulan) {
        SELECT ti.karyawan_id, kl.kode AS kategori, ti.subtotal
          FROM tagihan_item ti
          JOIN tagihan t ON t.no_tagihan = ti.no_tagihan
-         JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN layanan l ON l.id = ti.layanan_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         WHERE ti.tipe = 'layanan'
           AND t.status_tagihan = 'dibayar'
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
@@ -155,7 +158,8 @@ export async function ambilOmzetDokter(bulan) {
          FROM tagihan_bulan tb
          JOIN tagihan_item ti ON ti.no_tagihan = tb.no_tagihan
          LEFT JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         GROUP BY tb.dokter_id
      )
      SELECT k.id,

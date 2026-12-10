@@ -144,7 +144,10 @@ test('alur gaji: karyawan, lembur, rating, tagihan dibayar, laporan dan detail',
     body: { hewan_id: pasien.data.id, dokter_id: dokter.id, items: [{ tipe: 'layanan', layanan_id: layananPeriksa.id, karyawan_id: kar.data.id }] },
   });
   assert.equal(tagihan.status, 201, JSON.stringify(tagihan.data));
-  assert.equal((await api('PATCH', `/api/tagihan/${tagihan.data.no_tagihan}/status`, { ...dengan(tokenAdmin), body: { status_tagihan: 'dibayar' } })).status, 200);
+  // Status tagihan hanya berubah lewat pembayaran (route PATCH /status sudah tidak dipakai)
+  const lunasi = await api('POST', `/api/tagihan/${tagihan.data.no_tagihan}/pembayaran`, { ...dengan(tokenAdmin), body: { jumlah: tagihan.data.total, metode: 'cash' } });
+  assert.equal(lunasi.status, 201, JSON.stringify(lunasi.data));
+  assert.equal(lunasi.data.status_tagihan, 'dibayar');
 
   // Laporan dihitung untuk bulan berjalan menurut jam pembayaran, jadi pakai bulan ini
   const bulanIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
@@ -247,15 +250,15 @@ test('alur pembayaran tagihan: DP, lunas bersyarat, penyelesaian, pajak, final t
   assert.equal(l.data.pembayaran[0].keterangan, 'lunas');
   assert.equal(l.data.pembayaran[0].pajak, 3000);
 
-  // Melunasi sisa lewat PATCH status
+  // Melunasi sisa lewat pembayaran (satu-satunya jalan mengubah status; PATCH /status tidak ada lagi)
   const sisa = await buat();
   const noS = sisa.data.no_tagihan;
   await api('POST', `/api/tagihan/${noS}/pembayaran`, { ...dengan(tokenAdmin), body: { jumlah: 50000, metode: 'cash' } });
-  const patch = await api('PATCH', `/api/tagihan/${noS}/status`, { ...dengan(tokenAdmin), body: { status_tagihan: 'dibayar', metode: 'qris' } });
-  assert.equal(patch.status, 200, JSON.stringify(patch.data));
-  assert.equal(patch.data.status_tagihan, 'dibayar');
-  assert.deepEqual(patch.data.pembayaran.map((p) => [p.keterangan, p.metode, p.jumlah]), [['dp', 'cash', 50000], ['pelunasan', 'qris', 250000]]);
-  assert.equal((await api('PATCH', `/api/tagihan/${(await buat()).data.no_tagihan}/status`, { ...dengan(tokenAdmin), body: { status_tagihan: 'deposit' } })).status, 422);
+  const pelunasan = await api('POST', `/api/tagihan/${noS}/pembayaran`, { ...dengan(tokenAdmin), body: { jumlah: 250000, metode: 'qris' } });
+  assert.equal(pelunasan.status, 201, JSON.stringify(pelunasan.data));
+  assert.equal(pelunasan.data.status_tagihan, 'dibayar');
+  assert.deepEqual(pelunasan.data.pembayaran.map((p) => [p.keterangan, p.metode, p.jumlah]), [['dp', 'cash', 50000], ['pelunasan', 'qris', 250000]]);
+  assert.equal((await api('PATCH', `/api/tagihan/${noS}/status`, { ...dengan(tokenAdmin), body: { status_tagihan: 'dibayar' } })).status, 404, 'route status manual sudah dihapus');
 
   // Diskon penuh: total 0 langsung final seperti di FE
   const gratis = await buat(300000);
@@ -516,7 +519,67 @@ test('alur booking dari chatbot, ringkasan, dan statistik', async () => {
   assert.equal(stat.data.per_hari.length, 4);
 
   const ringkasan = await api('GET', '/api/ringkasan', dengan(tokenAdmin));
-  assert.equal(ringkasan.data.booking_menunggu_konfirmasi, 1);
+  assert.equal(typeof ringkasan.data.booking_hari_ini.total, 'number');
+});
+
+test('dashboard: ringkasan, antrean hari ini, dan grafik kunjungan dari data booking', async () => {
+  const { tanggalHariIni } = await import('../utils/waktu.js');
+  const hariIni = tanggalHariIni();
+  const buat = (nama, jam, keperluan) => api('POST', '/api/booking', {
+    token: tokenAdmin,
+    body: {
+      nama_owner: 'Uji Dashboard', no_hp: '081200000222', nama_hewan: nama, jenis_hewan: 'Kucing',
+      keperluan, tanggal_kedatangan: hariIni, jam_kedatangan: jam, saluran: 'admin_whatsapp',
+    },
+  });
+  const status = (id, s) => api('PATCH', `/api/booking/${id}/status`, { token: tokenAdmin, body: { status_booking: s } });
+
+  const sebelum = (await api('GET', '/api/ringkasan', dengan(tokenAdmin))).data;
+  const a = (await buat('Mochi', '19:00', 'vaksinasi')).data;
+  const b = (await buat('Bolu', '19:30', 'grooming')).data;
+  const c = (await buat('Oyen', '20:00', 'vaksinasi')).data;
+  assert.equal((await status(a.booking_id, 'dikonfirmasi')).status, 200);
+  assert.equal((await status(a.booking_id, 'selesai')).status, 200);
+  assert.equal((await status(c.booking_id, 'dibatalkan')).status, 200);
+
+  const r = await api('GET', '/api/ringkasan', dengan(tokenAdmin));
+  assert.equal(r.status, 200);
+  const hari = r.data.booking_hari_ini;
+  assert.equal(hari.total - sebelum.booking_hari_ini.total, 2, 'total jadwal tidak menghitung yang dibatalkan');
+  assert.equal(hari.dibatalkan - sebelum.booking_hari_ini.dibatalkan, 1);
+  assert.equal(hari.selesai - sebelum.booking_hari_ini.selesai, 1);
+  assert.equal(hari.menunggu - sebelum.booking_hari_ini.menunggu, 1);
+
+  const antrean = r.data.antrean_hari_ini;
+  assert.ok(!antrean.some((x) => x.booking_id === c.booking_id), 'yang dibatalkan tidak tampil di antrean');
+  assert.deepEqual(antrean.map((x) => x.jam), [...antrean.map((x) => x.jam)].sort(), 'urut menurut jam');
+  const mochi = antrean.find((x) => x.booking_id === a.booking_id);
+  assert.deepEqual(
+    { nama_hewan: mochi.nama_hewan, jenis_hewan: mochi.jenis_hewan, nama_owner: mochi.nama_owner, kode: mochi.keperluan.kode, status: mochi.status_booking, jam: mochi.jam },
+    { nama_hewan: 'Mochi', jenis_hewan: 'Kucing', nama_owner: 'Uji Dashboard', kode: 'vaksinasi', status: 'selesai', jam: '19:00' },
+  );
+
+  assert.equal(r.data.pasien.total - sebelum.pasien.total, 3, 'tiga hewan baru terdaftar');
+  assert.equal(r.data.pasien.baru_bulan_ini - sebelum.pasien.baru_bulan_ini, 3);
+  for (const k of ['booking_menunggu_konfirmasi', 'total_pasien', 'pasien_belum_steril']) {
+    assert.equal(k in r.data, false, `${k} tidak ada di dashboard FE`);
+  }
+
+  // Grafik kunjungan: hanya booking selesai, rincian per hari untuk tooltip
+  const g = await api('GET', '/api/statistik/kunjungan', dengan(tokenAdmin));
+  assert.equal(g.status, 200, JSON.stringify(g.data));
+  assert.ok(g.data.tanggal_dari <= hariIni && hariIni <= g.data.tanggal_sampai, 'periode memuat hari ini');
+  assert.equal(g.data.total, g.data.per_hari.reduce((j, x) => j + x.jumlah, 0));
+  const hariG = g.data.per_hari.find((x) => x.tanggal === hariIni);
+  assert.ok(hariG.rincian.some((x) => x.nama_hewan === 'Mochi' && x.layanan === 'Vaksinasi'));
+  assert.ok(!hariG.rincian.some((x) => x.nama_hewan === 'Bolu' || x.nama_hewan === 'Oyen'), 'menunggu dan dibatalkan bukan kunjungan');
+  assert.equal(hariG.jumlah, hariG.rincian.length);
+  assert.equal(g.data.per_hari[0].tanggal, g.data.tanggal_dari);
+  assert.equal(g.data.per_hari.at(-1).tanggal, g.data.tanggal_sampai);
+
+  assert.equal((await api('GET', '/api/statistik/kunjungan?bulan=2026-13', dengan(tokenAdmin))).status, 422);
+  assert.equal((await api('GET', '/api/statistik/pasien', dengan(tokenAdmin))).status, 404, 'statistik hanya dari booking');
+  assert.equal((await api('GET', '/api/statistik/kunjungan')).status, 401);
 });
 
 test('alur gambar chatbot: path dan analisis dicatat, dashboard menerima url_media', async () => {
@@ -535,7 +598,9 @@ test('alur gambar chatbot: path dan analisis dicatat, dashboard menerima url_med
   const riwayat = await api('GET', `/api/chat/${encodeURIComponent(room)}/pesan`, dengan(tokenAdmin));
   assert.equal(riwayat.status, 200);
   const pesan = riwayat.data.pesan.find((p) => p.jenis === 'gambar');
-  assert.equal(pesan.url_media, '/media/9f3a1c7e.jpg');
+  // Mengikuti MEDIA_BASE_URL di .env (bawaan /media), supaya tes tidak bergantung isi .env
+  const pangkalMedia = (process.env.MEDIA_BASE_URL || '/media').replace(/\/+$/, '');
+  assert.equal(pesan.url_media, `${pangkalMedia}/9f3a1c7e.jpg`);
   assert.equal(pesan.analisis_gambar, 'Kucing dengan luka kecil di kaki depan');
 });
 

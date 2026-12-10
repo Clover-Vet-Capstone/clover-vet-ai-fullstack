@@ -53,9 +53,9 @@ export function validasiQueryStatistik(query, sekarang = new Date()) {
 }
 
 
-// Statistik pasien per bulan. Bulan bawaan = periode yang sedang berjalan:
+// Grafik kunjungan per bulan. Bulan bawaan = periode yang sedang berjalan:
 // mulai tanggal 26 sudah dihitung masuk periode bulan berikutnya.
-export function validasiQueryStatistikPasien(query, sekarang = new Date()) {
+export function validasiQueryKunjungan(query, sekarang = new Date()) {
   let bulan = query?.bulan;
   if (bulan === undefined || bulan === '') {
     const hariIni = tanggalHariIni(sekarang);
