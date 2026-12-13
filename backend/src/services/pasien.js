@@ -10,7 +10,7 @@ const SUMBER = `
 
 const KOLOM = `
   h.id::int AS id, h.nama_hewan, h.jenis_hewan, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
-  h.steril,
+  h.steril, h.tanggal_lahir::text AS tanggal_lahir, h.berat_kg::float8 AS berat_kg, h.vaksin, h.alergi,
   h.dibuat_pada AS tanggal_daftar,
   p.id::int AS pemilik_id, p.nama_owner, p.no_hp, p.email, p.alamat,
   (SELECT COUNT(*)::int FROM booking b WHERE b.hewan_id = h.id) AS jumlah_booking`;
@@ -23,6 +23,10 @@ const keBentuk = (r) => ({
   jenis_kelamin: r.jenis_kelamin,
   warna_bulu: r.warna_bulu,
   steril: r.steril,
+  tanggal_lahir: r.tanggal_lahir,
+  berat_kg: r.berat_kg,
+  vaksin: r.vaksin,
+  alergi: r.alergi,
   tanggal_daftar: r.tanggal_daftar,
   jumlah_booking: r.jumlah_booking,
   pemilik: {
@@ -137,9 +141,11 @@ export async function buatPasien(data) {
       [data.nama_owner, data.no_hp, data.email, data.alamat],
     );
     const { rows: [hewan] } = await pool.query(
-      `INSERT INTO hewan (pemilik_id, nama_hewan, jenis_hewan, ras_hewan, jenis_kelamin, warna_bulu, steril)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::int AS id`,
-      [pemilik.id, data.nama_hewan, data.jenis_hewan, data.ras_hewan, data.jenis_kelamin, data.warna_bulu, data.steril],
+      `INSERT INTO hewan (pemilik_id, nama_hewan, jenis_hewan, ras_hewan, jenis_kelamin, warna_bulu, steril,
+                          tanggal_lahir, berat_kg, vaksin, alergi)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id::int AS id`,
+      [pemilik.id, data.nama_hewan, data.jenis_hewan, data.ras_hewan, data.jenis_kelamin, data.warna_bulu, data.steril,
+        data.tanggal_lahir, data.berat_kg, data.vaksin, data.alergi],
     );
     hewanId = hewan.id;
   } catch (err) {
@@ -149,7 +155,8 @@ export async function buatPasien(data) {
 }
 
 const KOLOM_PEMILIK = ['nama_owner', 'no_hp', 'email', 'alamat'];
-const KOLOM_HEWAN = ['nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', 'steril'];
+const KOLOM_HEWAN = ['nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', 'steril',
+  'tanggal_lahir', 'berat_kg', 'vaksin', 'alergi'];
 
 // Menyusun "SET kolom = $n, ..." dari daftar kolom yang diizinkan (nama kolom tidak pernah dari pengguna)
 function bangunSet(data, kolomBoleh, mulai) {

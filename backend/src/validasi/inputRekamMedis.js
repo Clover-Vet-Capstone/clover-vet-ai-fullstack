@@ -33,6 +33,23 @@ function jalankan(skema, data, pesanTipe) {
     };
 }
 
+const STATUS_RM = ['Selesai', 'Kontrol Ulang', 'Rawat Inap'];
+const KATEGORI_RM = ['Pemeriksaan Umum', 'Vaksinasi', 'Tindakan / Bedah'];
+
+// Semua boleh kosong, supaya permintaan lama (tanpa field ini) tetap diterima
+const teksOpsional = z.preprocess(kosongJadiNull, z.string().trim().max(2000, 'Maksimal 2000 karakter').nullish());
+const angka = () => z.number('Harus berupa angka');
+const fieldKlinis = {
+  keluhan: teksOpsional,
+  pemeriksaan: teksOpsional,
+  berat_kg: angka().positive('Harus lebih dari 0').max(999.99, 'Maksimal 999,99').nullish(),
+  suhu_c: angka().min(30, 'Minimal 30').max(45, 'Maksimal 45').nullish(),
+  status: z.enum(STATUS_RM, `Harus salah satu dari: ${STATUS_RM.join(', ')}`).optional(),
+  kategori: z.preprocess(kosongJadiNull, z.enum(KATEGORI_RM, `Harus salah satu dari: ${KATEGORI_RM.join(', ')}`).nullish()),
+  kontrol_berikutnya: z.preprocess(kosongJadiNull,
+    z.string().refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)').nullish()),
+};
+
 // ---------- Tambah rekam medis ----------
 // Pasien ditentukan lewat booking_id ATAU hewan_id. Dengan booking_id, dokter ikut booking
 // kalau dokter_id tidak diisi.
@@ -46,6 +63,7 @@ const skemaBuat = z
     tanggal: tanggalRM.nullish(), // kosong = hari ini (WIB)
     diagnosa: teksKlinis('Diagnosa'),
     perawatan: teksKlinis('Perawatan'),
+    ...fieldKlinis,
   })
   .superRefine((d, ctx) => {
     if ((d.booking_id == null) === (d.hewan_id == null)) {
@@ -64,6 +82,7 @@ const skemaUbah = z.object({
   tanggal: tanggalRM.optional(),
   diagnosa: teksKlinis('Diagnosa').optional(),
   perawatan: teksKlinis('Perawatan').optional(),
+  ...fieldKlinis,
 });
 
 export function validasiUbahRekamMedis(body) {
@@ -76,7 +95,7 @@ export function validasiUbahRekamMedis(body) {
   const hasil = jalankan(skemaUbah, sumber, 'Wajib diisi atau tipe data salah');
   if (!hasil.ok) return hasil;
 
-  const dikirim = ['dokter_id', 'no_tagihan', 'tanggal', 'diagnosa', 'perawatan']
+  const dikirim = ['dokter_id', 'no_tagihan', 'tanggal', 'diagnosa', 'perawatan', ...Object.keys(fieldKlinis)]
     .filter((f) => Object.hasOwn(sumber, f));
   if (dikirim.length === 0) {
     return { ok: false, galat: [{ field: 'body', pesan: 'Kirim minimal satu field yang diubah' }] };

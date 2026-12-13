@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { daftarNilai } from '../config/aturan.js';
+import { tanggalHariIni } from '../utils/waktu.js';
 import { normalisasiNoHp, cocokkanKategori, bakukanTeks } from '../utils/normalisasi.js';
 
 // Teks kosong ("" atau spasi saja) dianggap tidak diisi (null)
@@ -27,6 +28,14 @@ function daftarGalat(error) {
   }));
 }
 
+const tanggalLahir = opsional(
+  z.iso.date('Tanggal tidak valid (format YYYY-MM-DD)')
+    .refine((v) => v <= tanggalHariIni(new Date()), 'Tidak boleh di masa depan'),
+);
+const beratKg = opsional(
+  z.number('Harus berupa angka').positive('Harus lebih dari 0').max(999.99, 'Maksimal 999,99'),
+);
+
 // ---------- Tambah pasien ----------
 const skemaBuat = z.object({
   nama_owner: namaOwner,
@@ -39,6 +48,10 @@ const skemaBuat = z.object({
   warna_bulu: teksOpsional(50),
   email: opsional(z.email().max(100, 'Maksimal 100 karakter')),
   steril: z.boolean().default(false),
+  tanggal_lahir: tanggalLahir,
+  berat_kg: beratKg,
+  vaksin: z.boolean().default(false),
+  alergi: teksOpsional(300),
 });
 
 // Mengembalikan { ok: true, data } (nilai sudah baku) atau { ok: false, galat }
@@ -61,6 +74,10 @@ export function validasiBuatPasien(body) {
       warna_bulu: d.warna_bulu ?? null,
       email: d.email ? d.email.toLowerCase() : null,
       steril: d.steril,
+      tanggal_lahir: d.tanggal_lahir ?? null,
+      berat_kg: d.berat_kg ?? null,
+      vaksin: d.vaksin,
+      alergi: d.alergi ?? null,
     },
   };
 }
@@ -79,10 +96,15 @@ const skemaUbah = z.object({
   warna_bulu: teksOpsional(50),
   email: opsional(z.email().max(100, 'Maksimal 100 karakter')),
   steril: z.boolean().optional(),
+  tanggal_lahir: tanggalLahir,
+  berat_kg: beratKg,
+  vaksin: z.boolean().optional(),
+  alergi: teksOpsional(300),
 });
 
 export const FIELD_PASIEN = [
   'nama_owner', 'no_hp', 'alamat', 'nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', "email", 'steril',
+  'tanggal_lahir', 'berat_kg', 'vaksin', 'alergi',
 ];
 
 export function validasiUbahPasien(body) {

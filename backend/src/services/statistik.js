@@ -96,6 +96,16 @@ export async function ringkasanDashboard(sekarang = new Date()) {
   };
 }
 
+// Angka keuangan di dashboard hanya untuk peran di daftar ini. Peran lain (mis. paramedis_groomer)
+// hanya menerima data operasional, dan peran baru yang ditambahkan nanti otomatis tidak ikut melihatnya.
+const PERAN_LIHAT_KEUANGAN = ['superadmin', 'dokter', 'admin'];
+
+export function saringKeuangan(ringkasan, peran) {
+  if (PERAN_LIHAT_KEUANGAN.includes(peran)) return ringkasan;
+  const { pendapatan_bulan_ini: _pendapatan, tagihan_menunggu_pembayaran: _tagihan, ...tanpaKeuangan } = ringkasan;
+  return tanpaKeuangan;
+}
+
 // Statistik booking menurut tanggal kedatangan. f = keluaran validasiQueryStatistik.
 export async function statistikBooking({ tanggal_dari: dari, tanggal_sampai: sampai }) {
   const nilai = [dari, sampai];

@@ -171,13 +171,6 @@ const skemaUbahStatus = z.object({
   metode: opsionalQuery(salahSatu(METODE_BAYAR)),
 });
 
-export function validasiUbahStatusTagihan(body) {
-  return jalankan(skemaUbahStatus, body, 'Wajib diisi atau tipe data salah', (d) => ({
-    status_tagihan: d.status_tagihan,
-    metode: d.metode ?? 'cash',
-  }));
-}
-
 // ---------- Dropdown barang dan karyawan (query) ----------
 const aktifQuery = opsionalQuery(salahSatu(['true', 'false']));
 const keBoolean = (aktif) => (aktif === undefined ? undefined : aktif === 'true');

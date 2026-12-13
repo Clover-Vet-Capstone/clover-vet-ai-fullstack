@@ -2,13 +2,13 @@ import { Router } from 'express';
 import { verifikasiToken, wajibPeran } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
-import { hitungGajiBulanan, detailGaji } from '../services/gaji.js';
-import { slipSaya, finalisasiGaji, statusFinalisasi } from '../services/finalisasi.js';
+import { slipSaya, slipGaji, laporanGaji, finalisasiGaji, statusFinalisasi } from '../services/finalisasi.js';
 import {
-  daftarLembur, catatLembur, hapusLembur, daftarRating, simpanRating,
+  daftarLembur, catatLembur, hapusLembur, daftarRating, simpanRating, simpanPenyesuaian, simpanPengaturan,
 } from '../services/inputGaji.js';
 import {
   validasiLembur, validasiQueryLembur, validasiRating, validasiQueryBulan,
+  validasiPenyesuaian, validasiPengaturan,
 } from '../validasi/inputGaji.js';
 
 const router = Router();
@@ -45,13 +45,22 @@ router.post('/gaji/finalisasi', hanyaSuperadmin, bungkusAsync(async (req, res) =
 }));
 
 router.get('/gaji', hanyaSuperadmin, bungkusAsync(async (req, res) => {
-  const bulan = req.query.bulan;
-  const data = await hitungGajiBulanan(bulan);
-  res.json({ bulan, data });
+  res.json(await laporanGaji(req.query.bulan));
 }));
 
+for (const [jalur, validasiIsi, simpan] of [
+  ['/gaji/penyesuaian', validasiPenyesuaian, simpanPenyesuaian],
+  ['/gaji/pengaturan', validasiPengaturan, simpanPengaturan],
+]) {
+  router.put(jalur, hanyaSuperadmin, bungkusAsync(async (req, res) => {
+    const validasi = validasiIsi(req.body);
+    if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+    res.json(await simpan(validasi.data));
+  }));
+}
+
 router.get('/gaji/:karyawan_id', hanyaSuperadmin, bungkusAsync(async (req, res) => {
-  res.json(await detailGaji(ambilId(req, 'karyawan_id'), req.query.bulan));
+  res.json(await slipGaji(ambilId(req, 'karyawan_id'), req.query.bulan));
 }));
 
 // ---------- Input lembur ----------

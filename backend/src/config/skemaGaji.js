@@ -1,5 +1,4 @@
-// Tarif gaji per jabatan. Gaji pokok (gapok) ada di tabel karyawan.
-// Komponen yang tidak ada di objek sebuah jabatan berarti tidak berlaku untuk jabatan itu.
+// Aturan gaji mengikuti FE: fee disimpan per orang (karyawan.fee), ini nilai bawaannya.
 export const kategoriGaji = {
   grooming: 'grooming',
   cukur: 'cukur',
@@ -7,36 +6,24 @@ export const kategoriGaji = {
   operasi: 'operasi',
 };
 
-export const skemaGaji = {
-  // Uang lembur proporsional per jam = gapok / (30 hari x 12 jam)
-  pembagiJamLembur: 30 * 12,
+// Urutan uang masuk saat pasien bayar: barang/jasa tanpa fee dulu, baru yang ada fee
+export const KATEGORI_TANPA_FEE = ['Antar Jemput', 'Pakan', 'Alat Hewan', 'Obat', 'Lainnya'];
+export const KATEGORI_FEE = ['Rawat Inap', 'Operasi', 'Tindakan', 'Grooming', 'Cukur'];
 
-  jabatan: {
-    frontliner: {
-      feeReservasi: 5000, // per booking
-      feeRatingGmaps: 5000, // per rating
-      lembur: { jenis: 'proporsional' },
-    },
-    groomer: {
-      feeGrooming: 5000, // per grooming
-      feeCukur: 7500, // per cukur
-      lembur: { jenis: 'proporsional' },
-    },
-    paramedis: {
-      persenRawatInap: 5, // % dari omzet rawat inap bulan itu
-      lembur: { jenis: 'tetap', perJam: 13000 },
-    },
-    paramedis_groomer: {
-      feeGrooming: 5000,
-      feeCukur: 7500,
-      persenRawatInap: 5,
-      lembur: { jenis: 'tetap', perJam: 13000 },
-    },
-    dokter: {
-      persenTindakan: 5, // % dari omzet dokter, dikurangi makanan, operasi, alat, grooming, cukur
-      persenOperasi: 10, // % dari omzet operasi dokter
-      lembur: { jenis: 'proporsional' },
-    },
-    finance_marketing: {}, // hanya gapok
-  },
+export const FEE_BAWAAN = {
+  tindakan_persen: 0, operasi_persen: 0, ranap_persen: 5, grooming: 5000, cukur: 7500,
+  reservasi: 5000, rating: 5000, khusus_nominal: 0, manajemen_persen: 5, investasi_persen: 0,
+};
+
+export const PERAN = ['dokter', 'paramedis', 'groomer', 'admin', 'khusus', 'manajemen', 'investor'];
+
+// Peran utama ditentukan jabatan
+export const PERAN_JABATAN = {
+  dokter: ['dokter'],
+  paramedis: ['paramedis'],
+  groomer: ['groomer'],
+  paramedis_groomer: ['paramedis', 'groomer'],
+  frontliner: ['admin'],
+  finance_marketing: ['khusus'],
+  lainnya: [],
 };

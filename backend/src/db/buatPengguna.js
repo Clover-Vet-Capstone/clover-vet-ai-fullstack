@@ -2,14 +2,15 @@ import 'dotenv/config';
 import readline from 'node:readline/promises';
 import bcrypt from 'bcryptjs';
 import { pool } from './pool.js';
+import { PERAN_PENGGUNA } from '../validasi/inputPengguna.js';
 
 const [namaPengguna, peran, karyawanIdTeks] = process.argv.slice(2);
 const karyawanId = karyawanIdTeks === undefined ? null : Number(karyawanIdTeks);
 if (
   !namaPengguna
-  || !['superadmin', 'dokter', 'admin'].includes(peran)  || (karyawanId !== null && (!Number.isInteger(karyawanId) || karyawanId < 1))
+  || !PERAN_PENGGUNA.includes(peran) || (karyawanId !== null && (!Number.isInteger(karyawanId) || karyawanId < 1))
 ) {
-  console.error('Pemakaian: npm run buat-pengguna -- <nama_pengguna> <superadmin|dokter|admin>');
+  console.error(`Pemakaian: npm run buat-pengguna -- <nama_pengguna> <${PERAN_PENGGUNA.join('|')}> [karyawan_id]`);
   process.exit(1);
 }
 

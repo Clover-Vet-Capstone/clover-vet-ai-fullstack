@@ -4,12 +4,12 @@ import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { POLA_NO_TAGIHAN } from '../utils/noTagihan.js';
 import {
-  validasiQueryDaftarTagihan, validasiBuatTagihan, validasiUbahStatusTagihan,
+  validasiQueryDaftarTagihan, validasiBuatTagihan,
   validasiQueryBarang, validasiQueryKaryawan, validasiCatatPembayaran, validasiUbahDiskon,
   validasiRevisiTagihan,
 } from '../validasi/inputTagihan.js';
 import {
-  daftarTagihan, detailTagihan, buatTagihan, ubahStatusTagihan, daftarBarang, daftarKaryawan,
+  daftarTagihan, detailTagihan, buatTagihan, daftarBarang, daftarKaryawan,
   catatPembayaran, ubahDiskonTagihan, revisiTagihan,
 } from '../services/tagihan.js';
 
@@ -47,14 +47,6 @@ router.post('/tagihan/:no_tagihan/revisi', aksesOperasional, bungkusAsync(async 
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.status(201).json(await revisiTagihan(no, validasi.data, req.pengguna.id));
 }));
-
-
-// router.patch('/tagihan/:no_tagihan/status', aksesOperasional, bungkusAsync(async (req, res) => {
-//   const no = ambilNoTagihan(req);
-//   const validasi = validasiUbahStatusTagihan(req.body);
-//   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-//   res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan, req.pengguna.id, validasi.data.metode));
-// }));
 
 // Catat DP, pelunasan, atau lunas bersyarat
 router.post('/tagihan/:no_tagihan/pembayaran', aksesOperasional, bungkusAsync(async (req, res) => {

@@ -149,21 +149,34 @@ test('alur gaji: karyawan, lembur, rating, tagihan dibayar, laporan dan detail',
   assert.equal(lunasi.status, 201, JSON.stringify(lunasi.data));
   assert.equal(lunasi.data.status_tagihan, 'dibayar');
 
-  // Laporan dihitung untuk bulan berjalan menurut jam pembayaran, jadi pakai bulan ini
-  const bulanIni = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date()).slice(0, 7);
-  const laporan = await api('GET', `/api/gaji?bulan=${bulanIni}`, dengan(tokenSuper));
-  assert.equal(laporan.status, 200);
-  const baris = laporan.data.data.find((k) => k.karyawan_id === kar.data.id);
-  assert.equal(baris.total_kasus, 1);
-  assert.equal(baris.total_omzet, 150000);
-  assert.equal(baris.total, baris.gaji_pokok + baris.komisi_bonus);
+  // Periode gaji 26 s.d. 25: pakai periode yang memuat hari ini
+  const hari = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  const d = new Date(`${hari.slice(0, 7)}-01T00:00:00Z`);
+  if (Number(hari.slice(8)) >= 26) d.setUTCMonth(d.getUTCMonth() + 1);
+  const bulan = d.toISOString().slice(0, 7);
 
-  const detail = await api('GET', `/api/gaji/${kar.data.id}?bulan=${bulanIni}`, dengan(tokenSuper));
+  const ubah = await api('PATCH', `/api/karyawan/${kar.data.id}`, { ...dengan(tokenSuper), body: { fee: { tindakan_persen: 10 }, email: 'dokter@tes.id' } });
+  assert.equal(ubah.status, 200, JSON.stringify(ubah.data));
+  const lengkap = await api('GET', '/api/karyawan/lengkap', dengan(tokenSuper));
+  assert.equal(lengkap.data.data.find((k) => k.id === kar.data.id).fee.tindakan_persen, 10);
+
+  const kirim = (jalur, body) => api('PUT', jalur, { ...dengan(tokenSuper), body: { bulan, ...body } });
+  assert.equal((await kirim('/api/gaji/penyesuaian', { karyawan_id: kar.data.id, bonus: 100000, potongan: 20000 })).status, 200);
+  assert.equal((await kirim('/api/gaji/pengaturan', { laba_bersih: 1000000, dana_pengembangan: 0 })).status, 200);
+
+  const laporan = await api('GET', `/api/gaji?bulan=${bulan}`, dengan(tokenSuper));
+  assert.equal(laporan.status, 200, JSON.stringify(laporan.data));
+  const baris = laporan.data.karyawan.find((k) => k.karyawan_id === kar.data.id);
+  assert.equal(baris.total, 5000000 + 100000 + 15000 - 20000);
+  assert.equal(laporan.data.ringkasan.uang_masuk, 150000);
+
+  const detail = await api('GET', `/api/gaji/${kar.data.id}?bulan=${bulan}`, dengan(tokenSuper));
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.kasus.length, 1);
-  assert.equal(detail.data.kasus[0].no_tagihan, tagihan.data.no_tagihan);
-  assert.equal(typeof detail.data.lembur, 'number'); // nominal rupiah tidak tertimpa daftar lembur
-  assert.ok(Array.isArray(detail.data.daftar_lembur));
+  assert.equal(detail.data.rincian_omzet[0].invoice_no, tagihan.data.no_tagihan);
+
+  assert.equal((await api('POST', '/api/gaji/finalisasi', { ...dengan(tokenSuper), body: { bulan } })).status, 201);
+  assert.equal((await kirim('/api/gaji/pengaturan', { laba_bersih: 1, dana_pengembangan: 0 })).status, 409);
+  assert.equal((await api('GET', `/api/gaji?bulan=${bulan}`, dengan(tokenSuper))).data.pengaturan.final, true);
 
   assert.equal((await api('DELETE', `/api/lembur/${lembur.data.id}`, dengan(tokenSuper))).status, 204);
 });
@@ -941,4 +954,55 @@ test('jadwal ulang booking: slot, status, dokter, dan batasannya', async () => {
   await api('PATCH', `/api/booking/${b.booking_id}/status`, { token: tokenAdmin, body: { status_booking: 'dibatalkan' } });
   const batal = await jadwal(b.booking_id, { keperluan: 'grooming', tanggal_kedatangan: besok, jam_kedatangan: '15:00' });
   assert.equal(batal.status, 422);
+});
+test('pasien: tanggal lahir, berat, vaksin, dan alergi tersimpan dan bisa diubah', async () => {
+  const dasar = { nama_owner: 'Tari Medis', no_hp: '081355500099', nama_hewan: 'Momo', jenis_hewan: 'Kucing' };
+  const kirim = (method, jalur, body) => api(method, jalur, { token: tokenAdmin, body });
+
+  const baru = await kirim('POST', '/api/pasien', {
+    ...dasar, tanggal_lahir: '2024-07-12', berat_kg: 4.25, vaksin: true, alergi: 'Ayam',
+  });
+  assert.equal(baru.status, 201, JSON.stringify(baru.data));
+  assert.equal(baru.data.tanggal_lahir, '2024-07-12');
+  assert.equal(baru.data.berat_kg, 4.25);
+  assert.equal(baru.data.vaksin, true);
+  assert.equal(baru.data.alergi, 'Ayam');
+
+  const ubah = await kirim('PATCH', `/api/pasien/${baru.data.id}`, { berat_kg: 4.5, alergi: null });
+  assert.equal(ubah.status, 200, JSON.stringify(ubah.data));
+  assert.equal(ubah.data.berat_kg, 4.5);
+  assert.equal(ubah.data.alergi, null);
+  assert.equal(ubah.data.tanggal_lahir, '2024-07-12', 'field yang tidak dikirim tidak berubah');
+
+  assert.equal((await kirim('PATCH', `/api/pasien/${baru.data.id}`, { berat_kg: -1 })).status, 422);
+  assert.equal((await kirim('PATCH', `/api/pasien/${baru.data.id}`, { tanggal_lahir: '2999-01-01' })).status, 422);
+});
+
+test('rekam medis: field klinis tersimpan, bisa diubah, dan divalidasi', async () => {
+  const kirim = (method, jalur, body) => api(method, jalur, { token: tokenSuper, body });
+  const pasien = await kirim('POST', '/api/pasien', { nama_owner: 'Rudi Klinis', no_hp: '081355500098', nama_hewan: 'Coco', jenis_hewan: 'Anjing' });
+  const dasar = { hewan_id: pasien.data.id, diagnosa: 'Dermatitis', perawatan: 'Obat topikal', tanggal: '2026-01-10' };
+
+  const baru = await kirim('POST', '/api/rekam-medis', {
+    ...dasar, keluhan: 'Gatal', pemeriksaan: 'Kemerahan', berat_kg: 3.8, suhu_c: 38.7,
+    status: 'Kontrol Ulang', kategori: 'Pemeriksaan Umum', kontrol_berikutnya: '2026-01-20',
+  });
+  assert.equal(baru.status, 201, JSON.stringify(baru.data));
+  assert.equal(baru.data.suhu_c, 38.7);
+  assert.equal(baru.data.kontrol_berikutnya, '2026-01-20');
+
+  const jalur = `/api/rekam-medis/${baru.data.no_rm}`;
+  const ubah = await kirim('PATCH', jalur, { status: 'Selesai', kontrol_berikutnya: null });
+  assert.equal(ubah.status, 200, JSON.stringify(ubah.data));
+  assert.equal(ubah.data.status, 'Selesai');
+  assert.equal(ubah.data.kontrol_berikutnya, null);
+  assert.equal(ubah.data.keluhan, 'Gatal');
+
+  assert.equal((await kirim('PATCH', jalur, { kontrol_berikutnya: '2026-01-01' })).status, 422);
+  assert.equal((await kirim('POST', '/api/rekam-medis', { ...dasar, status: 'Lainnya' })).status, 422);
+  assert.equal((await kirim('PATCH', '/api/rekam-medis/RM-9999', { keluhan: 'x' })).status, 404);
+
+  const polos = await kirim('POST', '/api/rekam-medis', dasar);
+  assert.equal(polos.status, 201, 'permintaan tanpa field baru tetap diterima');
+  assert.equal(polos.data.status, 'Selesai');
 });

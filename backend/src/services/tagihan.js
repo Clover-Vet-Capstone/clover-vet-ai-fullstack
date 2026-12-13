@@ -538,31 +538,6 @@ export async function catatPembayaran(noTagihan, data, penggunaId) {
   return detailTagihan(noTagihan);
 }
 
-// Perubahan status manual hanya untuk melunasi sisa. DP dan lunas bersyarat dicatat lewat
-// catatPembayaran, dan tagihan yang sudah lunas (final) tidak bisa diubah lagi.
-export async function ubahStatusTagihan(noTagihan, statusBaru, penggunaId, metode = 'cash') {
-  const klien = await pool.connect();
-  try {
-    await klien.query('BEGIN');
-    const t = await kunciTagihanBelumFinal(klien, noTagihan);
-    if (statusBaru !== 'dibayar') {
-      throw galat.perpindahanStatusTidakValid(t.status_tagihan, statusBaru);
-    }
-    const sisa = t.total - t.dibayar;
-    if (sisa > 0) {
-      await sisipPembayaran(klien, noTagihan, t, { jumlah: sisa, metode }, penggunaId);
-    }
-    await terapkanStatus(klien, noTagihan);
-    await klien.query('COMMIT');
-  } catch (err) {
-    await klien.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    klien.release();
-  }
-  return detailTagihan(noTagihan);
-}
-
 // daftar = [{ item_id, diskon, diskon_tipe }]. Diskon per baris item, persen atau rupiah; total tagihan dihitung ulang.
 // Mengatur diskon juga mengubah isi invoice, jadi tercatat sebagai revisi (alasan opsional).
 export async function ubahDiskonTagihan(noTagihan, daftar, penggunaId, alasan = null) {

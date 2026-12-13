@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const PERAN_PENGGUNA = ['superadmin', 'dokter', 'admin'];
+export const PERAN_PENGGUNA = ['superadmin', 'dokter', 'admin', 'paramedis_groomer'];
 
 const idPositif = z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0')
   .max(32767, 'Terlalu besar'); // kolom id karyawan bertipe SMALLINT

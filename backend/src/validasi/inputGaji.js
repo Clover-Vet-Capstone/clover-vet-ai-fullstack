@@ -59,3 +59,22 @@ const skemaQueryBulan = z.object({ bulan: bulanValid });
 
 export const validasiQueryBulan = (query) =>
   jalankan(skemaQueryBulan, query, 'Wajib diisi');
+
+// ---------- Isian manual periode ----------
+const rupiah = z.number().int('Harus bilangan bulat (rupiah)').min(0, 'Tidak boleh negatif').max(100_000_000_000, 'Terlalu besar');
+const hitungan = z.number().int('Harus bilangan bulat').min(0, 'Tidak boleh negatif').max(9999, 'Maksimal 9999');
+
+const skemaPenyesuaian = z.object({
+  karyawan_id: idPositif,
+  bulan: bulanValid,
+  jam_lembur: z.number().min(0, 'Tidak boleh negatif').max(744, 'Terlalu besar').optional(),
+  jumlah_reservasi: hitungan.optional(),
+  jumlah_rating: hitungan.optional(),
+  bonus: rupiah.optional(),
+  potongan: rupiah.optional(),
+  catatan: z.string().trim().max(200, 'Maksimal 200 karakter').optional(),
+});
+export const validasiPenyesuaian = (body) => jalankan(skemaPenyesuaian, body, 'Wajib diisi atau tipe data salah');
+
+const skemaPengaturan = z.object({ bulan: bulanValid, laba_bersih: rupiah, dana_pengembangan: rupiah });
+export const validasiPengaturan = (body) => jalankan(skemaPengaturan, body, 'Wajib diisi atau tipe data salah');

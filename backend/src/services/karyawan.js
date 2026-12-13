@@ -4,15 +4,23 @@ import { tanggalHariIni } from '../utils/waktu.js';
 import { rentangBulan } from '../utils/bulan.js';
 import { cekDokter } from './booking.js';
 import { cekJabatanDokter } from '../validasi/inputKaryawan.js';
+import { FEE_BAWAAN } from '../config/skemaGaji.js';
 
 // Memuat gaji pokok, jadi hanya dipakai route superadmin
 const KOLOM = `id::int AS id, nama, jabatan, dokter_id, gaji_pokok::float8 AS gaji_pokok, aktif,
-  tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar`;
+  tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar,
+  email, no_hp, peran_tambahan, uang_mesh::float8 AS uang_mesh, lembur_per_jam::float8 AS lembur_per_jam, fee`;
 
 export async function detailKaryawan(id) {
   const { rows } = await pool.query(`SELECT ${KOLOM} FROM karyawan WHERE id = $1`, [id]);
   if (rows.length === 0) throw galat.tidakDitemukan('Karyawan tidak ditemukan');
   return rows[0];
+}
+
+// Untuk halaman Karyawan (superadmin): semua data termasuk gaji dan fee
+export async function daftarKaryawanLengkap() {
+  const { rows } = await pool.query(`SELECT ${KOLOM} FROM karyawan ORDER BY nama`);
+  return { data: rows.map((k) => ({ ...k, fee: { ...FEE_BAWAAN, ...k.fee } })) };
 }
 
 const ubahGalatDuplikat = (err) =>
@@ -34,10 +42,13 @@ export async function buatKaryawan(d) {
       dokterId = baru.rows[0].id;
     }
     const { rows } = await klien.query(
-      `INSERT INTO karyawan (nama, jabatan, dokter_id, gaji_pokok, tanggal_masuk)
-       VALUES ($1, $2, $3, $4, COALESCE($5::date, (now() AT TIME ZONE 'Asia/Jakarta')::date))
+      `INSERT INTO karyawan (nama, jabatan, dokter_id, gaji_pokok, tanggal_masuk,
+                             email, no_hp, peran_tambahan, uang_mesh, lembur_per_jam, fee)
+       VALUES ($1, $2, $3, $4, COALESCE($5::date, (now() AT TIME ZONE 'Asia/Jakarta')::date),
+               $6, $7, $8, $9, $10, $11)
        RETURNING ${KOLOM}`,
-      [d.nama, d.jabatan, dokterId, d.gaji_pokok, d.tanggal_masuk],
+      [d.nama, d.jabatan, dokterId, d.gaji_pokok, d.tanggal_masuk,
+        d.email ?? null, d.no_hp ?? null, d.peran_tambahan ?? [], d.uang_mesh ?? 0, d.lembur_per_jam ?? 0, d.fee ?? {}],
     );
     await klien.query('COMMIT');
     return rows[0];
@@ -49,7 +60,8 @@ export async function buatKaryawan(d) {
   }
 }
 
-const KOLOM_UBAH = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif', 'tanggal_masuk', 'tanggal_keluar'];
+const KOLOM_UBAH = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif', 'tanggal_masuk', 'tanggal_keluar',
+  'email', 'no_hp', 'peran_tambahan', 'uang_mesh', 'lembur_per_jam', 'fee'];
 
 // d = keluaran validasiUbahKaryawan. Karyawan tidak dihapus, cukup dinonaktifkan (aktif: false),
 // supaya riwayat tagihan dan gaji tetap utuh.

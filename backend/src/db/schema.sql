@@ -23,6 +23,10 @@ CREATE TABLE hewan (
   jenis_kelamin VARCHAR(10) CHECK (jenis_kelamin IN ('Jantan','Betina')),
   warna_bulu    VARCHAR(50),
   steril        BOOLEAN NOT NULL DEFAULT FALSE,
+  tanggal_lahir DATE,
+  berat_kg      NUMERIC(5,2) CHECK (berat_kg > 0),
+  vaksin        BOOLEAN NOT NULL DEFAULT FALSE,
+  alergi        VARCHAR(300),
   dibuat_pada   TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (pemilik_id, nama_hewan, jenis_hewan)
 );
@@ -94,6 +98,12 @@ CREATE TABLE karyawan (
   tanggal_masuk  DATE         NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date),
   tanggal_keluar DATE,
   dibuat_pada    TIMESTAMPTZ  NOT NULL DEFAULT now(),
+  email          VARCHAR(100),
+  no_hp          VARCHAR(15),
+  peran_tambahan TEXT[]       NOT NULL DEFAULT '{}',
+  uang_mesh      BIGINT       NOT NULL DEFAULT 0 CHECK (uang_mesh >= 0),
+  lembur_per_jam BIGINT       NOT NULL DEFAULT 0 CHECK (lembur_per_jam >= 0),
+  fee            JSONB        NOT NULL DEFAULT '{}',
   CONSTRAINT karyawan_tanggal_check
     CHECK (tanggal_keluar IS NULL OR tanggal_keluar >= tanggal_masuk)
 );
@@ -102,8 +112,8 @@ CREATE TABLE pengguna (
   id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   nama_pengguna   VARCHAR(50) NOT NULL UNIQUE,
   kata_sandi_hash TEXT NOT NULL,
-  peran           VARCHAR(12) NOT NULL
-                  CHECK (peran IN ('superadmin','dokter','admin')),
+  peran           VARCHAR(20) NOT NULL
+                  CHECK (peran IN ('superadmin','dokter','admin', 'paramedis_groomer')),
   karyawan_id     SMALLINT REFERENCES karyawan(id),  -- dipakai untuk menghitung fee reservasi
   aktif           BOOLEAN NOT NULL DEFAULT TRUE,
   dibuat_pada     TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -256,6 +266,15 @@ CREATE TABLE rekam_medis (
   tanggal         DATE        NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date),
   diagnosa        TEXT        NOT NULL CHECK (char_length(diagnosa) BETWEEN 1 AND 2000),
   perawatan       TEXT        NOT NULL CHECK (char_length(perawatan) BETWEEN 1 AND 2000),
+  keluhan         TEXT        CHECK (char_length(keluhan) <= 2000),
+  pemeriksaan     TEXT        CHECK (char_length(pemeriksaan) <= 2000),
+  berat_kg        NUMERIC(5,2) CHECK (berat_kg > 0),
+  suhu_c          NUMERIC(4,1) CHECK (suhu_c BETWEEN 30 AND 45),
+  status          VARCHAR(20) NOT NULL DEFAULT 'Selesai'
+                  CHECK (status IN ('Selesai','Kontrol Ulang','Rawat Inap')),
+  kategori        VARCHAR(30) CHECK (kategori IN ('Pemeriksaan Umum','Vaksinasi','Tindakan / Bedah')),
+  kontrol_berikutnya DATE,
+  CONSTRAINT rekam_medis_kontrol_check CHECK (kontrol_berikutnya >= tanggal),
   final           BOOLEAN     NOT NULL DEFAULT FALSE,           -- kunci: final tidak bisa diubah
   difinalkan_pada TIMESTAMPTZ,
   difinalkan_oleh BIGINT      REFERENCES pengguna(id),
@@ -285,6 +304,24 @@ CREATE TABLE rating_gmaps (
   periode     DATE     NOT NULL CHECK (EXTRACT(DAY FROM periode) = 1),
   jumlah      INTEGER  NOT NULL DEFAULT 0 CHECK (jumlah >= 0),
   PRIMARY KEY (karyawan_id, periode)
+);
+
+CREATE TABLE gaji_penyesuaian (
+  karyawan_id      SMALLINT NOT NULL REFERENCES karyawan(id),
+  periode          DATE     NOT NULL CHECK (EXTRACT(DAY FROM periode) = 1),
+  jam_lembur       NUMERIC(6,1) CHECK (jam_lembur >= 0),   -- NULL = dari tabel lembur
+  jumlah_reservasi INTEGER  CHECK (jumlah_reservasi >= 0),
+  jumlah_rating    INTEGER  CHECK (jumlah_rating >= 0),     -- NULL = dari tabel rating_gmaps
+  bonus            BIGINT   NOT NULL DEFAULT 0 CHECK (bonus >= 0),
+  potongan         BIGINT   NOT NULL DEFAULT 0 CHECK (potongan >= 0),
+  catatan          VARCHAR(200) NOT NULL DEFAULT '',
+  PRIMARY KEY (karyawan_id, periode)
+);
+
+CREATE TABLE gaji_periode (
+  periode           DATE   PRIMARY KEY CHECK (EXTRACT(DAY FROM periode) = 1),
+  laba_bersih       BIGINT NOT NULL DEFAULT 0 CHECK (laba_bersih >= 0),
+  dana_pengembangan BIGINT NOT NULL DEFAULT 0 CHECK (dana_pengembangan >= 0)
 );
 
 -- Snapshot gaji dan pendapatan per bulan setelah difinalisasi

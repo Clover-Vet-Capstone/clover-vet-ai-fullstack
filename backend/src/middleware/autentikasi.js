@@ -1,8 +1,13 @@
 import jwt from 'jsonwebtoken';
 import { galat, GalatAplikasi } from '../utils/galat.js';
+import { pool } from '../db/pool.js';
 
-// Memeriksa header "Authorization: Bearer <token>"
-export function verifikasiToken(req, res, next) {
+async function akunAktif(id) {
+  const { rows } = await pool.query('SELECT 1 FROM pengguna WHERE id = $1 AND aktif', [id]);
+  return rows.length > 0;
+}
+
+export const buatVerifikasiToken = (cekAktif) => async (req, res, next) => {
   const rahasia = process.env.JWT_RAHASIA;
   if (!rahasia) {
     return next(new GalatAplikasi(500, 'KESALAHAN_SERVER', 'JWT_RAHASIA belum dikonfigurasi di server'));
@@ -17,11 +22,18 @@ export function verifikasiToken(req, res, next) {
       peran: isi.peran,
       karyawan_id: isi.karyawan_id ?? null,
     };
-    return next();
   } catch {
     return next(galat.tokenTidakValid());
   }
-}
+  try {
+    if (!(await cekAktif(req.pengguna.id))) return next(galat.tokenTidakValid());
+  } catch (err) {
+    return next(err);
+  }
+  return next();
+};
+
+export const verifikasiToken = buatVerifikasiToken(akunAktif);
 
 // Contoh pemakaian: wajibPeran('superadmin') hanya meloloskan superadmin
 export const wajibPeran = (...peranDiizinkan) => (req, res, next) =>

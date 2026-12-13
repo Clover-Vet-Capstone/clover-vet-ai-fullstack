@@ -3,7 +3,7 @@ import { verifikasiToken, wajibPeran } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { validasiBuatKaryawan, validasiUbahKaryawan } from '../validasi/inputKaryawan.js';
-import { detailKaryawan, buatKaryawan, ubahKaryawan, ringkasanKaryawan } from '../services/karyawan.js';
+import { detailKaryawan, buatKaryawan, ubahKaryawan, ringkasanKaryawan, daftarKaryawanLengkap } from '../services/karyawan.js';
 
 const router = Router();
 
@@ -27,6 +27,10 @@ router.post('/karyawan', hanyaSuperadmin, bungkusAsync(async (req, res) => {
 // Ringkasan karyawan (tanpa gaji): hanya superadmin
 router.get('/karyawan/ringkasan', hanyaSuperadmin, bungkusAsync(async (req, res) => {
   res.json(await ringkasanKaryawan(req.query.bulan || undefined));
+}));
+
+router.get('/karyawan/lengkap', hanyaSuperadmin, bungkusAsync(async (req, res) => {
+  res.json(await daftarKaryawanLengkap());
 }));
 
 router.get('/karyawan/:id', hanyaSuperadmin, bungkusAsync(async (req, res) => {

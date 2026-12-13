@@ -1,82 +1,82 @@
 import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
-import { hitungGaji } from './hitungGaji.js';
-import {
-  ambilJamLembur,
-  ambilJumlahGroomingCukur,
-  ambilOmzetRawatInap,
-  ambilJumlahReservasi,
-  ambilJumlahRatingGmaps,
-  ambilOmzetDokter,
-  ambilRingkasanKasus,
-  ambilDetailKasus,
-} from './dataGaji.js';
+import { hitungLaporan, infoPeriode } from './hitungGaji.js';
 import { daftarLembur } from './inputGaji.js';
 
-// Mengubah daftar baris menjadi peta id -> baris, supaya gampang dicari per karyawan
-const petaById = (baris) => new Map(baris.map((b) => [b.id, b]));
+const WIB = (kolom) => `(${kolom} AT TIME ZONE 'Asia/Jakarta')::date`;
 
-// Gaji semua karyawan aktif untuk satu bulan ('YYYY-MM').
-// komisi_bonus = semua yang di atas gaji pokok (fee + lembur), jadi
-// gaji_pokok + komisi_bonus = total.
-export async function hitungGajiBulanan(bulan) {
-  const [lembur, groomingCukur, rawatInap, reservasi, rating, dokter, kasus] = await Promise.all([
-    ambilJamLembur(bulan),
-    ambilJumlahGroomingCukur(bulan),
-    ambilOmzetRawatInap(bulan),
-    ambilJumlahReservasi(bulan),
-    ambilJumlahRatingGmaps(bulan),
-    ambilOmzetDokter(bulan),
-    ambilRingkasanKasus(bulan),
-  ]);
-
-  const mGroomingCukur = petaById(groomingCukur);
-  const mRawatInap = petaById(rawatInap);
-  const mReservasi = petaById(reservasi);
-  const mRating = petaById(rating);
-  const mDokter = petaById(dokter);
-  const mKasus = petaById(kasus);
-
-  // `lembur` jadi dasar daftar karyawan: isinya id, nama, jabatan, gaji pokok, dan jam lembur
-  return lembur.map((k) => {
-    const rincian = hitungGaji(
-      { jabatan: k.jabatan, gaji_pokok: k.gaji_pokok },
-      {
-        jamLembur: k.jam_lembur,
-        jumlahGrooming: mGroomingCukur.get(k.id)?.jumlah_grooming,
-        jumlahCukur: mGroomingCukur.get(k.id)?.jumlah_cukur,
-        omzetRawatInap: mRawatInap.get(k.id)?.omzet_rawat_inap,
-        jumlahReservasi: mReservasi.get(k.id)?.jumlah_reservasi,
-        jumlahRatingGmaps: mRating.get(k.id)?.jumlah_rating_gmaps,
-        omzetDokter: mDokter.get(k.id)?.omzet_dokter,
-        omzetDikurangi: mDokter.get(k.id)?.omzet_dikurangi,
-        omzetOperasi: mDokter.get(k.id)?.omzet_operasi,
-      },
-    );
-    return {
-      karyawan_id: k.id,
-      nama: k.nama,
-      jabatan: k.jabatan,
-      jam_lembur: k.jam_lembur,
-      total_kasus: mKasus.get(k.id)?.total_kasus ?? 0,
-      total_omzet: mKasus.get(k.id)?.total_omzet ?? 0,
-      ...rincian,
-      komisi_bonus: rincian.total - rincian.gaji_pokok,
-    };
-  });
+// Tagihan yang punya pembayaran di periode ini, beserta SELURUH riwayat bayarnya (perlu untuk alokasi)
+async function ambilTagihan({ awal, akhir }) {
+  const { rows } = await pool.query(
+    `SELECT t.no_tagihan, t.dokter_id, h.nama_hewan AS pasien,
+            (SELECT json_agg(json_build_object(
+                      'nama', i.nama_item, 'kategori', i.kategori, 'qty', i.jumlah,
+                      'gelombang', i.gelombang, 'subtotal', i.jumlah * i.harga_satuan - i.diskon) ORDER BY i.id)
+               FROM tagihan_item i WHERE i.no_tagihan = t.no_tagihan) AS items,
+            (SELECT json_agg(json_build_object(
+                      'jumlah', b.jumlah, 'pajak', b.pajak, 'tanggal', ${WIB('b.dibayar_pada')}::text)
+                    ORDER BY b.dibayar_pada, b.id)
+               FROM pembayaran b WHERE b.no_tagihan = t.no_tagihan) AS riwayat_bayar
+       FROM tagihan t JOIN hewan h ON h.id = t.hewan_id
+      WHERE EXISTS (SELECT 1 FROM pembayaran b WHERE b.no_tagihan = t.no_tagihan
+                      AND ${WIB('b.dibayar_pada')} BETWEEN $1 AND $2)
+      ORDER BY t.no_tagihan`,
+    [awal, akhir],
+  );
+  return rows.map((t) => ({ ...t, items: t.items ?? [] }));
 }
 
-// Detail satu karyawan: rincian gaji, daftar lembur, dan daftar kasus (satu baris per tagihan)
-export async function detailGaji(karyawanId, bulan) {
-  const semua = await hitungGajiBulanan(bulan); // sekaligus memeriksa format bulan
-  const ringkasan = semua.find((k) => k.karyawan_id === karyawanId);
-  if (!ringkasan) throw galat.tidakDitemukan('Karyawan tidak ditemukan atau tidak aktif');
+// Isian manual periode. jam_lembur dan jumlah_rating yang belum diisi (NULL) diambil dari
+// data /api/lembur dan /api/rating-gmaps.
+async function ambilPenyesuaian(periode) {
+  const { rows } = await pool.query(
+    `SELECT k.id,
+            COALESCE(p.jam_lembur, (SELECT SUM(l.jam) FROM lembur l
+                       WHERE l.karyawan_id = k.id AND l.tanggal BETWEEN $2 AND $3), 0)::float8 AS jam_lembur,
+            COALESCE(p.jumlah_reservasi, 0)::int AS jumlah_reservasi,
+            COALESCE(p.jumlah_rating, r.jumlah, 0)::int AS jumlah_rating,
+            COALESCE(p.bonus, 0)::float8 AS bonus,
+            COALESCE(p.potongan, 0)::float8 AS potongan,
+            COALESCE(p.catatan, '') AS catatan
+       FROM karyawan k
+       LEFT JOIN gaji_penyesuaian p ON p.karyawan_id = k.id AND p.periode = $1
+       LEFT JOIN rating_gmaps r ON r.karyawan_id = k.id AND r.periode = $1`,
+    [`${periode.bulan}-01`, periode.awal, periode.akhir],
+  );
+  return new Map(rows.map(({ id, ...isi }) => [id, isi]));
+}
 
-  const { rows } = await pool.query('SELECT dokter_id FROM karyawan WHERE id = $1', [karyawanId]);
-  const [kasus, lembur] = await Promise.all([
-    ambilDetailKasus(karyawanId, ringkasan.jabatan, rows[0].dokter_id, bulan),
-    daftarLembur({ bulan, karyawan_id: karyawanId }),
+async function ambilPengaturan(periode) {
+  const { rows } = await pool.query(
+    'SELECT laba_bersih::float8 AS laba_bersih, dana_pengembangan::float8 AS dana_pengembangan FROM gaji_periode WHERE periode = $1',
+    [`${periode.bulan}-01`],
+  );
+  return rows[0] ?? { laba_bersih: 0, dana_pengembangan: 0 };
+}
+
+export function periodeAtauGalat(bulan) {
+  if (typeof bulan !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(bulan)) {
+    throw galat.dataTidakValid([{ field: 'bulan', pesan: 'Format bulan harus YYYY-MM' }]);
+  }
+  return infoPeriode(bulan);
+}
+
+// Laporan gaji satu periode: semua karyawan yang bekerja di periode itu
+export async function hitungGajiBulanan(bulan) {
+  const periode = periodeAtauGalat(bulan);
+  const [karyawan, tagihan, penyesuaian, pengaturan] = await Promise.all([
+    pool.query(
+      `SELECT id::int AS id, nama, jabatan, dokter_id, peran_tambahan, fee,
+              gaji_pokok::float8 AS gaji_pokok, uang_mesh::float8 AS uang_mesh,
+              lembur_per_jam::float8 AS lembur_per_jam
+         FROM karyawan
+        WHERE tanggal_masuk <= $2 AND (tanggal_keluar IS NULL OR tanggal_keluar >= $1)
+        ORDER BY nama`,
+      [periode.awal, periode.akhir],
+    ),
+    ambilTagihan(periode),
+    ambilPenyesuaian(periode),
+    ambilPengaturan(periode),
   ]);
-
-  return { bulan, ...ringkasan, daftar_lembur: lembur.data, kasus };
+  return hitungLaporan({ periode, pengaturan, karyawan: karyawan.rows, tagihan, penyesuaian });
 }
