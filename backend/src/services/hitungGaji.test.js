@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hitungLaporan, infoPeriode } from './hitungGaji.js';
+import { hitungLaporan, infoPeriode, tarifLembur } from './hitungGaji.js';
 
 const orang = (id, jabatan, lain = {}) => ({
   id, nama: `K${id}`, jabatan, dokter_id: null, gaji_pokok: 1000000, uang_mesh: 0,
@@ -33,4 +33,69 @@ test('manajemen dan dividen investor', () => {
   );
   assert.equal(k.tanggal15.find((x) => x.label === 'Fee Manajemen').jumlah, 500000);
   assert.equal(k.tanggal1.find((x) => x.label === 'Dividen Investor').jumlah, 5400000);
+});
+
+// ---------- Perbaikan hasil review gaji ----------
+const tagihanGrooming = (item) => ({
+  no_tagihan: 'INV-1', dokter_id: null, pasien: 'Mochi',
+  items: [item],
+  riwayat_bayar: [{ jumlah: item.subtotal, pajak: 0, tanggal: '2026-11-10' }],
+});
+
+test('fee tindakan dan operasi bawaan 5% dan 10%', () => {
+  const tagihan = [{
+    no_tagihan: 'INV-1', dokter_id: 7, pasien: 'Mochi',
+    items: [
+      { nama: 'Pemeriksaan', kategori: 'Tindakan', qty: 1, gelombang: 1, subtotal: 200000, karyawan_id: null },
+      { nama: 'Operasi', kategori: 'Operasi', qty: 1, gelombang: 1, subtotal: 1000000, karyawan_id: null },
+    ],
+    riwayat_bayar: [{ jumlah: 1200000, pajak: 0, tanggal: '2026-11-10' }],
+  }];
+  const { karyawan: [k] } = hitung([orang(1, 'dokter', { dokter_id: 7 })], { tagihan });
+  assert.equal(k.tanggal15.find((x) => x.label === 'Fee Tindakan').jumlah, 10000);
+  assert.equal(k.tanggal15.find((x) => x.label === 'Fee Operasi').jumlah, 100000);
+});
+
+test('tarif lembur kosong: paramedis 13000; dokter, groomer, frontliner gapok / 360', () => {
+  const tanpaTarif = { lembur_per_jam: 0, gaji_pokok: 3600000 };
+  assert.equal(tarifLembur({ ...tanpaTarif, peran: ['paramedis'] }), 13000);
+  assert.equal(tarifLembur({ ...tanpaTarif, peran: ['dokter'] }), 10000);
+  assert.equal(tarifLembur({ ...tanpaTarif, peran: ['groomer'] }), 10000);
+  assert.equal(tarifLembur({ ...tanpaTarif, peran: ['admin'] }), 10000);
+  assert.equal(tarifLembur({ ...tanpaTarif, peran: ['finance'] }), 0);
+  assert.equal(tarifLembur({ ...tanpaTarif, lembur_per_jam: 25000, peran: ['paramedis'] }), 25000);
+
+  const { karyawan: [k] } = hitung([orang(1, 'paramedis', { lembur_per_jam: 0 })], { isian: [[1, { jam_lembur: 2 }]] });
+  assert.equal(k.tanggal1.find((x) => x.label === 'Uang Lembur').jumlah, 26000);
+});
+
+test('fee grooming dan cukur per pelaksana, tidak dibagi rata', () => {
+  const tagihan = [
+    tagihanGrooming({ nama: 'Grooming', kategori: 'Grooming', qty: 3, gelombang: 1, subtotal: 300000, karyawan_id: 1 }),
+    { ...tagihanGrooming({ nama: 'Grooming', kategori: 'Grooming', qty: 1, gelombang: 1, subtotal: 100000, karyawan_id: 2 }), no_tagihan: 'INV-2' },
+    { ...tagihanGrooming({ nama: 'Cukur', kategori: 'Cukur', qty: 2, gelombang: 1, subtotal: 100000, karyawan_id: 2 }), no_tagihan: 'INV-3' },
+    { ...tagihanGrooming({ nama: 'Grooming', kategori: 'Grooming', qty: 4, gelombang: 1, subtotal: 400000, karyawan_id: null }), no_tagihan: 'INV-4' },
+  ];
+  const hasil = hitung([orang(1, 'groomer'), orang(2, 'groomer')], { tagihan });
+  const [a, b] = hasil.karyawan;
+  assert.equal(a.tanggal15.find((x) => x.label === 'Fee Grooming').jumlah, 3 * 5000);
+  assert.equal(a.tanggal15.find((x) => x.label === 'Fee Cukur').jumlah, 0);
+  assert.equal(b.tanggal15.find((x) => x.label === 'Fee Grooming').jumlah, 1 * 5000);
+  assert.equal(b.tanggal15.find((x) => x.label === 'Fee Cukur').jumlah, 2 * 7500);
+  assert.deepEqual(hasil.ringkasan.tanpa_pelaksana, { grooming: 4, cukur: 0 });
+});
+
+test('finance: gaji pokok saja dan masuk total; khusus tidak masuk total', () => {
+  const hasil = hitung([
+    orang(1, 'finance_marketing', { gaji_pokok: 4000000 }),
+    orang(2, 'lainnya', { gaji_pokok: 5000000, peran_tambahan: ['khusus'], fee: { khusus_nominal: 1000000 } }),
+  ]);
+  const [finance, khusus] = hasil.karyawan;
+  assert.deepEqual(finance.peran, ['finance']);
+  assert.equal(finance.tanggal15.length, 0);
+  assert.equal(finance.total, 4000000);
+  assert.equal(finance.tidak_masuk_laporan, false);
+  assert.equal(khusus.tidak_masuk_laporan, true);
+  assert.equal(hasil.ringkasan.total_gaji, 4000000);
+  assert.equal(hasil.ringkasan.total_khusus, 6000000);
 });

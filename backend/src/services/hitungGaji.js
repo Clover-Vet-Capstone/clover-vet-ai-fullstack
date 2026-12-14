@@ -1,5 +1,8 @@
 // Perhitungan gaji, mengikuti admin/src/services/gajiService.js. Fungsi murni (tanpa database).
-import { KATEGORI_TANPA_FEE, KATEGORI_FEE, FEE_BAWAAN, PERAN_JABATAN } from '../config/skemaGaji.js';
+import {
+  KATEGORI_TANPA_FEE, KATEGORI_FEE, FEE_BAWAAN, PERAN_JABATAN,
+  TARIF_LEMBUR_PARAMEDIS, PEMBAGI_LEMBUR_GAPOK, PERAN_LEMBUR_DARI_GAPOK,
+} from '../config/skemaGaji.js';
 
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
@@ -26,6 +29,18 @@ export function infoPeriode(bulan) {
 
 export function semuaPeran(k) {
   return [...new Set([...(PERAN_JABATAN[k.jabatan] ?? []), ...(k.peran_tambahan ?? [])])];
+}
+
+// Tarif lembur per jam: tarif karyawan kalau sudah diisi, kalau kosong (0) pakai aturan bawaan peran.
+// k.peran = daftar peran (hasil semuaPeran). Peran lain tanpa tarif tetap Rp0.
+export function tarifLembur(k) {
+  const sendiri = Number(k.lembur_per_jam || 0);
+  if (sendiri > 0) return sendiri;
+  if (k.peran.includes('paramedis')) return TARIF_LEMBUR_PARAMEDIS;
+  if (PERAN_LEMBUR_DARI_GAPOK.some((peran) => k.peran.includes(peran))) {
+    return Math.round(Number(k.gaji_pokok || 0) / PEMBAGI_LEMBUR_GAPOK);
+  }
+  return 0;
 }
 
 function urutanKategori(kategori) {
@@ -62,7 +77,12 @@ export function alokasiPembayaran(tagihan) {
 
 function rekapPeriode(semuaTagihan, periode) {
   const dalam = (tgl) => tgl >= periode.awal && tgl <= periode.akhir;
-  const r = { omzetKategori: {}, omzetDokter: {}, rincianDokter: {}, grooming: 0, cukur: 0, pajak: 0, uangMasuk: 0 };
+  // grooming dan cukur dihitung per pelaksana (karyawan_id di item tagihan): { [karyawan_id]: jumlah ekor }
+  const r = {
+    omzetKategori: {}, omzetDokter: {}, rincianDokter: {},
+    grooming: {}, cukur: {}, groomingTanpaPelaksana: 0, cukurTanpaPelaksana: 0,
+    pajak: 0, uangMasuk: 0,
+  };
 
   for (const t of semuaTagihan) {
     for (const b of t.riwayat_bayar) {
@@ -82,9 +102,15 @@ function rekapPeriode(semuaTagihan, periode) {
           invoice_no: t.no_tagihan, pasien: t.pasien, kategori, item: a.item.nama, jumlah: a.jumlah, tanggal: a.tanggal,
         });
       }
-      // fee groomer per ekor dihitung saat item grooming/cukur sudah lunas
-      if (a.lunasItem && kategori === 'Grooming') r.grooming += a.item.qty;
-      if (a.lunasItem && kategori === 'Cukur') r.cukur += a.item.qty;
+      // fee groomer per ekor dihitung saat item grooming/cukur sudah lunas, untuk pelaksananya saja
+      if (a.lunasItem && (kategori === 'Grooming' || kategori === 'Cukur')) {
+        const [hitungan, tanpa] = kategori === 'Grooming'
+          ? [r.grooming, 'groomingTanpaPelaksana']
+          : [r.cukur, 'cukurTanpaPelaksana'];
+        const pelaksana = a.item.karyawan_id;
+        if (pelaksana == null) r[tanpa] += a.item.qty;
+        else hitungan[pelaksana] = (hitungan[pelaksana] ?? 0) + a.item.qty;
+      }
     }
   }
   return r;
@@ -96,7 +122,6 @@ export function hitungLaporan({ periode, pengaturan, karyawan, tagihan, penyesua
   const daftar = karyawan.map((k) => ({ ...k, peran: semuaPeran(k), fee: { ...FEE_BAWAAN, ...k.fee } }));
 
   const jumlahParamedis = daftar.filter((k) => k.peran.includes('paramedis')).length;
-  const jumlahGroomer = daftar.filter((k) => k.peran.includes('groomer')).length;
   const omzetRanap = rekap.omzetKategori['Rawat Inap'] ?? 0;
 
   // dividen investor = laba bersih - fee manajemen - dana pengembangan
@@ -118,7 +143,8 @@ export function hitungLaporan({ periode, pengaturan, karyawan, tagihan, penyesua
 
     if (k.uang_mesh) baris(t1, 'Uang Mesh', k.uang_mesh);
     if (p.jam_lembur > 0) {
-      baris(t1, 'Uang Lembur', Math.round(p.jam_lembur * k.lembur_per_jam), `${p.jam_lembur} jam × ${rp(k.lembur_per_jam)}`);
+      const tarif = tarifLembur(k);
+      baris(t1, 'Uang Lembur', Math.round(p.jam_lembur * tarif), `${p.jam_lembur} jam × ${rp(tarif)}`);
     }
     if (punya('investor')) {
       baris(t1, 'Dividen Investor', persen(sisaDividen, fee.investasi_persen), `${fee.investasi_persen}% × ${rp(sisaDividen)}`);
@@ -136,10 +162,10 @@ export function hitungLaporan({ periode, pengaturan, karyawan, tagihan, penyesua
         `${fee.ranap_persen}% × omzet rawat inap ${rp(omzetRanap)} ÷ ${jumlahParamedis} paramedis`);
     }
     if (punya('groomer')) {
-      const bagi = jumlahGroomer || 1;
-      const ket = bagi > 1 ? ` ÷ ${bagi} groomer` : '';
-      baris(t15, 'Fee Grooming', Math.round((rekap.grooming * fee.grooming) / bagi), `${rekap.grooming} ekor × ${rp(fee.grooming)}${ket}`);
-      baris(t15, 'Fee Cukur', Math.round((rekap.cukur * fee.cukur) / bagi), `${rekap.cukur} ekor × ${rp(fee.cukur)}${ket}`);
+      const ekorGrooming = rekap.grooming[k.id] ?? 0;
+      const ekorCukur = rekap.cukur[k.id] ?? 0;
+      baris(t15, 'Fee Grooming', Math.round(ekorGrooming * fee.grooming), `${ekorGrooming} ekor × ${rp(fee.grooming)}`);
+      baris(t15, 'Fee Cukur', Math.round(ekorCukur * fee.cukur), `${ekorCukur} ekor × ${rp(fee.cukur)}`);
     }
     if (punya('admin')) {
       baris(t15, 'Fee Reservasi', p.jumlah_reservasi * fee.reservasi, `${p.jumlah_reservasi} reservasi × ${rp(fee.reservasi)}`);
@@ -157,6 +183,8 @@ export function hitungLaporan({ periode, pengaturan, karyawan, tagihan, penyesua
       karyawan_id: k.id,
       nama: k.nama,
       jabatan: k.jabatan,
+      email: k.email ?? null,
+      tanggal_masuk: k.tanggal_masuk ?? null,
       peran: k.peran,
       penyesuaian: p,
       tanggal1: t1,
@@ -183,6 +211,8 @@ export function hitungLaporan({ periode, pengaturan, karyawan, tagihan, penyesua
       uang_masuk: rekap.uangMasuk,
       pajak: rekap.pajak,
       omzet_kategori: rekap.omzetKategori,
+      // ekor grooming/cukur yang itemnya tidak punya pelaksana (tidak dihitung ke siapa pun)
+      tanpa_pelaksana: { grooming: rekap.groomingTanpaPelaksana, cukur: rekap.cukurTanpaPelaksana },
       jumlah_karyawan: hasil.length,
     },
     karyawan: hasil,

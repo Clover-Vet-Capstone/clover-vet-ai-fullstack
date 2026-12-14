@@ -73,5 +73,6 @@ export async function slipSaya(karyawanId, bulan) {
   const slip = await slipGaji(karyawanId, bulan);
   // pengaturan memuat laba bersih, jadi tidak dikirim ke karyawan biasa
   const { pengaturan, ...aman } = slip;
-  return aman;
+  const { final, difinalkan_pada, difinalkan_oleh } = pengaturan;
+  return { ...aman, pengaturan: { final, difinalkan_pada, difinalkan_oleh } };
 }
