@@ -4,7 +4,7 @@ import {
     getLaporanGaji, simpanPenyesuaian, simpanPengaturanPeriode, finalisasiPeriode, periodeSekarang,
     PERAN, NAMA_BULAN,
 } from '../services/gajiService'
-import { semuaPeran, punyaPeran } from '../services/karyawanService'
+import { semuaPeran, punyaPeran, hanyaGapok } from '../services/karyawanService'
 import { getPenggunaAktif } from '../services/authService'
 import { formatRupiah, formatTanggal, formatTanggalJam } from '../utils/format'
 import { downloadSlipGajiPdf } from '../utils/slipGajiPdf'
@@ -229,7 +229,7 @@ function LaporanGaji() {
                 </div>
 
                 <p className="catatan-sementara">
-                    Gaji Finance / Digital Marketing tidak dihitung di Total Gaji
+                    Gaji Karyawan Khusus tidak dihitung di Total Gaji
                     {ringkasan.total_khusus > 0 && ` (${formatRupiah(ringkasan.total_khusus)})`}.
                     Fee dihitung dari uang yang benar-benar masuk di periode ini, sesuai urutan prioritas pembayaran.
                 </p>
@@ -409,11 +409,13 @@ function DetailGaji({ karyawan, periode, pengaturan, onClose, onSimpan }) {
                     <h3 className="judul-bagian">Isian Manual Periode Ini</h3>
                     {final && <p className="info-bagian"><FiLock /> Periode sudah final, isian tidak bisa diubah.</p>}
                     <div className="form-row">
-                        <label>
-                            Jam Lembur
-                            <input type="number" min="0" step="0.5" disabled={final}
-                                value={data.jam_lembur} onChange={(e) => ubah('jam_lembur', e.target.value)} placeholder="0" />
-                        </label>
+                        {!hanyaGapok(karyawan) && (
+                            <label>
+                                Jam Lembur
+                                <input type="number" min="0" step="0.5" disabled={final}
+                                    value={data.jam_lembur} onChange={(e) => ubah('jam_lembur', e.target.value)} placeholder="0" />
+                            </label>
+                        )}
                         {isAdmin && (
                             <>
                                 <label>

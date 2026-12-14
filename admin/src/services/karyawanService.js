@@ -4,7 +4,8 @@ export const PERAN = {
     paramedis: 'Paramedis',
     groomer: 'Groomer',
     admin: 'Admin / Frontliner',
-    khusus: 'Finance / Digital Marketing',
+    finance: 'Finance / Digital Marketing',
+    khusus: 'Karyawan Khusus',
     manajemen: 'Manajemen',
     investor: 'Investor',
 }
@@ -51,8 +52,8 @@ export const FIELD_FEE = {
 }
 
 export const FEE_BAWAAN = {
-    tindakan_persen: 0,
-    operasi_persen: 0,
+    tindakan_persen: 5,
+    operasi_persen: 10,
     ranap_persen: 5,
     grooming: 5000,
     cukur: 7500,
@@ -75,9 +76,35 @@ export function karyawanKhusus(karyawan) {
     return punyaPeran(karyawan, 'khusus')
 }
 
+// Finance / Digital Marketing tanpa rangkap peran hanya dapat gaji pokok
+export function hanyaGapok(karyawan) {
+    return semuaPeran(karyawan).every((p) => p === 'finance')
+}
+
+// Uang lembur. Kalau Super Admin mengisi tarif sendiri, itu yang dipakai.
+// Kalau kosong: paramedis Rp13.000/jam; dokter, groomer, frontliner gapok / (30 hari x 12 jam).
+export const TARIF_LEMBUR_PARAMEDIS = 13000
+export const PEMBAGI_JAM_LEMBUR = 30 * 12
+
+export function hitungLembur(karyawan, jam) {
+    const j = Number(jam || 0)
+    const khusus = Number(karyawan.lembur_per_jam || 0)
+    const gapok = Number(karyawan.gaji_pokok || 0)
+    if (khusus > 0) {
+        return { jumlah: Math.round(j * khusus), rumus: `${j} jam × Rp ${khusus.toLocaleString('id-ID')}` }
+    }
+    if (punyaPeran(karyawan, 'paramedis')) {
+        return { jumlah: Math.round(j * TARIF_LEMBUR_PARAMEDIS), rumus: `${j} jam × Rp ${TARIF_LEMBUR_PARAMEDIS.toLocaleString('id-ID')}` }
+    }
+    if (['dokter', 'groomer', 'admin'].some((p) => punyaPeran(karyawan, p))) {
+        return { jumlah: Math.round(gapok * j / PEMBAGI_JAM_LEMBUR), rumus: `${j} jam × gaji pokok ÷ ${PEMBAGI_JAM_LEMBUR}` }
+    }
+    return { jumlah: 0, rumus: `${j} jam, tarif lembur belum diisi` }
+}
+
 export function aksesBawaan(peran) {
     if (peran === 'dokter') return 'dokter'
-    if (peran === 'admin' || peran === 'khusus') return 'admin'
+    if (peran === 'admin' || peran === 'finance' || peran === 'khusus') return 'admin'
     return 'paramedis_groomer'
 }
 
@@ -87,46 +114,46 @@ let karyawanList = [
         id: 'K1', nama: 'drh. Indra Permana', peran: 'dokter', peran_tambahan: ['manajemen', 'investor'],
         hak_akses: 'super_admin', email: 'indra@clovervet.id', no_hp: '081234500001',
         tanggal_masuk: '2023-01-02', tanggal_keluar: null, aktif: true,
-        gaji_pokok: 5000000, uang_mesh: 500000, lembur_per_jam: 50000,
-        fee: { ...FEE_BAWAAN, tindakan_persen: 10, operasi_persen: 15, investasi_persen: 60 },
+        gaji_pokok: 5000000, uang_mesh: 500000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN, investasi_persen: 60 },
     },
     {
         id: 'K2', nama: 'drh. Syaiful Islam Tzar M. Yahya', peran: 'dokter', peran_tambahan: [],
         hak_akses: 'dokter', email: 'syaiful@clovervet.id', no_hp: '081234500002',
         tanggal_masuk: '2024-03-01', tanggal_keluar: null, aktif: true,
-        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 40000,
-        fee: { ...FEE_BAWAAN, tindakan_persen: 10, operasi_persen: 15 },
+        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
     },
     {
         id: 'K3', nama: 'Rina Paramedis', peran: 'paramedis', peran_tambahan: [],
         hak_akses: 'paramedis_groomer', email: 'rina@clovervet.id', no_hp: '081234500003',
         tanggal_masuk: '2024-06-10', tanggal_keluar: null, aktif: true,
-        gaji_pokok: 2800000, uang_mesh: 300000, lembur_per_jam: 20000,
+        gaji_pokok: 2800000, uang_mesh: 300000, lembur_per_jam: 0,
         fee: { ...FEE_BAWAAN },
     },
     {
         id: 'K4', nama: 'Bagas Groomer', peran: 'groomer', peran_tambahan: [],
         hak_akses: 'paramedis_groomer', email: 'bagas@clovervet.id', no_hp: '081234500004',
         tanggal_masuk: '2025-02-03', tanggal_keluar: null, aktif: true,
-        gaji_pokok: 2500000, uang_mesh: 300000, lembur_per_jam: 20000,
+        gaji_pokok: 2500000, uang_mesh: 300000, lembur_per_jam: 0,
         fee: { ...FEE_BAWAAN },
     },
     {
         id: 'K5', nama: 'Salsa Admin', peran: 'admin', peran_tambahan: [],
         hak_akses: 'admin', email: 'salsa@clovervet.id', no_hp: '081234500005',
         tanggal_masuk: '2025-07-01', tanggal_keluar: null, aktif: true,
-        gaji_pokok: 2300000, uang_mesh: 300000, lembur_per_jam: 20000,
+        gaji_pokok: 2300000, uang_mesh: 300000, lembur_per_jam: 0,
         fee: { ...FEE_BAWAAN },
     },
     {
         id: 'K6', nama: 'drh. Maya Lestari', peran: 'dokter', peran_tambahan: [],
         hak_akses: 'dokter', email: 'maya@clovervet.id', no_hp: '081234500006',
         tanggal_masuk: '2024-01-15', tanggal_keluar: '2026-10-31', aktif: false,
-        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 40000,
-        fee: { ...FEE_BAWAAN, tindakan_persen: 10, operasi_persen: 15 },
+        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
     },
     {
-        id: 'K7', nama: 'Dimas Finance', peran: 'khusus', peran_tambahan: [],
+        id: 'K7', nama: 'Dimas Finance', peran: 'finance', peran_tambahan: [],
         hak_akses: 'admin', email: 'dimas@clovervet.id', no_hp: '081234500007',
         tanggal_masuk: '2025-09-01', tanggal_keluar: null, aktif: true,
         gaji_pokok: 3000000, uang_mesh: 0, lembur_per_jam: 0,
@@ -177,6 +204,14 @@ function rapikan(data) {
 
 export function getSemuaKaryawan() {
     return respon(karyawanList)
+}
+
+export function getGroomerAktif() {
+    return respon(
+        karyawanList
+            .filter((k) => punyaPeran(k, 'groomer') && k.aktif)
+            .map((k) => ({ id: k.id, nama: k.nama }))
+    )
 }
 
 export function getDokterAktif() {
