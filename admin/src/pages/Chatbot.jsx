@@ -15,17 +15,44 @@ const FILTER = [
 const JEDA_REFRESH_MS = 2000
 
 function jam(waktu) {
-    return new Date(waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+    if (!waktu) return ''
+
+    const tanggalWaktu = new Date(waktu)
+    if (Number.isNaN(tanggalWaktu.getTime())) return ''
+
+    return tanggalWaktu.toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+    })
 }
 
 function tanggal(waktu) {
-    return new Date(waktu).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+    if (!waktu) return ''
+
+    const tanggalWaktu = new Date(waktu)
+    if (Number.isNaN(tanggalWaktu.getTime())) return ''
+
+    return tanggalWaktu.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+    })
 }
 
 function waktuSingkat(waktu) {
+    if (!waktu) return ''
+
     const d = new Date(waktu)
+    if (Number.isNaN(d.getTime())) return ''
+
     const hariIni = new Date().toDateString() === d.toDateString()
-    return hariIni ? jam(waktu) : d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })
+
+    return hariIni
+        ? jam(waktu)
+        : d.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+        })
 }
 
 function namaTampil(p) {
@@ -40,31 +67,49 @@ function Chatbot() {
     const [aktifId, setAktifId] = useState(null)
     const [percakapan, setPercakapan] = useState(null)
     const [galatMuat, setGalatMuat] = useState('')
+
     const aktifRef = useRef(null)
 
     function muatList() {
-        return getPercakapanList().then((data) => {
-            setList(data)
-            setGalatMuat('')
-        }).catch((error) => {
-            setGalatMuat(error.message)
-        }).finally(() => {
-            setLoading(false)
-        })
+        return getPercakapanList()
+            .then((data) => {
+                setList(Array.isArray(data) ? data : [])
+                setGalatMuat('')
+            })
+            .catch((error) => {
+                setGalatMuat(error.message || 'Gagal memuat daftar percakapan')
+            })
+            .finally(() => {
+                setLoading(false)
+            })
     }
 
     useEffect(() => {
         muatList()
+
         let sedangMuat = false
 
         const timer = setInterval(async () => {
             if (document.hidden || sedangMuat) return
+
             sedangMuat = true
+
             try {
+                const id = aktifRef.current
+
                 await muatList()
-                if (aktifRef.current) setPercakapan(await getPercakapan(aktifRef.current))
+
+                if (id) {
+                    const data = await getPercakapan(id)
+
+                    if (aktifRef.current === id) {
+                        setPercakapan(data)
+                    }
+                }
             } catch (error) {
-                setGalatMuat(error.message)
+                if (aktifRef.current) {
+                    setGalatMuat(error.message || 'Gagal memperbarui percakapan')
+                }
             } finally {
                 sedangMuat = false
             }
@@ -76,41 +121,82 @@ function Chatbot() {
     async function bukaPercakapan(id) {
         setAktifId(id)
         aktifRef.current = id
+        setPercakapan(null)
+        setGalatMuat('')
+
         try {
-            setPercakapan(await getPercakapan(id))
+            const data = await getPercakapan(id)
+
+            if (aktifRef.current === id) {
+                setPercakapan(data)
+            }
+
             muatList()
         } catch (error) {
-            setGalatMuat(error.message)
+            if (aktifRef.current === id) {
+                setGalatMuat(error.message || 'Gagal membuka percakapan')
+            }
         }
     }
 
+    function kembaliKeDaftar() {
+        setAktifId(null)
+        aktifRef.current = null
+        setPercakapan(null)
+        setGalatMuat('')
+    }
+
     async function handleKirim(teks) {
-        const data = await kirimBalasanAdmin(percakapan.id, teks)
-        setPercakapan(data)
+        const id = percakapan?.id
+
+        if (!id) {
+            throw new Error('Percakapan tidak ditemukan')
+        }
+
+        const data = await kirimBalasanAdmin(id, teks)
+
+        if (aktifRef.current === id) {
+            setPercakapan(data)
+        }
+
         muatList()
     }
 
     async function handleToggleAI(aiAktif) {
+        const id = percakapan?.id
+
+        if (!id) return
+
         try {
-            const data = await ubahPenanganan(percakapan.id, !aiAktif)
-            setPercakapan(data)
+            const data = await ubahPenanganan(id, !aiAktif)
+
+            if (aktifRef.current === id) {
+                setPercakapan(data)
+            }
+
             muatList()
         } catch (error) {
-            setGalatMuat(error.message)
+            if (aktifRef.current === id) {
+                setGalatMuat(error.message || 'Gagal mengubah status AI')
+            }
         }
     }
 
     const jumlahPerluAdmin = list.filter((p) => p.handover).length
+
     const listTampil = list.filter((p) => {
         const kata = keyword.toLowerCase()
+
         const cocokKata =
             (p.nama || '').toLowerCase().includes(kata) ||
-            p.no_hp.includes(kata) ||
-            p.pesan_terakhir.teks.toLowerCase().includes(kata)
+            (p.no_hp || '').includes(kata) ||
+            (p.pesan_terakhir?.teks || '').toLowerCase().includes(kata)
+
         const cocokFilter =
             filter === 'semua' ||
             (filter === 'admin' && p.handover) ||
             (filter === 'ai' && !p.handover)
+
         return cocokKata && cocokFilter
     })
 
@@ -119,11 +205,16 @@ function Chatbot() {
             <div className="chatbot-header">
                 <div>
                     <h1>Chatbot</h1>
-                    <p>Pantau percakapan WhatsApp dan balas pelanggan yang perlu dibantu admin</p>
+                    <p>
+                        Pantau percakapan WhatsApp dan balas pelanggan
+                        yang perlu dibantu admin
+                    </p>
                 </div>
             </div>
 
-            {galatMuat && <p className="chat-galat">{galatMuat}</p>}
+            {galatMuat && (
+                <p className="chat-galat">{galatMuat}</p>
+            )}
 
             <div className={`chat-wrap ${aktifId ? 'ada-aktif' : ''}`}>
                 <aside className="chat-sidebar">
@@ -136,6 +227,7 @@ function Chatbot() {
                             onChange={(e) => setKeyword(e.target.value)}
                         />
                     </div>
+
                     <div className="chat-filter">
                         {FILTER.map((f) => (
                             <button
@@ -144,62 +236,115 @@ function Chatbot() {
                                 onClick={() => setFilter(f.value)}
                             >
                                 {f.label}
+
                                 {f.value === 'admin' && jumlahPerluAdmin > 0 && (
-                                    <span className="filter-jumlah">{jumlahPerluAdmin}</span>
+                                    <span className="filter-jumlah">
+                                        {jumlahPerluAdmin}
+                                    </span>
                                 )}
                             </button>
                         ))}
                     </div>
 
                     <ul className="chat-list">
-                        {loading && <li className="chat-kosong">Memuat percakapan...</li>}
-                        {!loading && listTampil.length === 0 && (
+                        {loading && (
                             <li className="chat-kosong">
-                                {list.length === 0 ? 'Belum ada percakapan' : 'Tidak ada percakapan yang cocok'}
+                                Memuat percakapan...
                             </li>
                         )}
-                        {listTampil.map((p) => (
-                            <li key={p.id}>
-                                <button
-                                    className={`chat-item ${aktifId === p.id ? 'terpilih' : ''}`}
-                                    onClick={() => bukaPercakapan(p.id)}
-                                >
-                                    <div className="avatar">{namaTampil(p).charAt(0).toUpperCase()}</div>
-                                    <div className="chat-item-isi">
-                                        <div className="chat-item-atas">
-                                            <span className="chat-item-nama">{namaTampil(p)}</span>
-                                            <span className="chat-item-waktu">{waktuSingkat(p.pesan_terakhir.waktu)}</span>
-                                        </div>
-                                        <div className="chat-item-bawah">
-                                            <span className="chat-item-pesan">
-                                                {p.pesan_terakhir.pengirim !== 'pelanggan' && `${labelPengirimSingkat(p.pesan_terakhir)}: `}
-                                                {p.pesan_terakhir.teks}
-                                            </span>
-                                            {p.belum_dibaca > 0 && <span className="unread">{p.belum_dibaca}</span>}
-                                        </div>
-                                        <div className="chat-item-label">
-                                            {p.reason === 'darurat' && p.handover && (
-                                                <span className="label label-darurat"><FiAlertTriangle /> Darurat</span>
-                                            )}
-                                            <span className={`label ${p.handover ? 'label-admin' : 'label-ai'}`}>
-                                                {p.handover ? (p.ditangani_oleh || 'Admin') : 'AI'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </button>
+
+                        {!loading && listTampil.length === 0 && (
+                            <li className="chat-kosong">
+                                {list.length === 0
+                                    ? 'Belum ada percakapan'
+                                    : 'Tidak ada percakapan yang cocok'}
                             </li>
-                        ))}
+                        )}
+
+                        {listTampil.map((p) => {
+                            const pesanTerakhir = p.pesan_terakhir
+
+                            return (
+                                <li key={p.id}>
+                                    <button
+                                        className={`chat-item ${
+                                            aktifId === p.id ? 'terpilih' : ''
+                                        }`}
+                                        onClick={() => bukaPercakapan(p.id)}
+                                    >
+                                        <div className="avatar">
+                                            {namaTampil(p).charAt(0).toUpperCase()}
+                                        </div>
+
+                                        <div className="chat-item-isi">
+                                            <div className="chat-item-atas">
+                                                <span className="chat-item-nama">
+                                                    {namaTampil(p)}
+                                                </span>
+
+                                                <span className="chat-item-waktu">
+                                                    {waktuSingkat(pesanTerakhir?.waktu)}
+                                                </span>
+                                            </div>
+
+                                            <div className="chat-item-bawah">
+                                                <span className="chat-item-pesan">
+                                                    {pesanTerakhir?.pengirim &&
+                                                        pesanTerakhir.pengirim !== 'pelanggan' &&
+                                                        `${labelPengirimSingkat(pesanTerakhir)}: `}
+
+                                                    {pesanTerakhir?.teks || 'Belum ada pesan'}
+                                                </span>
+
+                                                {p.belum_dibaca > 0 && (
+                                                    <span className="unread">
+                                                        {p.belum_dibaca}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="chat-item-label">
+                                                {(p.darurat || p.reason === 'darurat') && p.handover && (
+                                                    <span className="label label-darurat">
+                                                        <FiAlertTriangle />
+                                                        Darurat
+                                                    </span>
+                                                )}
+
+                                                <span
+                                                    className={`label ${
+                                                        p.handover
+                                                            ? 'label-admin'
+                                                            : 'label-ai'
+                                                    }`}
+                                                >
+                                                    {p.handover
+                                                        ? (p.ditangani_oleh || 'Admin')
+                                                        : 'AI'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </button>
+                                </li>
+                            )
+                        })}
                     </ul>
                 </aside>
 
                 <section className="chat-panel">
-                    {!percakapan ? (
-                        <div className="chat-belum-pilih">Pilih percakapan di sebelah kiri untuk melihat isinya</div>
+                    {!aktifId ? (
+                        <div className="chat-belum-pilih">
+                            Pilih percakapan di sebelah kiri untuk melihat isinya
+                        </div>
+                    ) : !percakapan ? (
+                        <div className="chat-belum-pilih">
+                            Memuat percakapan...
+                        </div>
                     ) : (
                         <RuangChat
                             key={percakapan.id}
                             percakapan={percakapan}
-                            onKembali={() => { setAktifId(null); aktifRef.current = null; setPercakapan(null) }}
+                            onKembali={kembaliKeDaftar}
                             onKirim={handleKirim}
                             onToggleAI={handleToggleAI}
                         />
@@ -210,89 +355,157 @@ function Chatbot() {
     )
 }
 
-function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
+function RuangChat({
+    percakapan,
+    onKembali,
+    onKirim,
+    onToggleAI,
+}) {
     const [teks, setTeks] = useState('')
     const [mengirim, setMengirim] = useState(false)
     const [galatKirim, setGalatKirim] = useState('')
+
     const bawahRef = useRef(null)
+
+    const daftarPesan = Array.isArray(percakapan.pesan)
+        ? percakapan.pesan
+        : []
 
     const aiAktif = !percakapan.handover
 
     useEffect(() => {
-        bawahRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }, [percakapan.pesan.length])
+        bawahRef.current?.scrollIntoView({
+            behavior: 'smooth',
+        })
+    }, [daftarPesan.length])
 
     async function kirim(e) {
         e.preventDefault()
+
         const isi = teks.trim()
-        if (!isi || aiAktif) return
+
+        if (!isi || aiAktif || mengirim) return
+
         setMengirim(true)
         setGalatKirim('')
+
         try {
             await onKirim(isi)
             setTeks('')
         } catch (error) {
-            setGalatKirim(error.message)
+            setGalatKirim(error.message || 'Gagal mengirim pesan')
         } finally {
             setMengirim(false)
         }
     }
 
     function handleKeyDown(e) {
-        if (e.key === 'Enter' && !e.shiftKey) kirim(e)
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            kirim(e)
+        }
     }
 
     return (
         <>
             <div className="chat-panel-header">
-                <button className="btn-kembali-chat" onClick={onKembali} aria-label="Kembali ke daftar">
+                <button
+                    className="btn-kembali-chat"
+                    onClick={onKembali}
+                    aria-label="Kembali ke daftar"
+                >
                     <FiArrowLeft />
                 </button>
-                <div className="avatar">{namaTampil(percakapan).charAt(0).toUpperCase()}</div>
+
+                <div className="avatar">
+                    {namaTampil(percakapan).charAt(0).toUpperCase()}
+                </div>
+
                 <div className="chat-panel-info">
                     <strong>{namaTampil(percakapan)}</strong>
+
                     <small>
                         WhatsApp
-                        {percakapan.handover && ` · ${labelAlasan(percakapan.reason)}`}
-                        {percakapan.handover && percakapan.ditangani_oleh && ` · Ditangani ${percakapan.ditangani_oleh}`}
+                        {percakapan.handover &&
+                            ` · ${labelAlasan(percakapan.reason)}`}
+
+                        {percakapan.handover && percakapan.ditangani_oleh &&
+                            ` · Ditangani ${percakapan.ditangani_oleh}`}
                     </small>
                 </div>
 
-                <label className="toggle-ai" title={aiAktif ? 'Matikan AI untuk membalas sendiri' : 'Nyalakan AI lagi'}>
+                <label
+                    className="toggle-ai"
+                    title={
+                        aiAktif
+                            ? 'Matikan AI untuk membalas sendiri'
+                            : 'Nyalakan AI lagi'
+                    }
+                >
                     <span className="toggle-teks">AI</span>
+
                     <input
                         type="checkbox"
                         checked={aiAktif}
                         onChange={(e) => onToggleAI(e.target.checked)}
                     />
+
                     <span className="toggle-track">
-                        <span className="toggle-label">{aiAktif ? 'ON' : 'OFF'}</span>
+                        <span className="toggle-label">
+                            {aiAktif ? 'ON' : 'OFF'}
+                        </span>
+
                         <span className="toggle-bulat" />
                     </span>
                 </label>
             </div>
 
+            {percakapan.handover && percakapan.draft_booking && (
+                <DraftBooking data={percakapan.draft_booking} />
+            )}
+
             <div className="chat-pesan-wrap">
-                {percakapan.pesan.map((m, i) => {
-                    const sebelumnya = percakapan.pesan[i - 1]
-                    const hariBaru = !sebelumnya ||
-                        new Date(sebelumnya.waktu).toDateString() !== new Date(m.waktu).toDateString()
+                {daftarPesan.map((m, i) => {
+                    const sebelumnya = daftarPesan[i - 1]
+
+                    const hariBaru =
+                        !sebelumnya ||
+                        new Date(sebelumnya.waktu).toDateString() !==
+                        new Date(m.waktu).toDateString()
+
                     return (
-                        <div key={m.id}>
-                            {hariBaru && <div className="pemisah-tanggal"><span>{tanggal(m.waktu)}</span></div>}
+                        <div key={m.id || i}>
+                            {hariBaru && (
+                                <div className="pemisah-tanggal">
+                                    <span>{tanggal(m.waktu)}</span>
+                                </div>
+                            )}
+
                             <Bubble pesan={m} />
                         </div>
                     )
                 })}
+
+                {daftarPesan.length === 0 && (
+                    <div className="chat-belum-pilih">
+                        Belum ada pesan dalam percakapan ini
+                    </div>
+                )}
+
                 <div ref={bawahRef} />
             </div>
 
-            {galatKirim && <p className="chat-galat chat-galat-kirim">{galatKirim}</p>}
+            {galatKirim && (
+                <p className="chat-galat chat-galat-kirim">
+                    {galatKirim}
+                </p>
+            )}
 
             <form className="chat-input" onSubmit={kirim}>
                 {aiAktif ? (
                     <p className="chat-input-info">
-                        AI sedang membalas percakapan ini. Matikan toggle AI untuk membalas sendiri.
+                        AI sedang membalas percakapan ini.
+                        Matikan toggle AI untuk membalas sendiri.
                     </p>
                 ) : (
                     <>
@@ -304,7 +517,13 @@ function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
                             onKeyDown={handleKeyDown}
                             maxLength={1000}
                         />
-                        <button type="submit" className="btn-kirim" disabled={!teks.trim() || mengirim} aria-label="Kirim">
+
+                        <button
+                            type="submit"
+                            className="btn-kirim"
+                            disabled={!teks.trim() || mengirim}
+                            aria-label="Kirim"
+                        >
                             <FiSend />
                         </button>
                     </>
@@ -314,14 +533,42 @@ function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
     )
 }
 
+// Data booking yang sudah dikumpulkan chatbot, supaya admin tidak perlu tanya ulang
+function DraftBooking({ data }) {
+    const isi = Object.entries(data).filter(
+        ([, nilai]) => nilai !== null && nilai !== '' && typeof nilai !== 'object'
+    )
+
+    if (isi.length === 0) return null
+
+    return (
+        <div className="chat-draft">
+            <strong>Data booking dari chatbot</strong>
+            <dl>
+                {isi.map(([kunci, nilai]) => (
+                    <div key={kunci}>
+                        <dt>{kunci.replaceAll('_', ' ')}</dt>
+                        <dd>{String(nilai)}</dd>
+                    </div>
+                ))}
+            </dl>
+        </div>
+    )
+}
+
 function Bubble({ pesan }) {
     if (pesan.pengirim === 'sistem') {
         return (
             <div className="pesan-sistem">
                 <span>
                     {pesan.teks}
-                    {pesan.booking_code && <strong> {pesan.booking_code}</strong>}
-                    {' · '}{jam(pesan.waktu)}
+
+                    {pesan.booking_code && (
+                        <strong> {pesan.booking_code}</strong>
+                    )}
+
+                    {' · '}
+                    {jam(pesan.waktu)}
                 </span>
             </div>
         )
@@ -331,16 +578,37 @@ function Bubble({ pesan }) {
         <div className={`pesan pesan-${pesan.pengirim}`}>
             <div className="bubble">
                 {pesan.pengirim !== 'pelanggan' && (
-                    <span className="bubble-pengirim">{labelPengirim(pesan)}</span>
+                    <span className="bubble-pengirim">
+                        {labelPengirim(pesan)}
+                    </span>
                 )}
+
                 {pesan.url_gambar && (
-                    <a href={pesan.url_gambar} target="_blank" rel="noreferrer">
-                        <img className="bubble-gambar" src={pesan.url_gambar} alt="Foto dari pelanggan" loading="lazy" />
+                    <a
+                        href={pesan.url_gambar}
+                        target="_blank"
+                        rel="noreferrer"
+                    >
+                        <img
+                            className="bubble-gambar"
+                            src={pesan.url_gambar}
+                            alt="Foto dari pelanggan"
+                            loading="lazy"
+                        />
                     </a>
                 )}
-                {pesan.jenis === 'gambar' && !pesan.url_gambar && <p className="bubble-info">Foto tidak bisa ditampilkan</p>}
+
+                {pesan.jenis === 'gambar' && !pesan.url_gambar && (
+                    <p className="bubble-info">
+                        Foto tidak bisa ditampilkan
+                    </p>
+                )}
+
                 {pesan.teks && <p>{pesan.teks}</p>}
-                <span className="bubble-jam">{jam(pesan.waktu)}</span>
+
+                <span className="bubble-jam">
+                    {jam(pesan.waktu)}
+                </span>
             </div>
         </div>
     )

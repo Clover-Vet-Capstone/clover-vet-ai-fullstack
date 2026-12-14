@@ -3,7 +3,9 @@ import { FiEdit2, FiPlus, FiSearch, FiUserCheck, FiUserX, FiX } from 'react-icon
 import {
     getSemuaKaryawan, tambahKaryawan, ubahKaryawan, nonaktifkanKaryawan, aktifkanKaryawan,
     PERAN, HAK_AKSES, FIELD_FEE, FEE_BAWAAN, aksesBawaan, semuaPeran, punyaPeran, hanyaGapok,
+    getAkunList, simpanAkun,
 } from '../services/karyawanService'
+import { getPenggunaAktif } from '../services/authService'
 import { formatRupiah, formatTanggal, normalisasiNoHp, noHpValid } from '../utils/format'
 import LocalizedDateInput from '../components/LocalizedDateInput'
 import './Tagihan.css'
@@ -35,7 +37,10 @@ const FORM_KOSONG = {
 }
 
 function Karyawan() {
+    const superAdmin = getPenggunaAktif().hak_akses === 'super_admin'
     const [list, setList] = useState([])
+    const [akunList, setAkunList] = useState([])
+    const [pesanError, setPesanError] = useState('')
     const [loading, setLoading] = useState(true)
     const [keyword, setKeyword] = useState('')
     const [filterStatus, setFilterStatus] = useState('aktif')
@@ -46,11 +51,16 @@ function Karyawan() {
     const [keluarData, setKeluarData] = useState(null)
 
     useEffect(() => {
-        getSemuaKaryawan().then((data) => {
-            setList(data)
-            setLoading(false)
-        })
-    }, [])
+        Promise.all([getSemuaKaryawan(), superAdmin ? getAkunList() : []])
+            .then(([karyawan, akun]) => {
+                setList(karyawan)
+                setAkunList(akun)
+            })
+            .catch((err) => setPesanError(err.message))
+            .finally(() => setLoading(false))
+    }, [superAdmin])
+
+    const akunDari = (id) => (id ? akunList.find((a) => a.karyawan?.id === id) : null) || null
 
     const ringkasan = useMemo(() => {
         const aktif = list.filter((k) => k.aktif)
@@ -73,34 +83,53 @@ function Karyawan() {
         })
         .sort((a, b) => Number(b.aktif) - Number(a.aktif) || a.nama.localeCompare(b.nama))
 
-    function ganti(updated) {
-        setList((prev) => prev.map((k) => (k.id === updated.id ? updated : k)))
+    // Ambil ulang dari server: hak akses & status akun ikut berubah setelah disimpan
+    async function muatUlang() {
+        const [karyawan, akun] = await Promise.all([getSemuaKaryawan(), getAkunList()])
+        setList(karyawan)
+        setAkunList(akun)
     }
 
     async function handleSimpan(data) {
-        if (data.id) {
-            const updated = await ubahKaryawan(data.id, data)
-            ganti(updated)
-            setPesan(`Data ${updated.nama} diperbarui`)
-        } else {
-            const baru = await tambahKaryawan(data)
-            setList((prev) => [...prev, baru])
-            setPesan(`${baru.nama} ditambahkan sebagai ${PERAN[baru.peran]}`)
+        const tersimpan = data.id
+            ? await ubahKaryawan(data.id, data)
+            : await tambahKaryawan(data)
+
+        let galatAkun = ''
+        if (tersimpan.aktif) {
+            try {
+                await simpanAkun(tersimpan.id, akunDari(tersimpan.id), {
+                    hakAkses: data.hak_akses,
+                    namaPengguna: data.nama_pengguna,
+                    kataSandi: data.kata_sandi,
+                })
+            } catch (err) {
+                const rinci = err.detail?.fields?.map((f) => f.pesan).join(', ')
+                galatAkun = `Data ${tersimpan.nama} tersimpan, tapi akun login gagal: ${rinci || err.message}. Buka Edit untuk mencoba lagi.`
+            }
         }
+
+        await muatUlang()
         setFormData(null)
+        setPesanError(galatAkun)
+        setPesan(galatAkun ? '' : data.id ? `Data ${tersimpan.nama} diperbarui` : `${tersimpan.nama} ditambahkan sebagai ${PERAN[tersimpan.peran]}`)
     }
 
     async function handleNonaktifkan(karyawan, tanggal) {
         const updated = await nonaktifkanKaryawan(karyawan.id, tanggal)
-        ganti(updated)
+        await muatUlang()
         setKeluarData(null)
         setPesan(`${updated.nama} dinonaktifkan (keluar ${formatTanggal(tanggal)})`)
     }
 
     async function handleAktifkan(karyawan) {
-        const updated = await aktifkanKaryawan(karyawan.id)
-        ganti(updated)
-        setPesan(`${updated.nama} diaktifkan kembali`)
+        try {
+            const updated = await aktifkanKaryawan(karyawan.id)
+            await muatUlang()
+            setPesan(`${updated.nama} diaktifkan kembali. Kalau perlu login lagi: Edit, pilih Hak Akses, Simpan`)
+        } catch (err) {
+            setPesanError(err.message)
+        }
     }
 
     return (
@@ -110,15 +139,24 @@ function Karyawan() {
                     <h1>Manajemen Karyawan</h1>
                     <p>Kelola data karyawan, status aktif, dan hak akses akun</p>
                 </div>
-                <button className="btn-primary btn-icon" onClick={() => setFormData(FORM_KOSONG)}>
-                    <FiPlus /> Tambah Karyawan
-                </button>
+                {superAdmin && (
+                    <button className="btn-primary btn-icon" onClick={() => setFormData(FORM_KOSONG)}>
+                        <FiPlus /> Tambah Karyawan
+                    </button>
+                )}
             </div>
 
             {pesan && (
                 <div className="alert-sukses">
                     <span>{pesan}</span>
                     <button onClick={() => setPesan('')} aria-label="Tutup"><FiX /></button>
+                </div>
+            )}
+
+            {pesanError && (
+                <div className="alert-sukses alert-error">
+                    <span>{pesanError}</span>
+                    <button onClick={() => setPesanError('')} aria-label="Tutup"><FiX /></button>
                 </div>
             )}
 
@@ -210,7 +248,7 @@ function Karyawan() {
                                             ))}
                                         </div>
                                     </td>
-                                    <td>{HAK_AKSES[k.hak_akses]}</td>
+                                    <td>{HAK_AKSES[k.hak_akses] || '-'}</td>
                                     <td>{formatTanggal(k.tanggal_masuk)}</td>
                                     <td>{k.tanggal_keluar ? formatTanggal(k.tanggal_keluar) : '-'}</td>
                                     <td>
@@ -219,7 +257,7 @@ function Karyawan() {
                                         </span>
                                     </td>
                                     <td className="kanan">
-                                        <div className="aksi-baris">
+                                        {superAdmin && <div className="aksi-baris">
                                             <button className="btn-outline" onClick={() => setFormData(k)}>
                                                 <FiEdit2 /> Edit
                                             </button>
@@ -232,7 +270,7 @@ function Karyawan() {
                                                     <FiUserCheck /> Aktifkan
                                                 </button>
                                             )}
-                                        </div>
+                                        </div>}
                                     </td>
                                 </tr>
                             ))}
@@ -246,7 +284,7 @@ function Karyawan() {
             </div>
 
             {formData && (
-                <FormKaryawan awal={formData} onClose={() => setFormData(null)} onSimpan={handleSimpan} />
+                <FormKaryawan awal={formData} akun={akunDari(formData.id)} onClose={() => setFormData(null)} onSimpan={handleSimpan} />
             )}
 
             {keluarData && (
@@ -260,10 +298,12 @@ function Karyawan() {
     )
 }
 
-function FormKaryawan({ awal, onClose, onSimpan }) {
+function FormKaryawan({ awal, akun, onClose, onSimpan }) {
     const modeEdit = Boolean(awal.id)
     const [data, setData] = useState({
         ...awal,
+        nama_pengguna: akun?.nama_pengguna || '',
+        kata_sandi: '',
         peran_tambahan: awal.peran_tambahan || [],
         gaji_pokok: teksAngka(awal.gaji_pokok),
         uang_mesh: teksAngka(awal.uang_mesh),
@@ -276,6 +316,12 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
 
     const perannya = semuaPeran(data)
     const fieldFee = perannya.flatMap((p) => FIELD_FEE[p] || [])
+    // Aturan gaji: paramedis Rp 13.000/jam; dokter, groomer, frontliner = gapok / (30 x 12)
+    const tarifAturan = perannya.includes('paramedis')
+        ? 13000
+        : perannya.some((p) => ['dokter', 'groomer', 'admin'].includes(p))
+            ? Math.round(Number(data.gaji_pokok || 0) / 360)
+            : 0
 
     function ubah(field, value) {
         setData((prev) => {
@@ -318,6 +364,14 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
             if (f.satuan === '%' && nilai > 100) return setError(`${f.label} maksimal 100%`)
         }
 
+        if (data.hak_akses && !akun) {
+            if (!/^[A-Za-z0-9._-]{3,50}$/.test(data.nama_pengguna.trim())) {
+                return setError('Nama pengguna 3-50 karakter: huruf, angka, titik, garis bawah, atau strip')
+            }
+            if (data.kata_sandi.length < 8) return setError('Kata sandi minimal 8 karakter')
+        }
+        if (data.kata_sandi && data.kata_sandi.length < 8) return setError('Kata sandi minimal 8 karakter')
+
         setMenyimpan(true)
         try {
             await onSimpan({ ...data, no_hp: hp })
@@ -351,8 +405,9 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                         </select>
                     </label>
                     <label>
-                        Hak Akses *
+                        Hak Akses
                         <select value={data.hak_akses} onChange={(e) => ubah('hak_akses', e.target.value)}>
+                            <option value="">Tanpa akun login</option>
                             {Object.entries(HAK_AKSES).map(([value, label]) => (
                                 <option key={value} value={value}>{label}</option>
                             ))}
@@ -364,7 +419,7 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                     Peran Tambahan (kalau merangkap)
                     <div className="pilihan-peran">
                         {Object.entries(PERAN)
-                            .filter(([value]) => value !== data.peran)
+                            .filter(([value]) => value !== data.peran && value !== 'finance') // BE belum menyimpan finance sebagai peran tambahan
                             .map(([value, label]) => {
                                 const dipilih = data.peran_tambahan.includes(value)
                                 return (
@@ -384,7 +439,7 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
 
                 <div className="form-row">
                     <label>
-                        Email (untuk login) *
+                        Email *
                         <input type="email" value={data.email} onChange={(e) => ubah('email', e.target.value)} />
                     </label>
                     <label>
@@ -392,6 +447,30 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                         <input placeholder="08xxxxxxxxxx" value={data.no_hp} onChange={(e) => ubah('no_hp', e.target.value)} />
                     </label>
                 </div>
+
+                {data.hak_akses && (
+                    <div className="form-row">
+                        <label>
+                            Nama Pengguna (untuk login){akun ? '' : ' *'}
+                            <input
+                                value={data.nama_pengguna}
+                                disabled={Boolean(akun)}
+                                autoComplete="off"
+                                onChange={(e) => ubah('nama_pengguna', e.target.value)}
+                            />
+                        </label>
+                        <label>
+                            {akun ? 'Kata Sandi Baru' : 'Kata Sandi *'}
+                            <input
+                                type="password"
+                                value={data.kata_sandi}
+                                autoComplete="new-password"
+                                placeholder={akun ? 'Kosongkan kalau tidak diganti' : 'Minimal 8 karakter'}
+                                onChange={(e) => ubah('kata_sandi', e.target.value)}
+                            />
+                        </label>
+                    </div>
+                )}
 
                 <label className="field">
                     Tanggal Masuk *
@@ -422,7 +501,12 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                                 <label>
                                     Uang Lembur (Rp/jam)
                                     <input type="number" min="0" value={data.lembur_per_jam} onChange={(e) => ubah('lembur_per_jam', e.target.value)} />
-                                    <small>{data.lembur_per_jam ? formatRupiah(data.lembur_per_jam) : 'Kosongkan untuk tarif bawaan'}</small>
+                                    <small>
+                                        {Number(data.lembur_per_jam) > 0
+                                            ? formatRupiah(data.lembur_per_jam)
+                                            : 'Isi tarifnya, kalau kosong lembur dihitung Rp 0.'}
+                                        {tarifAturan > 0 && ` Sesuai aturan: ${formatRupiah(tarifAturan)}/jam`}
+                                    </small>
                                 </label>
                             </>
                         )}
@@ -484,7 +568,12 @@ function ModalKeluar({ karyawan, onClose, onSimpan }) {
         if (!tanggal) return setError('Isi tanggal keluar')
         if (tanggal < karyawan.tanggal_masuk) return setError('Tanggal keluar tidak boleh sebelum tanggal masuk')
         setMenyimpan(true)
-        await onSimpan(karyawan, tanggal)
+        try {
+            await onSimpan(karyawan, tanggal)
+        } catch (err) {
+            setError(err.message)
+            setMenyimpan(false)
+        }
     }
 
     return (

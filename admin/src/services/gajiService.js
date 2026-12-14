@@ -1,4 +1,3 @@
-// Laporan & slip gaji dari BE. Semua hitungan dilakukan di BE.
 import { apiFetch } from './apiClient'
 import { PERAN } from './karyawanService'
 
@@ -9,7 +8,6 @@ export const NAMA_BULAN = [
     'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ]
 
-// Periode berjalan berdasarkan tanggal hari ini (lewat tanggal 25 = periode bulan depan)
 export function periodeSekarang() {
     const d = new Date()
     let bulan = d.getMonth() + 1
@@ -21,15 +19,11 @@ export function periodeSekarang() {
     return { bulan, tahun }
 }
 
-// BE memakai format 'YYYY-MM'
 function teksBulan(bulan, tahun) {
     return `${tahun}-${String(bulan).padStart(2, '0')}`
 }
 
-// Samakan bentuk data BE dengan yang dipakai halaman:
-// karyawan_id -> id, dan peran (array) -> peran utama + peran_tambahan
 function bentukKaryawan(k) {
-    // BE masih menyebut Finance / Digital Marketing sebagai 'khusus'
     const daftar = (k.peran || []).map((p) =>
         p === 'khusus' && k.jabatan === 'finance_marketing' ? 'finance' : p
     )
@@ -37,7 +31,6 @@ function bentukKaryawan(k) {
     return { ...k, id: k.karyawan_id, peran, peran_tambahan: peranTambahan }
 }
 
-// Pesan validasi dari BE lebih jelas daripada pesan umumnya
 async function kirim(path, method, body) {
     try {
         return await apiFetch(path, { method, body })
@@ -78,11 +71,9 @@ export function finalisasiPeriode(bulan, tahun) {
     return kirim('/api/gaji/finalisasi', 'POST', { bulan: teksBulan(bulan, tahun) })
 }
 
-// Slip milik akun yang sedang login. null = belum ada slip.
 export async function getSlipGaji(bulan, tahun) {
     try {
         const data = await apiFetch(`/api/gaji/saya?bulan=${teksBulan(bulan, tahun)}`)
-        // BE tidak mengirim "pengaturan" untuk slip sendiri, hanya status final
         return { ...bentukKaryawan(data), pengaturan: { final: data.final } }
     } catch (err) {
         if (err.status === 404) return null
