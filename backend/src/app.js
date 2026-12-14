@@ -28,6 +28,8 @@ import { batasStaf, batasKunciSalah } from './middleware/batasUmum.js';
 
 const app = express();
 
+app.set('trust proxy', 1);
+
 // Di belakang reverse proxy / Cloudflare Tunnel, isi TRUST_PROXY di .env dengan jumlah
 // proxy di depan backend (misalnya 1). Supaya alamat IP pengunjung terbaca benar
 // (dipakai pembatas percobaan login). Kosongkan kalau backend diakses langsung.
