@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FiEdit2, FiPlus, FiSearch, FiUserCheck, FiUserX, FiX } from 'react-icons/fi'
 import {
     getSemuaKaryawan, tambahKaryawan, ubahKaryawan, nonaktifkanKaryawan, aktifkanKaryawan,
-    PERAN, HAK_AKSES, FIELD_FEE, FEE_BAWAAN, aksesBawaan, semuaPeran, punyaPeran,
+    PERAN, HAK_AKSES, FIELD_FEE, FEE_BAWAAN, aksesBawaan, semuaPeran, punyaPeran, hanyaGapok,
 } from '../services/karyawanService'
 import { formatRupiah, formatTanggal, normalisasiNoHp, noHpValid } from '../utils/format'
 import LocalizedDateInput from '../components/LocalizedDateInput'
@@ -267,7 +267,7 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
         peran_tambahan: awal.peran_tambahan || [],
         gaji_pokok: teksAngka(awal.gaji_pokok),
         uang_mesh: teksAngka(awal.uang_mesh),
-        lembur_per_jam: teksAngka(awal.lembur_per_jam),
+        lembur_per_jam: teksAngka(awal.lembur_per_jam || ''),
         fee: { ...FEE_BAWAAN, ...(awal.fee || {}) },
     })
     const [aksesDiubah, setAksesDiubah] = useState(modeEdit)
@@ -412,16 +412,20 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                             <input type="number" min="0" value={data.gaji_pokok} onChange={(e) => ubah('gaji_pokok', e.target.value)} />
                             {data.gaji_pokok !== '' && <small>{formatRupiah(data.gaji_pokok)}</small>}
                         </label>
-                        <label>
-                            Uang Mesh (Rp/bulan)
-                            <input type="number" min="0" value={data.uang_mesh} onChange={(e) => ubah('uang_mesh', e.target.value)} />
-                            {data.uang_mesh !== '' && <small>{formatRupiah(data.uang_mesh)}</small>}
-                        </label>
-                        <label>
-                            Uang Lembur (Rp/jam)
-                            <input type="number" min="0" value={data.lembur_per_jam} onChange={(e) => ubah('lembur_per_jam', e.target.value)} />
-                            {data.lembur_per_jam !== '' && <small>{formatRupiah(data.lembur_per_jam)}</small>}
-                        </label>
+                        {!hanyaGapok(data) && (
+                            <>
+                                <label>
+                                    Uang Mesh (Rp/bulan)
+                                    <input type="number" min="0" value={data.uang_mesh} onChange={(e) => ubah('uang_mesh', e.target.value)} />
+                                    {data.uang_mesh !== '' && <small>{formatRupiah(data.uang_mesh)}</small>}
+                                </label>
+                                <label>
+                                    Uang Lembur (Rp/jam)
+                                    <input type="number" min="0" value={data.lembur_per_jam} onChange={(e) => ubah('lembur_per_jam', e.target.value)} />
+                                    <small>{data.lembur_per_jam ? formatRupiah(data.lembur_per_jam) : 'Kosongkan untuk tarif bawaan'}</small>
+                                </label>
+                            </>
+                        )}
                     </div>
                 </div>
 
@@ -429,7 +433,7 @@ function FormKaryawan({ awal, onClose, onSimpan }) {
                     <h3>Fee</h3>
                     {punyaPeran(data, 'khusus') && (
                         <p className="info-bagian">
-                            Gaji Finance / Digital Marketing tidak masuk laporan keuangan klinik.
+                            Gaji Karyawan Khusus tidak masuk laporan keuangan klinik.
                         </p>
                     )}
                     {fieldFee.length === 0 ? (

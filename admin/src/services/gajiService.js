@@ -1,6 +1,6 @@
 // DATA MASIH DUMMY - hitungan ini nanti dipindah ke BE
 import { getTagihanList } from './tagihanService'
-import { PERAN, getSemuaKaryawan, punyaPeran, karyawanKhusus } from './karyawanService'
+import { PERAN, getSemuaKaryawan, punyaPeran, karyawanKhusus, hanyaGapok, hitungLembur } from './karyawanService'
 
 export { PERAN }
 
@@ -142,8 +142,7 @@ function rekapPeriode(semuaTagihan, periode) {
     const omzetKategori = {}
     const omzetDokter = {}
     const rincianDokter = {}
-    let ekorGrooming = 0
-    let ekorCukur = 0
+    const ekor = {} // per groomer yang mengerjakan: { grooming, cukur }
     let pajak = 0
     let uangMasuk = 0
 
@@ -173,12 +172,15 @@ function rekapPeriode(semuaTagihan, periode) {
             }
 
             // fee groomer per ekor dihitung saat item grooming/cukur sudah lunas
-            if (a.lunasItem && a.kategori === 'Grooming') ekorGrooming += Number(a.item.qty || 0)
-            if (a.lunasItem && a.kategori === 'Cukur') ekorCukur += Number(a.item.qty || 0)
+            const pelaksana = a.item.karyawan_id
+            if (a.lunasItem && pelaksana && (a.kategori === 'Grooming' || a.kategori === 'Cukur')) {
+                const e = (ekor[pelaksana] ||= { grooming: 0, cukur: 0 })
+                e[a.kategori.toLowerCase()] += Number(a.item.qty || 0)
+            }
         }
     }
 
-    return { omzetKategori, omzetDokter, rincianDokter, ekorGrooming, ekorCukur, pajak, uangMasuk }
+    return { omzetKategori, omzetDokter, rincianDokter, ekor, pajak, uangMasuk }
 }
 
 function aktifDiPeriode(k, periode) {
@@ -199,7 +201,6 @@ export async function getLaporanGaji(bulan, tahun) {
     const karyawanPeriode = semuaKaryawan.filter((k) => aktifDiPeriode(k, periode))
 
     const jumlahParamedis = karyawanPeriode.filter((k) => punyaPeran(k, 'paramedis')).length
-    const jumlahGroomer = karyawanPeriode.filter((k) => punyaPeran(k, 'groomer')).length
     const omzetRanap = rekap.omzetKategori['Rawat Inap'] || 0
 
     // fee manajemen dihitung dulu, karena dividen investor = laba bersih - fee manajemen - dana pengembangan
@@ -214,18 +215,15 @@ export async function getLaporanGaji(bulan, tahun) {
     const karyawan = karyawanPeriode.map((k) => {
         const p = { ...PENYESUAIAN_KOSONG, ...(penyesuaianList[`${k.id}-${kunci}`] || {}) }
         const fee = k.fee || {}
+        const gapokSaja = hanyaGapok(k)
 
         // ===== Dibayar tanggal 1 =====
         const tanggal1 = [
             { label: 'Gaji Pokok', jumlah: Number(k.gaji_pokok || 0) },
         ]
-        if (k.uang_mesh) tanggal1.push({ label: 'Uang Mesh', jumlah: Number(k.uang_mesh) })
-        if (Number(p.jam_lembur) > 0) {
-            tanggal1.push({
-                label: 'Uang Lembur',
-                rumus: `${p.jam_lembur} jam × ${rp(k.lembur_per_jam)}`,
-                jumlah: Number(p.jam_lembur) * Number(k.lembur_per_jam || 0),
-            })
+        if (!gapokSaja && k.uang_mesh) tanggal1.push({ label: 'Uang Mesh', jumlah: Number(k.uang_mesh) })
+        if (!gapokSaja && Number(p.jam_lembur) > 0) {
+            tanggal1.push({ label: 'Uang Lembur', ...hitungLembur(k, p.jam_lembur) })
         }
         if (punyaPeran(k, 'investor')) {
             tanggal1.push({
@@ -260,17 +258,16 @@ export async function getLaporanGaji(bulan, tahun) {
             })
         }
         if (punyaPeran(k, 'groomer')) {
-            const bagi = jumlahGroomer || 1
-            const keterangan = bagi > 1 ? ` ÷ ${bagi} groomer` : ''
+            const e = rekap.ekor[k.id] || { grooming: 0, cukur: 0 }
             tanggal15.push({
                 label: 'Fee Grooming',
-                rumus: `${rekap.ekorGrooming} ekor × ${rp(fee.grooming)}${keterangan}`,
-                jumlah: Math.round(rekap.ekorGrooming * Number(fee.grooming || 0) / bagi),
+                rumus: `${e.grooming} ekor × ${rp(fee.grooming)}`,
+                jumlah: e.grooming * Number(fee.grooming || 0),
             })
             tanggal15.push({
                 label: 'Fee Cukur',
-                rumus: `${rekap.ekorCukur} ekor × ${rp(fee.cukur)}${keterangan}`,
-                jumlah: Math.round(rekap.ekorCukur * Number(fee.cukur || 0) / bagi),
+                rumus: `${e.cukur} ekor × ${rp(fee.cukur)}`,
+                jumlah: e.cukur * Number(fee.cukur || 0),
             })
         }
         if (punyaPeran(k, 'admin')) {
@@ -286,7 +283,7 @@ export async function getLaporanGaji(bulan, tahun) {
             })
         }
         if (punyaPeran(k, 'khusus') && Number(fee.khusus_nominal) > 0) {
-            tanggal15.push({ label: 'Fee Finance / Digital Marketing', jumlah: Number(fee.khusus_nominal) })
+            tanggal15.push({ label: 'Fee Karyawan Khusus', jumlah: Number(fee.khusus_nominal) })
         }
         if (punyaPeran(k, 'manajemen')) {
             tanggal15.push({

@@ -1,5 +1,5 @@
 import { getLayananAktif, getBarangAktif } from './layananService'
-import { getDokterAktif, cariKaryawan } from './karyawanService'
+import { getDokterAktif, getGroomerAktif, cariKaryawan } from './karyawanService'
 
 export const STATUS = {
     menunggu_pembayaran: 'Belum Dibayar',
@@ -204,6 +204,10 @@ export async function getLayananList() {
         harga: b.harga,
     })) 
     return [...itemLayanan, ...itemBarang]   
+}
+
+export function getGroomerList() {
+    return getGroomerAktif()
 }
 
 export function getDokterList() {

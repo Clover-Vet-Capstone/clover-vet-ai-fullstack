@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiArrowLeft, FiLock, FiTrash2 } from 'react-icons/fi'
 import {
-    PASIEN_CONTOH, getPasienList, getLayananList, getDokterList, getTagihan, createTagihan, updateTagihan,
+    PASIEN_CONTOH, getPasienList, getLayananList, getDokterList, getGroomerList, getTagihan, createTagihan, updateTagihan,
     hitungSubtotal, hitungTotal, hitungTotalDiskon, hitungPajak, sudahFinal, STATUS, METODE_BAYAR,
 } from '../services/tagihanService'
 import { formatRupiah } from '../utils/format'
@@ -14,6 +14,9 @@ const PILIHAN_BAYAR = [
     { value: 'deposit', label: 'Deposit (DP)' },
     { value: 'lunas', label: 'Langsung Lunas' },
 ]
+
+// Item kategori ini wajib diisi siapa yang mengerjakan (dasar fee groomer)
+const KATEGORI_GROOMER = ['Grooming', 'Cukur']
 
 function buatItemLayanan(layanan) {
     return {
@@ -37,6 +40,7 @@ function TagihanForm() {
     const [pasienList, setPasienList] = useState([])
     const [layananList, setLayananList] = useState([])
     const [dokterList, setDokterList] = useState([])
+    const [groomerList, setGroomerList] = useState([])
     const [tagihanLama, setTagihanLama] = useState(null)
     const [memuat, setMemuat] = useState(modeEdit)
     const [errorMuat, setErrorMuat] = useState('')
@@ -62,7 +66,8 @@ function TagihanForm() {
     const items = itemsOverride ?? (!modeEdit && layananBooking ? [buatItemLayanan(layananBooking)] : [])
 
     useEffect(() => {
-        Promise.all([getPasienList(), getLayananList(), getDokterList()]).then(([pasien, layanan, dokter]) => {
+        Promise.all([getPasienList(), getLayananList(), getDokterList(), getGroomerList()]).then(([pasien, layanan, dokter, groomer]) => {
+            setGroomerList(groomer)
             setPasienList([...PASIEN_CONTOH, ...pasien])
             setLayananList(layanan)
             setDokterList(dokter)
@@ -126,6 +131,8 @@ function TagihanForm() {
         if (!dokterId) return setError('Pilih dokter yang menangani')
         if (items.length === 0) return setError('Tambahkan minimal 1 item tagihan')
         if (items.some((i) => Number(i.qty) < 1)) return setError('Qty setiap item minimal 1')
+        const tanpaGroomer = items.find((i) => KATEGORI_GROOMER.includes(i.kategori) && !i.karyawan_id)
+        if (tanpaGroomer) return setError(`Pilih siapa yang mengerjakan "${tanpaGroomer.nama}"`)
         const errDiskon = cekDiskon()
         if (errDiskon) return setError(errDiskon)
 
@@ -145,6 +152,7 @@ function TagihanForm() {
             qty: Number(i.qty),
             diskon: Number(i.diskon || 0),
             diskonTipe: i.diskonTipe,
+            karyawan_id: i.karyawan_id || null,
         }))
 
         setMenyimpan(true)
@@ -368,6 +376,19 @@ function TagihanForm() {
                                         <td>
                                             <div className="tebal">{item.nama}</div>
                                             <small>{item.kategori}</small>
+                                            {KATEGORI_GROOMER.includes(item.kategori) && (
+                                                <select
+                                                    className="select-filter"
+                                                    value={item.karyawan_id || ''}
+                                                    onChange={(e) => ubahItem(i, 'karyawan_id', e.target.value)}
+                                                    aria-label={`Dikerjakan oleh, ${item.nama}`}
+                                                >
+                                                    <option value="">-- Dikerjakan oleh --</option>
+                                                    {groomerList.map((g) => (
+                                                        <option key={g.id} value={g.id}>{g.nama}</option>
+                                                    ))}
+                                                </select>
+                                            )}
                                         </td>
                                         <td>
                                             <input
