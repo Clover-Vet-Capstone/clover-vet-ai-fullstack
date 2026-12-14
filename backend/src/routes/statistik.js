@@ -9,7 +9,7 @@ const router = Router();
 
 // Halaman depan dashboard: kartu, dan jadwal & antrean hari ini
 router.get('/ringkasan', verifikasiToken, bungkusAsync(async (req, res) => {
-  res.json(await ringkasanDashboard());
+  res.json(saringKeuangan(await ringkasanDashboard(), req.pengguna.peran));
 }));
 
 // Tab Statistik Booking
@@ -24,10 +24,6 @@ router.get('/statistik/kunjungan', verifikasiToken, bungkusAsync(async (req, res
   const validasi = validasiQueryKunjungan(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await statistikKunjungan(validasi.data));
-}));
-
-router.get('/ringkasan', verifikasiToken, bungkusAsync(async (req, res) => {
-  res.json(saringKeuangan(await ringkasanDashboard(), req.pengguna.peran));
 }));
 
 export default router;

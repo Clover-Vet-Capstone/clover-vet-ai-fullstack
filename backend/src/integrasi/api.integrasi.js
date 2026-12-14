@@ -613,7 +613,10 @@ test('alur gambar chatbot: path dan analisis dicatat, dashboard menerima url_med
   const pesan = riwayat.data.pesan.find((p) => p.jenis === 'gambar');
   // Mengikuti MEDIA_BASE_URL di .env (bawaan /media), supaya tes tidak bergantung isi .env
   const pangkalMedia = (process.env.MEDIA_BASE_URL || '/media').replace(/\/+$/, '');
-  assert.equal(pesan.url_media, `${pangkalMedia}/9f3a1c7e.jpg`);
+  const [alamat, tanda] = pesan.url_media.split('?');
+  assert.equal(alamat, `${pangkalMedia}/9f3a1c7e.jpg`);
+  assert.equal((await api('GET', '/media/9f3a1c7e.jpg')).status, 403); // tanpa tanda tangan
+  assert.notEqual((await api('GET', `/media/9f3a1c7e.jpg?${tanda}`)).status, 403);
   assert.equal(pesan.analisis_gambar, 'Kucing dengan luka kecil di kaki depan');
 });
 
@@ -689,14 +692,14 @@ test('kelola akun pengguna: buat, ubah, reset kata sandi, ganti sendiri, pengama
   assert.equal((await api('PATCH', `/api/pengguna/${idSuper}`, { ...dengan(tokenSuper), body: { aktif: false } })).status, 422);
   assert.equal((await api('PATCH', `/api/pengguna/${idSuper}`, { ...dengan(tokenSuper), body: { peran: 'admin' } })).status, 422);
 
-  // Pengaman: harus selalu ada minimal satu superadmin aktif
+// Akun yang dinonaktifkan langsung ditolak
   const super2 = await api('POST', '/api/pengguna', {
     ...dengan(tokenSuper), body: { nama_pengguna: 'super.dua', kata_sandi: 'sandi-super-123', peran: 'superadmin' },
   });
   assert.equal(super2.status, 201);
   await db.query("UPDATE pengguna SET aktif = FALSE WHERE nama_pengguna = 'super'");
   const terakhir = await api('PATCH', `/api/pengguna/${super2.data.id}`, { ...dengan(tokenSuper), body: { aktif: false } });
-  assert.equal(terakhir.status, 422);
+  assert.equal(terakhir.status, 401);
   await db.query("UPDATE pengguna SET aktif = TRUE WHERE nama_pengguna = 'super'");
   assert.equal((await api('PATCH', `/api/pengguna/${super2.data.id}`, { ...dengan(tokenSuper), body: { aktif: false } })).status, 200);
 
@@ -706,13 +709,20 @@ test('kelola akun pengguna: buat, ubah, reset kata sandi, ganti sendiri, pengama
   assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-rina-123' } })).status, 401);
   assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-baru-456' } })).status, 200);
 
+  // Token lama ikut tidak berlaku setelah kata sandi diatur ulang
+  assert.equal((await api('GET', '/api/auth/saya', dengan(tokenRina))).status, 401);
+  let tokenBaru = (await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-baru-456' } })).data.token;
+
   // Pengguna mengganti kata sandinya sendiri
   const ganti = (lama, baru) => api('POST', '/api/auth/ganti-kata-sandi', {
-    ...dengan(tokenRina), body: { kata_sandi_lama: lama, kata_sandi_baru: baru },
+    ...dengan(tokenBaru), body: { kata_sandi_lama: lama, kata_sandi_baru: baru },
   });
   assert.equal((await ganti('salah-sekali', 'sandi-final-789')).status, 422);
   assert.equal((await ganti('sandi-baru-456', 'sandi-baru-456')).status, 422);
-  assert.equal((await ganti('sandi-baru-456', 'sandi-final-789')).status, 200);
+  const hasilGanti = await ganti('sandi-baru-456', 'sandi-final-789');
+  assert.equal(hasilGanti.status, 200);
+  assert.equal((await api('GET', '/api/auth/saya', dengan(tokenBaru))).status, 401);
+  assert.equal((await api('GET', '/api/auth/saya', dengan(hasilGanti.data.token))).status, 200);
   assert.equal((await api('POST', '/api/auth/masuk', { body: { nama_pengguna: 'rina.tes', kata_sandi: 'sandi-final-789' } })).status, 200);
   assert.equal((await api('POST', '/api/auth/ganti-kata-sandi', { body: {} })).status, 401);
 
@@ -1005,4 +1015,75 @@ test('rekam medis: field klinis tersimpan, bisa diubah, dan divalidasi', async (
   const polos = await kirim('POST', '/api/rekam-medis', dasar);
   assert.equal(polos.status, 201, 'permintaan tanpa field baru tetap diterima');
   assert.equal(polos.data.status, 'Selesai');
+});
+
+test('sinkron FE: email unik, hak_akses, patient_no, jam rekam medis, bisa_dibooking', async () => {
+  const s = dengan(tokenSuper);
+  const k = await api('POST', '/api/karyawan', { ...s, body: { nama: 'Uji Email', jabatan: 'groomer', email: ' Uji@Clover.id ' } });
+  assert.equal(k.status, 201);
+  assert.equal(k.data.email, 'uji@clover.id');
+  assert.equal(k.data.hak_akses, null);
+  const dobel = await api('POST', '/api/karyawan', { ...s, body: { nama: 'Uji Dobel', jabatan: 'groomer', email: 'UJI@clover.id' } });
+  assert.equal(dobel.status, 409);
+  assert.match(JSON.stringify(dobel.data), /Email sudah dipakai/);
+
+  await db.query(`UPDATE pengguna SET karyawan_id = $1 WHERE nama_pengguna = 'admin'`, [k.data.id]);
+  const lengkap = await api('GET', '/api/karyawan/lengkap', s);
+  assert.equal(lengkap.data.data.find((x) => x.id === k.data.id).hak_akses, 'admin');
+
+  const p = await api('POST', '/api/pasien', { ...s, body: { nama_owner: 'Sari', no_hp: '081234567001', nama_hewan: 'Mimi', jenis_hewan: 'Kucing' } });
+  assert.equal(p.status, 201);
+  assert.match(p.data.patient_no, /^PSN-\d{3,}$/);
+
+  const rm = await api('POST', '/api/rekam-medis', { ...s, body: {
+    hewan_id: p.data.id, tanggal: '2026-01-10T14:15', diagnosa: 'a', perawatan: 'b', kontrol_berikutnya: '2026-01-10' } });
+  assert.equal(rm.status, 201);
+  assert.equal(rm.data.tanggal, '2026-01-10T14:15:00+07:00');
+  const cari = await api('GET', `/api/rekam-medis?tanggal_dari=2026-01-10&tanggal_sampai=2026-01-10&hewan_id=${p.data.id}`, s);
+  assert.equal(cari.data.total, 1);
+
+  const layanan = await api('POST', '/api/layanan', { ...s, body: { kode: 'uji_booking', nama: 'Uji Booking', bisa_dibooking: false } });
+  assert.equal(layanan.data.bisa_dibooking, false);
+  const ubah = await api('PATCH', `/api/layanan/${layanan.data.id}`, { ...s, body: { bisa_dibooking: true } });
+  assert.equal(ubah.data.bisa_dibooking, true);
+});
+
+test('rekam medis: items, waktu booking, dan riwayat di detail pasien', async () => {
+  const s = dengan(tokenSuper);
+  const p = await api('POST', '/api/pasien', { ...s, body: { nama_owner: 'Dina', no_hp: '081234567002', nama_hewan: 'Coco', jenis_hewan: 'Anjing' } });
+  const { rows: [b] } = await db.query(
+    `INSERT INTO booking (pemilik_id, hewan_id, layanan_id, dokter_id, tanggal_kedatangan, jam_kedatangan, saluran)
+     VALUES ($1, $2, (SELECT id FROM layanan WHERE kode = 'vaksinasi'), 1, '2026-01-12', '09:30', 'admin_whatsapp')
+     RETURNING booking_id`, [p.data.pemilik.id, p.data.id]);
+
+  const rm = await api('POST', '/api/rekam-medis', { ...s, body: {
+    booking_id: b.booking_id, diagnosa: 'a', perawatan: 'b', keluhan: 'batuk',
+    items: [{ nama: 'Vaksin F3', dosis: '1 ml', biaya: 200000 }, { nama: 'Konsultasi' }] } });
+  assert.equal(rm.status, 201);
+  assert.deepEqual(rm.data.booking, { id: b.booking_id, waktu: '2026-01-12T09:30:00+07:00' });
+  assert.deepEqual(rm.data.items[1], { nama: 'Konsultasi', dosis: '', biaya: 0 });
+
+  const ubah = await api('PATCH', `/api/rekam-medis/${rm.data.no_rm}`, { ...s, body: { items: [] } });
+  assert.deepEqual(ubah.data.items, []);
+  const salah = await api('PATCH', `/api/rekam-medis/${rm.data.no_rm}`, { ...s, body: { items: [{ nama: 'x', biaya: -1 }] } });
+  assert.equal(salah.status, 422);
+
+  const detail = await api('GET', `/api/pasien/${p.data.id}`, s);
+  assert.equal(detail.data.rekam_medis[0].keluhan, 'batuk');
+  assert.equal(detail.data.rekam_medis[0].dokter.id, 1);
+});
+
+test('dokter melihat karyawan tanpa data gaji dan tidak bisa mengubah', async () => {
+  const jwt = (await import('jsonwebtoken')).default;
+  const { rows: [u] } = await db.query(
+    `INSERT INTO pengguna (nama_pengguna, kata_sandi_hash, peran) VALUES ('dokter.lihat', 'x', 'dokter') RETURNING id`,
+  );
+  const token = jwt.sign({ sub: String(u.id) }, process.env.JWT_RAHASIA);
+  const daftar = await api('GET', '/api/karyawan/lengkap', dengan(token));
+  assert.equal(daftar.status, 200);
+  assert.ok(daftar.data.data.length > 0);
+  for (const kolom of ['gaji_pokok', 'uang_mesh', 'lembur_per_jam', 'fee']) {
+    assert.ok(daftar.data.data.every((k) => !(kolom in k)), kolom);
+  }
+  assert.equal((await api('PATCH', `/api/karyawan/${daftar.data.data[0].id}`, { ...dengan(token), body: {} })).status, 403);
 });

@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
+import { tandaMedia } from '../utils/tandaMedia.js';
 import { escapeLike } from './bookingAdmin.js';
 import { klasifikasiIntent } from './intent.js';
 import { kirimTeksWhatsApp } from './evolution.js';
@@ -11,7 +12,8 @@ const INTENT_SERAHKAN_ADMIN = 'minta_admin';
 export function urlMedia(pathMedia, pangkal = process.env.MEDIA_BASE_URL || '/media') {
   if (!pathMedia) return null;
   if (/^https:\/\//.test(pathMedia)) return pathMedia;
-  return `${pangkal.replace(/\/+$/, '')}/${pathMedia.replace(/^media\//, '')}`;
+  const nama = pathMedia.replace(/^media\//, '');
+  return `${pangkal.replace(/\/+$/, '')}/${nama}?${tandaMedia(nama)}`;
 }
 
 // ---------- Dashboard ----------
@@ -264,6 +266,21 @@ export async function serahkanKeAdmin(roomId, alasan, draftBooking = null) {
       WHERE room_id = $1`,
     [roomId, alasanAman, alasanAman === 'darurat', draftBooking == null ? null : JSON.stringify(draftBooking)],
   );
+}
+
+// Antrean WhatsApp ada di memori, jadi hilang saat restart. Chat 24 jam terakhir
+// yang belum dibalas chatbot diserahkan ke admin.
+export async function serahkanYangBelumDibalas(sebelum = new Date()) {
+  const { rowCount } = await pool.query(
+    `UPDATE percakapan p
+        SET chatbot_aktif = FALSE, alasan_handover = 'server_restart'
+      WHERE p.chatbot_aktif
+        AND (SELECT m.pengirim = 'pelanggan' AND m.dibuat_pada < $1
+                    AND m.dibuat_pada > $1::timestamptz - interval '24 hours'
+               FROM pesan m WHERE m.room_id = p.room_id ORDER BY m.id DESC LIMIT 1)`,
+    [sebelum],
+  );
+  return rowCount;
 }
 
 // Event emergency: tandai darurat tanpa menunggu event handover

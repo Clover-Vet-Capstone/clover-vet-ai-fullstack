@@ -24,7 +24,11 @@ const skemaFee = z.strictObject({
   grooming: nilaiFee, cukur: nilaiFee, reservasi: nilaiFee, rating: nilaiFee, khusus_nominal: nilaiFee,
 }).partial();
 const fieldTambahan = {
-  email: z.email('Email tidak valid').max(100).nullish(),
+  // dirapikan dulu (spasi, huruf besar); "" dianggap kosong
+  email: z.preprocess(
+    (v) => (typeof v === 'string' ? v.trim().toLowerCase() || null : v),
+    z.email('Email tidak valid').max(100).nullish(),
+  ),
   no_hp: z.string().trim().regex(/^08[0-9]{8,11}$/, 'Nomor HP tidak valid (08xxx)').nullish(),
   peran_tambahan: z.array(z.enum(PERAN, `Harus salah satu dari: ${PERAN.join(', ')}`)).optional(),
   uang_mesh: rupiah.optional(),

@@ -11,22 +11,28 @@ const KOLOM = `id::int AS id, nama, jabatan, dokter_id, gaji_pokok::float8 AS ga
   tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar,
   email, no_hp, peran_tambahan, uang_mesh::float8 AS uang_mesh, lembur_per_jam::float8 AS lembur_per_jam, fee`;
 
+// hak_akses hanya dibaca dari akun login (pengguna.peran), tidak disimpan di karyawan
+const KOLOM_BACA = `${KOLOM},
+  (SELECT u.peran FROM pengguna u WHERE u.karyawan_id = karyawan.id AND u.aktif ORDER BY u.id LIMIT 1) AS hak_akses`;
+
 export async function detailKaryawan(id) {
-  const { rows } = await pool.query(`SELECT ${KOLOM} FROM karyawan WHERE id = $1`, [id]);
+  const { rows } = await pool.query(`SELECT ${KOLOM_BACA} FROM karyawan WHERE id = $1`, [id]);
   if (rows.length === 0) throw galat.tidakDitemukan('Karyawan tidak ditemukan');
   return rows[0];
 }
 
 // Untuk halaman Karyawan (superadmin): semua data termasuk gaji dan fee
 export async function daftarKaryawanLengkap() {
-  const { rows } = await pool.query(`SELECT ${KOLOM} FROM karyawan ORDER BY nama`);
+  const { rows } = await pool.query(`SELECT ${KOLOM_BACA} FROM karyawan ORDER BY nama`);
   return { data: rows.map((k) => ({ ...k, fee: { ...FEE_BAWAAN, ...k.fee } })) };
 }
 
-const ubahGalatDuplikat = (err) =>
-  (err.code === '23505'
-    ? galat.duplikatData('Dokter ini sudah terhubung ke karyawan lain')
-    : err);
+const ubahGalatDuplikat = (err) => {
+  if (err.code !== '23505') return err;
+  return galat.duplikatData(err.constraint === 'karyawan_email_unik'
+    ? 'Email sudah dipakai karyawan lain'
+    : 'Dokter ini sudah terhubung ke karyawan lain');
+};
 
 // Jabatan dokter tanpa dokter_id: baris di tabel dokter dibuat otomatis (nama sama dengan
 // karyawan) dalam satu transaksi dengan karyawannya, jadi tidak ada dokter yatim kalau gagal.
@@ -51,7 +57,7 @@ export async function buatKaryawan(d) {
         d.email ?? null, d.no_hp ?? null, d.peran_tambahan ?? [], d.uang_mesh ?? 0, d.lembur_per_jam ?? 0, d.fee ?? {}],
     );
     await klien.query('COMMIT');
-    return rows[0];
+    return { ...rows[0], hak_akses: null }; // karyawan baru belum punya akun
   } catch (err) {
     await klien.query('ROLLBACK').catch(() => {});
     throw ubahGalatDuplikat(err);

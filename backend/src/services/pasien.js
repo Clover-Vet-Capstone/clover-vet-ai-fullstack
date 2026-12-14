@@ -9,7 +9,7 @@ const SUMBER = `
   JOIN pemilik p ON p.id = h.pemilik_id`;
 
 const KOLOM = `
-  h.id::int AS id, h.nama_hewan, h.jenis_hewan, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
+  h.id::int AS id, h.patient_no, h.nama_hewan, h.jenis_hewan, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
   h.steril, h.tanggal_lahir::text AS tanggal_lahir, h.berat_kg::float8 AS berat_kg, h.vaksin, h.alergi,
   h.dibuat_pada AS tanggal_daftar,
   p.id::int AS pemilik_id, p.nama_owner, p.no_hp, p.email, p.alamat,
@@ -17,6 +17,7 @@ const KOLOM = `
 
 const keBentuk = (r) => ({
   id: r.id,
+  patient_no: r.patient_no,
   nama_hewan: r.nama_hewan,
   jenis_hewan: r.jenis_hewan,
   ras_hewan: r.ras_hewan,
@@ -49,6 +50,7 @@ function bangunFilter(f) {
   if (f.q) {
     const pola = param(`%${escapeLike(f.q)}%`);
     const atau = [
+      `h.patient_no ILIKE ${pola}`,
       `h.nama_hewan ILIKE ${pola}`,
       `p.nama_owner ILIKE ${pola}`,
       `p.no_hp ILIKE ${pola}`,
@@ -105,8 +107,11 @@ export async function detailPasien(id) {
       [id],
     ),
     pool.query(
-      `SELECT no_rm, tanggal::text AS tanggal, diagnosa FROM rekam_medis
-        WHERE hewan_id = $1 ORDER BY tanggal DESC, no_rm DESC LIMIT 10`,
+      `SELECT r.no_rm, to_char(r.tanggal AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"+07:00"') AS tanggal,
+              r.diagnosa, r.keluhan,
+              CASE WHEN d.id IS NOT NULL THEN json_build_object('id', d.id, 'nama', d.nama) END AS dokter
+         FROM rekam_medis r LEFT JOIN dokter d ON d.id = r.dokter_id
+        WHERE r.hewan_id = $1 ORDER BY r.tanggal DESC, r.no_rm DESC LIMIT 10`,
       [id],
     ),
   ]);

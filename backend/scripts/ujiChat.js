@@ -51,9 +51,9 @@ async function kirim(teks) {
   const { rows } = await pool.query('SELECT COALESCE(MAX(id), 0)::int AS id FROM pesan WHERE room_id = $1', [roomId]);
   const idTerakhir = rows[0].id;
 
-  const res = await fetch(`http://127.0.0.1:${port}/api/webhook/evolution?rahasia=${encodeURIComponent(rahasia)}`, {
+  const res = await fetch(`http://127.0.0.1:${port}/api/webhook/evolution`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'x-webhook-rahasia': rahasia },
     body: JSON.stringify({
       event: 'messages.upsert',
       data: {

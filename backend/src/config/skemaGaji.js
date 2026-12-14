@@ -6,7 +6,7 @@ export const kategoriGaji = {
   operasi: 'operasi',
 };
 
-// Urutan uang masuk saat pasien bayar: barang/jasa tanpa fee dulu, baru yang ada fee
+// Urutan uang masuk saat pasien bayar: yang tanpa fee dulu, baru yang ada fee
 export const KATEGORI_TANPA_FEE = ['Antar Jemput', 'Pakan', 'Alat Hewan', 'Obat', 'Lainnya'];
 export const KATEGORI_FEE = ['Rawat Inap', 'Operasi', 'Tindakan', 'Grooming', 'Cukur'];
 

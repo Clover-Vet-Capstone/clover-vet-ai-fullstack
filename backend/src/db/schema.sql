@@ -14,9 +14,17 @@ CREATE TABLE pemilik (
   UNIQUE (no_hp, nama_owner)
 );
 
+-- Nomor pasien: PSN-001, PSN-002, ... (lewat 999 tidak dipotong)
+CREATE SEQUENCE urutan_patient_no START 1;
+CREATE FUNCTION buat_patient_no() RETURNS text LANGUAGE sql AS $$
+  SELECT 'PSN-' || CASE WHEN n < 1000 THEN lpad(n::text, 3, '0') ELSE n::text END
+    FROM (SELECT nextval('urutan_patient_no') AS n) AS s
+$$;
+
 CREATE TABLE hewan (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   pemilik_id    BIGINT NOT NULL REFERENCES pemilik(id),
+  patient_no    VARCHAR(20) NOT NULL UNIQUE DEFAULT buat_patient_no(),
   nama_hewan    VARCHAR(50) NOT NULL,
   jenis_hewan   VARCHAR(50) NOT NULL,
   ras_hewan     VARCHAR(50),
@@ -98,7 +106,7 @@ CREATE TABLE karyawan (
   tanggal_masuk  DATE         NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date),
   tanggal_keluar DATE,
   dibuat_pada    TIMESTAMPTZ  NOT NULL DEFAULT now(),
-  email          VARCHAR(100),
+  email          VARCHAR(100) CHECK (email IS NULL OR email ~* '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
   no_hp          VARCHAR(15),
   peran_tambahan TEXT[]       NOT NULL DEFAULT '{}',
   uang_mesh      BIGINT       NOT NULL DEFAULT 0 CHECK (uang_mesh >= 0),
@@ -116,8 +124,11 @@ CREATE TABLE pengguna (
                   CHECK (peran IN ('superadmin','dokter','admin', 'paramedis_groomer')),
   karyawan_id     SMALLINT REFERENCES karyawan(id),  -- dipakai untuk menghitung fee reservasi
   aktif           BOOLEAN NOT NULL DEFAULT TRUE,
+  versi_token     INTEGER NOT NULL DEFAULT 0,      -- naik saat kata sandi diubah; token lama ditolak
   dibuat_pada     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE UNIQUE INDEX karyawan_email_unik ON karyawan (lower(email));
 
 -- ---------- Booking ----------
 CREATE SEQUENCE urutan_booking_id START 1;
@@ -263,7 +274,7 @@ CREATE TABLE rekam_medis (
   booking_id      VARCHAR(20) REFERENCES booking(booking_id),
   dokter_id       SMALLINT    REFERENCES dokter(id),
   no_tagihan      VARCHAR(20) REFERENCES tagihan(no_tagihan),   -- kolom "Invoice" di dashboard
-  tanggal         DATE        NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date),
+  tanggal         TIMESTAMPTZ NOT NULL DEFAULT now(),
   diagnosa        TEXT        NOT NULL CHECK (char_length(diagnosa) BETWEEN 1 AND 2000),
   perawatan       TEXT        NOT NULL CHECK (char_length(perawatan) BETWEEN 1 AND 2000),
   keluhan         TEXT        CHECK (char_length(keluhan) <= 2000),
@@ -274,7 +285,9 @@ CREATE TABLE rekam_medis (
                   CHECK (status IN ('Selesai','Kontrol Ulang','Rawat Inap')),
   kategori        VARCHAR(30) CHECK (kategori IN ('Pemeriksaan Umum','Vaksinasi','Tindakan / Bedah')),
   kontrol_berikutnya DATE,
-  CONSTRAINT rekam_medis_kontrol_check CHECK (kontrol_berikutnya >= tanggal),
+  -- Tindakan & resep dari form: [{ nama, dosis, biaya }]. biaya = estimasi, bukan tagihan
+  items           JSONB       NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(items) = 'array'),
+  CONSTRAINT rekam_medis_kontrol_check CHECK (kontrol_berikutnya >= (tanggal AT TIME ZONE 'Asia/Jakarta')::date),
   final           BOOLEAN     NOT NULL DEFAULT FALSE,           -- kunci: final tidak bisa diubah
   difinalkan_pada TIMESTAMPTZ,
   difinalkan_oleh BIGINT      REFERENCES pengguna(id),
@@ -397,6 +410,20 @@ CREATE UNIQUE INDEX uq_sesi_aktif_per_room
 CREATE INDEX idx_sesi_kedaluwarsa
   ON sesi_percakapan (kedaluwarsa_pada) WHERE status = 'aktif';
 
+
+-- ---------- Log aktivitas ----------
+-- Siapa melakukan apa dan kapan (login dan aksi ubah data). Isi data tidak disimpan.
+CREATE TABLE aktivitas (
+  id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  pengguna_id BIGINT NOT NULL REFERENCES pengguna(id),
+  aksi        VARCHAR(100) NOT NULL,  -- mis. 'masuk', 'tagihan.buat', 'booking.ubah_status'
+  objek       VARCHAR(100),           -- mis. nomor booking atau tagihan yang diubah
+  waktu       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX aktivitas_waktu_idx ON aktivitas (waktu DESC);
+CREATE INDEX aktivitas_pengguna_idx ON aktivitas (pengguna_id, waktu DESC);
+
 -- ============================================================
 -- DATA AWAL
 -- ============================================================
@@ -429,3 +456,9 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
 
 UPDATE layanan SET bisa_dibooking = FALSE WHERE kode = 'cukur';
+
+INSERT INTO dokter (nama, aktif)
+VALUES
+  ('drh. Indra Permana', TRUE),
+  ('drh. Syaiful Islam Tzar M. Yahya', TRUE),
+  ('drh. Hanifah Ulfah', TRUE);

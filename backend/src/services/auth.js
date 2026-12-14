@@ -17,6 +17,7 @@ export function buatToken(pengguna) {
       nama_pengguna: pengguna.nama_pengguna,
       peran: pengguna.peran,
       karyawan_id: pengguna.karyawan_id ?? null,
+      versi: pengguna.versi_token ?? 0,
     },
     process.env.JWT_RAHASIA,
     { expiresIn: process.env.JWT_BERLAKU || '8h' },
@@ -48,7 +49,7 @@ export async function ambilProfil(penggunaId) {
 export async function masuk(namaPengguna, kataSandi) {
   const { rows } = await pool.query(
     `SELECT p.id, p.nama_pengguna, p.kata_sandi_hash, p.peran, p.aktif, p.karyawan_id,
-            COALESCE(k.nama, p.nama_pengguna) AS nama, k.jabatan
+            p.versi_token, COALESCE(k.nama, p.nama_pengguna) AS nama, k.jabatan
        FROM pengguna p LEFT JOIN karyawan k ON k.id = p.karyawan_id
       WHERE p.nama_pengguna = $1`,
     [namaPengguna],

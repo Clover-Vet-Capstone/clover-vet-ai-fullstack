@@ -22,6 +22,9 @@ import rutLayanan from './routes/layanan.js';
 import rutBarang from './routes/barang.js';
 import rutKatalogLayanan from './routes/katalogLayanan.js';
 import rutHargaLayanan from './routes/hargaLayanan.js';
+import rutAktivitas from './routes/aktivitas.js';
+import { catatAktivitas } from './middleware/catatAktivitas.js';
+import { batasStaf, batasKunciSalah } from './middleware/batasUmum.js';
 
 const app = express();
 
@@ -47,12 +50,19 @@ if (asalDiizinkan.length > 0) {
 } else {
   app.use(cors());
 }
+// Pembatas permintaan untuk seluruh /api (lihat middleware/batasUmum.js). Dipasang sebelum pembaca JSON
+// supaya banjir permintaan ditolak sebelum body dibaca. Login punya pembatas sendiri (batasLogin).
+app.use('/api', batasKunciSalah, batasStaf);
+
 // Webhook Evolution membawa foto dalam bentuk base64 (bisa beberapa MB), jauh di atas batas JSON bawaan (100 KB).
 // Rahasia diperiksa lebih dulu supaya hanya Evolution yang boleh mengirim body sebesar ini.
 // Pembaca JSON umum di bawahnya melewati body yang sudah terbaca.
 app.use('/api/webhook', kunciWebhook, express.json({ limit: process.env.WEBHOOK_BODY_LIMIT || '15mb' }));
 
 app.use(express.json());
+
+// Mencatat aksi ubah data oleh staf yang login (setelah respons terkirim), lihat middleware/catatAktivitas.js
+app.use('/api', catatAktivitas);
 
 app.get('/health', async (req, res) => {
   try {
@@ -85,6 +95,7 @@ app.use('/api', rutRekamMedis);
 app.use('/api', rutStatistik);
 app.use('/api', rutKaryawan);
 app.use('/api', rutPengguna);
+app.use('/api', rutAktivitas);
 app.use(rutMedia); // foto pelanggan untuk dashboard: GET /media/:nama (di luar /api)
 
 // Harus paling bawah

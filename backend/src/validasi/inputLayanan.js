@@ -44,6 +44,7 @@ const skemaBuatLayanan = z.object({
   jalur: jalur.nullish(), // kosong = tanpa jalur (kapasitas slot tidak dicek)
   harga: harga.nullish(), // kosong = belum ditentukan (belum bisa masuk tagihan)
   aktif: z.boolean('Harus true atau false').default(true),
+  bisa_dibooking: z.boolean('Harus true atau false').default(true),
   kategori_id: idKategori.nullish(),
 });
 
@@ -59,6 +60,7 @@ export function validasiBuatLayanan(body) {
       jalur: d.jalur ?? null,
       harga: d.harga ?? null,
       aktif: d.aktif,
+      bisa_dibooking: d.bisa_dibooking,
       kategori_id: d.kategori_id ?? null,
     },
   };
@@ -70,21 +72,18 @@ const skemaUbahLayanan = z.object({
   jalur: jalur.nullish(),
   harga: harga.nullish(),
   aktif: z.boolean('Harus true atau false').optional(),
+  bisa_dibooking: z.boolean('Harus true atau false').optional(),
   kategori_id: idKategori.nullish(),
 });
-const FIELD_UBAH_LAYANAN = ['nama', 'jalur', 'harga', 'aktif', 'kategori_id'];
+const FIELD_UBAH_LAYANAN = ['nama', 'jalur', 'harga', 'aktif', 'bisa_dibooking', 'kategori_id'];
 
 export function validasiUbahLayanan(body) {
   if (body && typeof body === 'object' && Object.hasOwn(body, 'kode')) {
     return { ok: false, galat: [{ field: 'kode', pesan: 'Kode layanan tidak bisa diubah' }] };
   }
   const hasil = validasiUbah(skemaUbahLayanan, FIELD_UBAH_LAYANAN, body);
-  if (hasil.ok && (hasil.data.nama === null || hasil.data.aktif === null)) {
-    return {
-      ok: false,
-      galat: [{ field: hasil.data.nama === null ? 'nama' : 'aktif', pesan: 'Tidak boleh dikosongkan' }],
-    };
-  }
+  const kosong = hasil.ok && ['nama', 'aktif', 'bisa_dibooking'].find((f) => hasil.data[f] === null);
+  if (kosong) return { ok: false, galat: [{ field: kosong, pesan: 'Tidak boleh dikosongkan' }] };
   return hasil;
 }
 

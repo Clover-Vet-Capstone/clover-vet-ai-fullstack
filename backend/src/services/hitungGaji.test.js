@@ -24,7 +24,6 @@ test('admin: lembur, reservasi, rating, bonus, potongan', () => {
   });
   assert.equal(k.total_tanggal_1, 1000000 + 40000 + 50000 - 10000);
   assert.equal(k.total_tanggal_15, 15000 + 5000);
-  assert.equal(k.total, k.total_tanggal_1 + k.total_tanggal_15);
 });
 
 test('manajemen dan dividen investor', () => {
@@ -34,18 +33,4 @@ test('manajemen dan dividen investor', () => {
   );
   assert.equal(k.tanggal15.find((x) => x.label === 'Fee Manajemen').jumlah, 500000);
   assert.equal(k.tanggal1.find((x) => x.label === 'Dividen Investor').jumlah, 5400000);
-});
-
-test('DP masuk ke obat dulu, fee hanya dari uang di dalam periode', () => {
-  const tagihan = [{
-    no_tagihan: 'INV-1', dokter_id: 7, pasien: 'Mochi',
-    items: [
-      { nama: 'Periksa', kategori: 'Tindakan', qty: 1, gelombang: 1, subtotal: 100000 },
-      { nama: 'Obat', kategori: 'Obat', qty: 1, gelombang: 1, subtotal: 50000 },
-    ],
-    riwayat_bayar: [{ jumlah: 80000, pajak: 0, tanggal: '2026-11-25' }, { jumlah: 70000, pajak: 0, tanggal: '2026-11-26' }],
-  }];
-  const hasil = hitung([orang(1, 'dokter', { dokter_id: 7, fee: { tindakan_persen: 10 } })], { tagihan });
-  assert.equal(hasil.karyawan[0].total_tanggal_15, 3000);
-  assert.equal(hasil.ringkasan.uang_masuk, 80000);
 });

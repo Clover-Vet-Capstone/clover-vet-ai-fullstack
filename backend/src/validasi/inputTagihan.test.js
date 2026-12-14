@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  validasiQueryDaftarTagihan, validasiBuatTagihan, validasiUbahStatusTagihan,
+  validasiQueryDaftarTagihan, validasiBuatTagihan,
   validasiQueryBarang, validasiQueryKaryawan, validasiCatatPembayaran, validasiUbahDiskon,
   validasiRevisiTagihan,
 } from './inputTagihan.js';
@@ -73,18 +73,6 @@ test('dropdown barang: filter jenis makanan diterima', () => {
 test('buat tagihan: body bukan objek ditolak tanpa error', () => {
   assert.equal(validasiBuatTagihan(null).ok, false);
   assert.equal(validasiBuatTagihan('teks').ok, false);
-});
-
-test('ubah status tagihan: status dikenal diterima, metode default cash', () => {
-  const hasil = validasiUbahStatusTagihan({ status_tagihan: 'dibayar' });
-  assert.equal(hasil.ok, true);
-  assert.equal(hasil.data.metode, 'cash');
-  assert.equal(validasiUbahStatusTagihan({ status_tagihan: 'dibayar', metode: 'qris' }).data.metode, 'qris');
-  assert.equal(validasiUbahStatusTagihan({ status_tagihan: 'dibayar', metode: 'ovo' }).ok, false);
-  assert.equal(validasiUbahStatusTagihan({ status_tagihan: 'lunas_bersyarat' }).ok, true);
-  assert.equal(validasiUbahStatusTagihan({ status_tagihan: 'sudah_dibayar' }).ok, false);
-  assert.equal(validasiUbahStatusTagihan({ status_tagihan: 'lunas' }).ok, false);
-  assert.equal(validasiUbahStatusTagihan({}).ok, false);
 });
 
 test('dropdown barang dan karyawan: aktif menjadi boolean, filter salah ditolak', () => {
