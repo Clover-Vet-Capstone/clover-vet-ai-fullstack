@@ -30,6 +30,7 @@ function LaporanGaji() {
 
     const [laporan, setLaporan] = useState(null)
     const [loading, setLoading] = useState(true)
+    const [errorMuat, setErrorMuat] = useState('')
     const [keyword, setKeyword] = useState('')
     const [filterPeran, setFilterPeran] = useState('semua')
     const [detailId, setDetailId] = useState(null)
@@ -40,10 +41,16 @@ function LaporanGaji() {
     const superAdmin = pengguna.hak_akses === 'super_admin'
 
     const muat = useCallback(() => {
-        return getLaporanGaji(bulan, tahun).then((data) => {
-            setLaporan(data)
-            setLoading(false)
-        })
+        return getLaporanGaji(bulan, tahun)
+            .then((data) => {
+                setLaporan(data)
+                setErrorMuat('')
+            })
+            .catch((err) => {
+                setLaporan(null)
+                setErrorMuat(err.message)
+            })
+            .finally(() => setLoading(false))
     }, [bulan, tahun])
 
     useEffect(() => {
@@ -52,8 +59,20 @@ function LaporanGaji() {
 
     function gantiPeriode(b, t) {
         setLoading(true)
+        setErrorMuat('')
         setBulan(b)
         setTahun(t)
+    }
+
+    if (errorMuat) {
+        return (
+            <div className="tagihan-page">
+                <p className="teks-error">Laporan gaji gagal dimuat: {errorMuat}</p>
+                <button className="btn-outline" onClick={() => { setLoading(true); setErrorMuat(''); muat() }}>
+                    Coba Lagi
+                </button>
+            </div>
+        )
     }
 
     if (loading || !laporan) {
@@ -84,10 +103,14 @@ function LaporanGaji() {
     }
 
     async function handleFinalisasi() {
-        await finalisasiPeriode(bulan, tahun, pengguna.nama)
-        await muat()
+        try {
+            await finalisasiPeriode(bulan, tahun)
+            await muat()
+            setPesan(`Gaji periode ${periode.nama} sudah difinalisasi`)
+        } catch (err) {
+            window.alert(`Finalisasi gagal: ${err.message}`)
+        }
         setKonfirmasiFinal(false)
-        setPesan(`Gaji periode ${periode.nama} sudah difinalisasi`)
     }
 
     return (

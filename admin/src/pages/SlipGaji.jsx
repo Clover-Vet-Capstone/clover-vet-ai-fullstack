@@ -25,16 +25,25 @@ function SlipGaji() {
     const [slip, setSlip] = useState(null)
     const [loading, setLoading] = useState(true)
     const [mengunduh, setMengunduh] = useState(false)
+    const [error, setError] = useState('')
 
     useEffect(() => {
         let batal = false
-        getSlipGaji(user.id, bulan, tahun).then((data) => {
-            if (batal) return
-            setSlip(data)
-            setLoading(false)
-        })
+        getSlipGaji(bulan, tahun)
+            .then((data) => {
+                if (batal) return
+                setSlip(data)
+                setError('')
+                setLoading(false)
+            })
+            .catch((err) => {
+                if (batal) return
+                setSlip(null)
+                setError(err.message)
+                setLoading(false)
+            })
         return () => { batal = true }
-    }, [user.id, bulan, tahun])
+    }, [bulan, tahun])
 
     function gantiPeriode(b, t) {
         setLoading(true)
@@ -74,7 +83,9 @@ function SlipGaji() {
 
             {loading && <div className="card"><p>Memuat slip gaji...</p></div>}
 
-            {!loading && !slip && (
+            {!loading && error && <div className="card"><p className="teks-error">Slip gaji gagal dimuat: {error}</p></div>}
+
+            {!loading && !error && !slip && (
                 <div className="card slip-kosong">
                     Belum ada slip gaji untuk {NAMA_BULAN[bulan - 1]} {tahun}.
                 </div>
@@ -116,7 +127,12 @@ function KartuSlip({ slip, onUnduh, mengunduh }) {
             {slip.catatan && <p className="slip-catatan">Catatan: {slip.catatan}</p>}
             <small className="slip-status">
                 {pengaturan.final
-                    ? <><FiLock /> Final. Difinalisasi {pengaturan.difinalkan_oleh} pada {formatTanggalJam(pengaturan.difinalkan_pada)}.</>
+                    ? (
+                        <>
+                            <FiLock /> Final.
+                            {pengaturan.difinalkan_pada && ` Difinalisasi pada ${formatTanggalJam(pengaturan.difinalkan_pada)}.`}
+                        </>
+                    )
                     : 'Belum difinalisasi Super Admin, angka masih bisa berubah.'}
                 {' '}Dicetak {formatTanggal(new Date())}.
             </small>

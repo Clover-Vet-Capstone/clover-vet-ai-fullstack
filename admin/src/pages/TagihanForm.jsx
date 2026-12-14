@@ -87,6 +87,8 @@ function TagihanForm() {
             .finally(() => setMemuat(false))
     }, [id, modeEdit])
 
+    // Kalau groomer aktifnya cuma satu, langsung terisi otomatis
+    const groomerOtomatis = groomerList.length === 1 ? groomerList[0].id : ''
     const total = hitungTotal(items)
     const totalDiskon = hitungTotalDiskon(items)
     const subtotalKotor = total + totalDiskon
@@ -131,7 +133,7 @@ function TagihanForm() {
         if (!dokterId) return setError('Pilih dokter yang menangani')
         if (items.length === 0) return setError('Tambahkan minimal 1 item tagihan')
         if (items.some((i) => Number(i.qty) < 1)) return setError('Qty setiap item minimal 1')
-        const tanpaGroomer = items.find((i) => KATEGORI_GROOMER.includes(i.kategori) && !i.karyawan_id)
+        const tanpaGroomer = items.find((i) => KATEGORI_GROOMER.includes(i.kategori) && !(i.karyawan_id || groomerOtomatis))
         if (tanpaGroomer) return setError(`Pilih siapa yang mengerjakan "${tanpaGroomer.nama}"`)
         const errDiskon = cekDiskon()
         if (errDiskon) return setError(errDiskon)
@@ -152,7 +154,7 @@ function TagihanForm() {
             qty: Number(i.qty),
             diskon: Number(i.diskon || 0),
             diskonTipe: i.diskonTipe,
-            karyawan_id: i.karyawan_id || null,
+            karyawan_id: KATEGORI_GROOMER.includes(i.kategori) ? i.karyawan_id || groomerOtomatis : null,
         }))
 
         setMenyimpan(true)
@@ -379,7 +381,7 @@ function TagihanForm() {
                                             {KATEGORI_GROOMER.includes(item.kategori) && (
                                                 <select
                                                     className="select-filter"
-                                                    value={item.karyawan_id || ''}
+                                                    value={item.karyawan_id || groomerOtomatis}
                                                     onChange={(e) => ubahItem(i, 'karyawan_id', e.target.value)}
                                                     aria-label={`Dikerjakan oleh, ${item.nama}`}
                                                 >
