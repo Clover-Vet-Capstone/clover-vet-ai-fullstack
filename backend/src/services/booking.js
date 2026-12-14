@@ -62,11 +62,11 @@ export async function buatBooking(data, { sekarang = new Date(), lewatiBatasWakt
 
   // 2. Layanan harus ada dan aktif
   const { rows: daftarLayanan } = await pool.query(
-    'SELECT id, jalur, aktif FROM layanan WHERE kode = $1',
+    'SELECT id, jalur, aktif, bisa_dibooking FROM layanan WHERE kode = $1',
     [data.keperluan],
   );
-  if (daftarLayanan.length === 0 || !daftarLayanan[0].aktif) {
-    throw galat.dataTidakValid([{ field: 'keperluan', pesan: 'Layanan tidak dikenal atau tidak aktif' }]);
+  if (daftarLayanan.length === 0 || !daftarLayanan[0].aktif || !daftarLayanan[0].bisa_dibooking) {
+    throw galat.dataTidakValid([{ field: 'keperluan', pesan: 'Layanan tidak dikenal, tidak aktif, atau tidak bisa dibooking' }]);
   }
   const layanan = daftarLayanan[0];
 

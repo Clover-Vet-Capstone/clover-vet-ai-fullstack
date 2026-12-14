@@ -3,7 +3,7 @@ import { galat } from '../utils/galat.js';
 
 // Dipakai juga oleh daftar layanan di services/referensi.js
 export const SELECT_LAYANAN = `
-  SELECT l.id::int AS id, l.kode, l.nama, l.jalur, l.harga::float8 AS harga, l.aktif,
+  SELECT l.id::int AS id, l.kode, l.nama, l.jalur, l.harga::float8 AS harga, l.aktif, l.bisa_dibooking,
          l.kategori_id::int AS kategori_id, k.kode AS kategori_kode, k.nama AS kategori_nama
     FROM layanan l
     LEFT JOIN kategori_layanan k ON k.id = l.kategori_id`;
@@ -39,9 +39,9 @@ export async function buatLayanan(d) {
   await cekKategori(d.kategori_id);
   try {
     const { rows } = await pool.query(
-      `INSERT INTO layanan (kode, nama, jalur, harga, aktif, kategori_id)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-      [d.kode, d.nama, d.jalur, d.harga, d.aktif, d.kategori_id],
+      `INSERT INTO layanan (kode, nama, jalur, harga, aktif, kategori_id, bisa_dibooking)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [d.kode, d.nama, d.jalur, d.harga, d.aktif, d.kategori_id, d.bisa_dibooking],
     );
     return detailLayanan(rows[0].id);
   } catch (err) {
@@ -49,7 +49,7 @@ export async function buatLayanan(d) {
   }
 }
 
-const KOLOM_UBAH_LAYANAN = ['nama', 'jalur', 'harga', 'aktif', 'kategori_id'];
+const KOLOM_UBAH_LAYANAN = ['nama', 'jalur', 'harga', 'aktif', 'bisa_dibooking', 'kategori_id'];
 
 // d = keluaran validasiUbahLayanan. Hanya field yang ada di d yang diubah.
 export async function ubahLayanan(id, d) {

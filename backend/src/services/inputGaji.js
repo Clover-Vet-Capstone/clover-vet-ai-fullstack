@@ -16,8 +16,11 @@ const KOLOM_LEMBUR = `
   l.id::int AS id, l.karyawan_id, k.nama AS karyawan_nama,
   l.tanggal::text AS tanggal, l.jam::float8 AS jam`;
 
-export async function daftarLembur({ bulan, karyawan_id: karyawanId }) {
-  const { awal, akhir } = rentangBulan(bulan);
+// Kalau akhir periode gaji dikirim (26 s.d. 25), itu yang dipakai; kalau tidak, bulan kalender
+export async function daftarLembur({ bulan, karyawan_id: karyawanId, awal: dari, akhir: sampai }) {
+  const kalender = rentangBulan(bulan);
+  const awal = dari ?? kalender.awal;
+  const akhir = sampai ?? kalender.akhir;
   const nilai = [awal, akhir];
   let tambahan = '';
   if (karyawanId !== undefined) {
@@ -27,7 +30,7 @@ export async function daftarLembur({ bulan, karyawan_id: karyawanId }) {
   const { rows } = await pool.query(
     `SELECT ${KOLOM_LEMBUR}
        FROM lembur l JOIN karyawan k ON k.id = l.karyawan_id
-      WHERE l.tanggal >= $1 AND l.tanggal < $2 ${tambahan}
+      WHERE l.tanggal >= $1 AND l.tanggal ${sampai ? '<=' : '<'} $2 ${tambahan}
       ORDER BY l.tanggal, k.nama`,
     nilai,
   );
@@ -81,4 +84,39 @@ export async function simpanRating({ karyawan_id: karyawanId, bulan, jumlah }) {
     [karyawanId, awal, jumlah],
   );
   return { karyawan_id: karyawanId, bulan, jumlah };
+}
+
+// ---------- Isian manual periode (mengikuti form di FE) ----------
+async function cekBelumFinal(periode) {
+  const { rows } = await pool.query('SELECT 1 FROM finalisasi_gaji WHERE periode = $1', [periode]);
+  if (rows.length > 0) throw galat.sudahFinal('Gaji periode ini sudah difinalisasi, tidak bisa diubah');
+}
+
+export async function simpanPenyesuaian(d) {
+  const periode = `${d.bulan}-01`;
+  await cekBelumFinal(periode);
+  await cekKaryawan(d.karyawan_id);
+  const kolom = ['jam_lembur', 'jumlah_reservasi', 'jumlah_rating', 'bonus', 'potongan', 'catatan']
+    .filter((k) => d[k] !== undefined);
+  // Hanya field yang dikirim yang ditimpa
+  await pool.query(
+    `INSERT INTO gaji_penyesuaian (karyawan_id, periode${kolom.map((k) => `, ${k}`).join('')})
+     VALUES ($1, $2${kolom.map((_, i) => `, $${i + 3}`).join('')})
+     ON CONFLICT (karyawan_id, periode) DO ${kolom.length
+    ? `UPDATE SET ${kolom.map((k) => `${k} = EXCLUDED.${k}`).join(', ')}` : 'NOTHING'}`,
+    [d.karyawan_id, periode, ...kolom.map((k) => d[k])],
+  );
+  return d;
+}
+
+export async function simpanPengaturan(d) {
+  const periode = `${d.bulan}-01`;
+  await cekBelumFinal(periode);
+  await pool.query(
+    `INSERT INTO gaji_periode (periode, laba_bersih, dana_pengembangan) VALUES ($1, $2, $3)
+     ON CONFLICT (periode) DO UPDATE SET laba_bersih = EXCLUDED.laba_bersih,
+       dana_pengembangan = EXCLUDED.dana_pengembangan`,
+    [periode, d.laba_bersih, d.dana_pengembangan],
+  );
+  return d;
 }

@@ -53,11 +53,11 @@ export function hitungSlot({ tanggal, terisi = {}, tanpaKapasitas = false, sekar
 
 export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Date()) {
   const { rows: layanan } = await pool.query(
-    'SELECT id, kode, jalur, aktif FROM layanan WHERE kode = $1',
+    'SELECT id, kode, jalur, aktif, bisa_dibooking FROM layanan WHERE kode = $1',
     [kodeLayanan],
   );
-  if (layanan.length === 0 || !layanan[0].aktif) {
-    throw galat.dataTidakValid([{ field: 'service', pesan: 'Layanan tidak dikenal atau tidak aktif' }]);
+  if (layanan.length === 0 || !layanan[0].aktif || !layanan[0].bisa_dibooking) {
+    throw galat.dataTidakValid([{ field: 'service', pesan: 'Layanan tidak dikenal, tidak aktif, atau tidak bisa dibooking' }]);
   }
 
   const alasan = cekRentangTanggal(tanggal, sekarang);

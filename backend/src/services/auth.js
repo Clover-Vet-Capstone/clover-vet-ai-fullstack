@@ -17,16 +17,41 @@ export function buatToken(pengguna) {
       nama_pengguna: pengguna.nama_pengguna,
       peran: pengguna.peran,
       karyawan_id: pengguna.karyawan_id ?? null,
+      versi: pengguna.versi_token ?? 0,
     },
     process.env.JWT_RAHASIA,
     { expiresIn: process.env.JWT_BERLAKU || '8h' },
   );
 }
 
+// Nama tampilan dan jabatan diambil dari karyawan yang tertaut ke akun.
+// Akun tanpa karyawan (mis. superadmin awal) memakai nama_pengguna sebagai nama.
+export async function ambilProfil(penggunaId) {
+  const { rows } = await pool.query(
+    `SELECT p.id, p.nama_pengguna, p.peran, p.aktif, p.karyawan_id,
+            COALESCE(k.nama, p.nama_pengguna) AS nama, k.jabatan
+       FROM pengguna p LEFT JOIN karyawan k ON k.id = p.karyawan_id
+      WHERE p.id = $1`,
+    [penggunaId],
+  );
+  const p = rows[0];
+  if (!p || !p.aktif) throw galat.tokenTidakValid();
+  return {
+    id: p.id,
+    nama_pengguna: p.nama_pengguna,
+    peran: p.peran,
+    karyawan_id: p.karyawan_id,
+    nama: p.nama,
+    jabatan: p.jabatan ?? null,
+  };
+}
+
 export async function masuk(namaPengguna, kataSandi) {
   const { rows } = await pool.query(
-    `SELECT id, nama_pengguna, kata_sandi_hash, peran, aktif, karyawan_id
-       FROM pengguna WHERE nama_pengguna = $1`,
+    `SELECT p.id, p.nama_pengguna, p.kata_sandi_hash, p.peran, p.aktif, p.karyawan_id,
+            p.versi_token, COALESCE(k.nama, p.nama_pengguna) AS nama, k.jabatan
+       FROM pengguna p LEFT JOIN karyawan k ON k.id = p.karyawan_id
+      WHERE p.nama_pengguna = $1`,
     [namaPengguna],
   );
   const pengguna = rows[0];
@@ -36,5 +61,11 @@ export async function masuk(namaPengguna, kataSandi) {
 
   const token = buatToken(pengguna);
   const { exp } = jwt.decode(token);
-  return { token, peran: pengguna.peran, kedaluwarsa_pada: new Date(exp * 1000).toISOString() };
+  return {
+    token,
+    peran: pengguna.peran,
+    nama: pengguna.nama,
+    jabatan: pengguna.jabatan ?? null,
+    kedaluwarsa_pada: new Date(exp * 1000).toISOString(),
+  };
 }

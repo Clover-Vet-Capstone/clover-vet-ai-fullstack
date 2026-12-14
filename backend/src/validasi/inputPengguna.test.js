@@ -14,10 +14,11 @@ test('buat pengguna: data benar diterima, karyawan_id bawaan null', () => {
   assert.equal(validasiBuatPengguna({ ...dasar, karyawan_id: 3 }).data.karyawan_id, 3);
 });
 
-test('buat pengguna: peran harus salah satu dari empat peran', () => {
-  for (const peran of ['superadmin', 'dokter', 'admin', 'paramedis']) {
+test('buat pengguna: peran harus salah satu dari tiga peran', () => {
+  for (const peran of ['superadmin', 'dokter', 'admin', 'paramedis_groomer']) {
     assert.equal(validasiBuatPengguna({ ...dasar, peran }).ok, true, peran);
   }
+  assert.equal(validasiBuatPengguna({ ...dasar, peran: 'paramedis' }).ok, false);
   assert.equal(validasiBuatPengguna({ ...dasar, peran: 'groomer' }).ok, false);
   assert.equal(validasiBuatPengguna({ ...dasar, peran: undefined }).ok, false);
 });

@@ -32,7 +32,8 @@ export async function ambilJamLembur(bulan) {
 }
 
 // Jumlah grooming dan cukur per karyawan (pelaksana di item tagihan yang sudah dibayar).
-// Layanan dikenali dari kategorinya (layanan.kategori_id -> kategori_layanan.kode), bukan dari kode layanan.
+// Layanan dikenali dari kategorinya (layanan.kategori_id atau harga_layanan.kategori_id -> kategori_layanan.kode),
+// bukan dari kode layanan.
 // Bulan dihitung menurut waktu Jakarta, berdasarkan kapan tagihan dibayar.
 export async function ambilJumlahGroomingCukur(bulan) {
   const { awal, akhir } = ambilRentang(bulan);
@@ -41,10 +42,11 @@ export async function ambilJumlahGroomingCukur(bulan) {
        SELECT ti.karyawan_id, kl.kode AS kategori, ti.jumlah
          FROM tagihan_item ti
          JOIN tagihan t ON t.no_tagihan = ti.no_tagihan
-         JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN layanan l ON l.id = ti.layanan_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         WHERE ti.tipe = 'layanan'
-          AND t.status_tagihan = 'sudah_dibayar'
+          AND t.status_tagihan = 'dibayar'
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
           AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
      )
@@ -70,10 +72,11 @@ export async function ambilOmzetRawatInap(bulan) {
        SELECT ti.karyawan_id, kl.kode AS kategori, ti.subtotal
          FROM tagihan_item ti
          JOIN tagihan t ON t.no_tagihan = ti.no_tagihan
-         JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN layanan l ON l.id = ti.layanan_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         WHERE ti.tipe = 'layanan'
-          AND t.status_tagihan = 'sudah_dibayar'
+          AND t.status_tagihan = 'dibayar'
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
           AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
      )
@@ -135,7 +138,7 @@ export async function ambilOmzetDokter(bulan) {
     `WITH tagihan_bulan AS (
        SELECT t.no_tagihan, t.dokter_id, t.total
          FROM tagihan t
-        WHERE t.status_tagihan = 'sudah_dibayar'
+        WHERE t.status_tagihan = 'dibayar'
           AND t.dokter_id IS NOT NULL
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
           AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
@@ -155,7 +158,8 @@ export async function ambilOmzetDokter(bulan) {
          FROM tagihan_bulan tb
          JOIN tagihan_item ti ON ti.no_tagihan = tb.no_tagihan
          LEFT JOIN layanan l ON l.id = ti.layanan_id
-         LEFT JOIN kategori_layanan kl ON kl.id = l.kategori_id
+         LEFT JOIN harga_layanan hl ON hl.id = ti.harga_layanan_id
+         LEFT JOIN kategori_layanan kl ON kl.id = COALESCE(l.kategori_id, hl.kategori_id)
         GROUP BY tb.dokter_id
      )
      SELECT k.id,
@@ -186,7 +190,7 @@ export async function ambilRingkasanKasus(bulan) {
     `WITH bayar AS (
        SELECT t.no_tagihan, t.dokter_id, t.total
          FROM tagihan t
-        WHERE t.status_tagihan = 'sudah_dibayar'
+        WHERE t.status_tagihan = 'dibayar'
           AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
           AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
      ),
@@ -229,7 +233,7 @@ export async function ambilDetailKasus(karyawanId, jabatan, dokterId, bulan) {
        JOIN tagihan_item ti ON ti.no_tagihan = t.no_tagihan
        JOIN hewan h   ON h.id = t.hewan_id
        JOIN pemilik p ON p.id = t.pemilik_id
-      WHERE t.status_tagihan = 'sudah_dibayar'
+      WHERE t.status_tagihan = 'dibayar'
         AND t.dibayar_pada >= ($1::date::timestamp AT TIME ZONE 'Asia/Jakarta')
         AND t.dibayar_pada <  ($2::date::timestamp AT TIME ZONE 'Asia/Jakarta')
         AND ${untukDokter ? 't.dokter_id = $3' : 'ti.karyawan_id = $3'}

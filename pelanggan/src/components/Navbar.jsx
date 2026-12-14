@@ -41,6 +41,9 @@ function Navbar() {
                             {menu.label}
                         </NavLink> 
                     ))}
+                    <Link to="/login" className="navbar-login-link" onClick={() => setOpen(false)}>
+                        Masuk Staf
+                    </Link>
                 </nav>
             </div>
         </header>

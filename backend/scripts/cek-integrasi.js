@@ -62,7 +62,6 @@ async function cekKonfigurasi() {
   else peringatan('INTENT_API_URL belum diatur', 'intent tidak akan diklasifikasi');
   if (process.env.CORS_ORIGIN) ok('CORS_ORIGIN diatur', process.env.CORS_ORIGIN);
   else peringatan('CORS_ORIGIN kosong', process.env.NODE_ENV === 'production' ? 'PRODUCTION: semua browser ditolak' : 'mode pengembangan: semua asal diizinkan');
-  if (!process.env.NOMOR_WA_KLINIK) peringatan('NOMOR_WA_KLINIK belum diatur', 'tombol konfirmasi WhatsApp di website tidak muncul');
   if (!process.env.MEDIA_BASE_URL) peringatan('MEDIA_BASE_URL belum diatur', 'bawaan /media dipakai untuk url_media');
 }
 
@@ -187,7 +186,7 @@ async function cekAlurData() {
 
   // b. Booking dari chatbot → backend → dashboard
   const tanggal = hariDepan(13);
-  const [slotA, slotB] = await slotKosong(tanggal, 2);
+  const [slotA] = await slotKosong(tanggal, 2);
   if (!slotA) { peringatan('Alur booking dilewati', `tidak ada slot kosong pada ${tanggal}`); return room; }
   const b = await api('POST', '/api/bookings', {
     ...layanan,
@@ -204,16 +203,7 @@ async function cekAlurData() {
     periksa(d.status === 200 && d.data?.saluran === 'chatbot_whatsapp', 'Backend → dashboard: booking muncul dengan saluran chatbot', `HTTP ${d.status}`);
   }
 
-  // c. Website → backend
-  if (slotB) {
-    const w = await api('POST', '/api/publik/booking', {
-      body: { idempotency_key: `${AWALAN}-web-${stempel}`, nama_owner: 'Cek Integrasi', no_hp: '081200000001', nama_hewan: 'Cek Integrasi', jenis_hewan: 'Kucing', keperluan: 'vaksinasi', tanggal_kedatangan: tanggal, jam_kedatangan: slotB },
-    });
-    periksa(w.status === 201, 'Website → backend: booking dari form tersimpan', `HTTP ${w.status}`);
-    if (w.status === 201 && !w.data?.konfirmasi_whatsapp) peringatan('Tautan konfirmasi WhatsApp kosong', 'isi NOMOR_WA_KLINIK');
-  }
-
-  // d. Sesi percakapan (state alur booking)
+  // c. Sesi percakapan (state alur booking)
   const roomSesi = `${AWALAN}-sesi-${stempel}@s.whatsapp.net`;
   const alamatSesi = `/api/chatbot/sesi/${encodeURIComponent(roomSesi)}`;
   await api('PATCH', alamatSesi, { ...layanan, body: { data: { nama_owner: 'Cek Integrasi' }, tahap: 'mengumpulkan_data' } });

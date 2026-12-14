@@ -6,15 +6,14 @@ test('referensi memuat pilihan dropdown utama', () => {
   const r = dataReferensi();
   assert.deepEqual(r.jenis_hewan, ['Kucing', 'Anjing', 'Kelinci', 'Hamster', 'Lainnya']);
   assert.deepEqual(r.jenis_kelamin, ['Jantan', 'Betina']);
-  assert.ok(r.ras_per_jenis.Kucing.includes('Persia'));
-  assert.equal(r.ras_per_jenis.Lainnya, undefined);
+  assert.equal(r.ras_per_jenis, undefined); // ras diisi bebas, tidak ada daftar
 });
 
 test('referensi memuat aturan perpindahan status dan saluran admin', () => {
   const r = dataReferensi();
   assert.deepEqual(r.perpindahan_status.menunggu, ['dikonfirmasi', 'dibatalkan']);
   assert.deepEqual(r.perpindahan_status.selesai, []);
-  assert.deepEqual(r.saluran_admin, ['admin_whatsapp', 'datang_langsung']);
+  assert.deepEqual(r.saluran_admin, ['admin_whatsapp']);
 });
 
 test('referensi memuat daftar slot', () => {

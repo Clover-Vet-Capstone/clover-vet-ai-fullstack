@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
+import { tandaMedia } from '../utils/tandaMedia.js';
 import { escapeLike } from './bookingAdmin.js';
 import { klasifikasiIntent } from './intent.js';
 import { kirimTeksWhatsApp } from './evolution.js';
@@ -11,7 +12,8 @@ const INTENT_SERAHKAN_ADMIN = 'minta_admin';
 export function urlMedia(pathMedia, pangkal = process.env.MEDIA_BASE_URL || '/media') {
   if (!pathMedia) return null;
   if (/^https:\/\//.test(pathMedia)) return pathMedia;
-  return `${pangkal.replace(/\/+$/, '')}/${pathMedia.replace(/^media\//, '')}`;
+  const nama = pathMedia.replace(/^media\//, '');
+  return `${pangkal.replace(/\/+$/, '')}/${nama}?${tandaMedia(nama)}`;
 }
 
 // ---------- Dashboard ----------
@@ -37,7 +39,7 @@ export async function daftarChat(f) {
   const [hitung, daftar] = await Promise.all([
     pool.query(`SELECT COUNT(*)::int AS total FROM percakapan p ${where}`, nilai),
     pool.query(
-      `SELECT p.room_id, p.nama_kontak, p.saluran, p.chatbot_aktif, p.pesan_terakhir_pada,
+      `SELECT p.room_id, p.nama_kontak, p.saluran, p.chatbot_aktif, p.alasan_handover, p.darurat, p.pesan_terakhir_pada,
               m.pengirim AS pesan_pengirim, m.jenis AS pesan_jenis, m.isi AS pesan_isi
          FROM percakapan p
          LEFT JOIN LATERAL (
@@ -56,6 +58,8 @@ export async function daftarChat(f) {
       nama_kontak: r.nama_kontak,
       saluran: r.saluran,
       chatbot_aktif: r.chatbot_aktif,
+      alasan_handover: r.alasan_handover,
+      darurat: r.darurat,
       pesan_terakhir_pada: r.pesan_terakhir_pada,
       pesan_terakhir: r.pesan_pengirim
         ? { pengirim: r.pesan_pengirim, jenis: r.pesan_jenis, isi: r.pesan_isi }
@@ -78,7 +82,7 @@ function bentukPengirim(r, namaKontak) {
 // sebelum = sebelum_berikutnya dari respons sebelumnya.
 export async function riwayatPesan(roomId, { sebelum, batas }) {
   const room = await pool.query(
-    'SELECT room_id, nama_kontak, saluran, chatbot_aktif FROM percakapan WHERE room_id = $1',
+    'SELECT room_id, nama_kontak, saluran, chatbot_aktif, alasan_handover, darurat, draft_booking FROM percakapan WHERE room_id = $1',
     [roomId],
   );
   if (room.rows.length === 0) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
@@ -130,6 +134,14 @@ export async function ubahChatbot(roomId, aktif) {
     await pool.query(
       `UPDATE sesi_percakapan SET status = 'dibatalkan', diperbarui_pada = now()
         WHERE room_id = $1 AND status = 'aktif'`,
+        [roomId],
+    );
+    await pool.query(
+      `UPDATE percakapan
+          SET state_chatbot = CASE WHEN state_chatbot IS NULL THEN NULL
+                                   ELSE jsonb_set(state_chatbot, '{handover}', 'false') END,
+              alasan_handover = NULL, darurat = FALSE, draft_booking = NULL
+        WHERE room_id = $1`,
       [roomId],
     );
   }
@@ -188,7 +200,10 @@ export async function catatPesan(d) {
 
   // Hanya berlaku kalau chatbot masih aktif; WHERE chatbot_aktif = true membuat
   // penyerahan terjadi sekali saja, bukan setiap pelanggan mengulang permintaannya
-  if (hasilIntent.tersedia && hasilIntent.diterima && hasilIntent.intent === INTENT_SERAHKAN_ADMIN) {
+  // Jalur webhook mematikan ini (serahkan_otomatis: false): chatbot sendiri yang memutuskan handover
+  // lewat event, sehingga alasan dan booking_draft ikut tersimpan.
+  if (d.serahkan_otomatis !== false
+      && hasilIntent.tersedia && hasilIntent.diterima && hasilIntent.intent === INTENT_SERAHKAN_ADMIN) {
     const ubah = await pool.query(
       'UPDATE percakapan SET chatbot_aktif = false WHERE room_id = $1 AND chatbot_aktif = true',
       [d.room_id],
@@ -210,7 +225,7 @@ export async function kirimPesanAdmin(roomId, isi, penggunaId) {
 
   // Kirim ke WhatsApp dulu. Kalau gagal, error 502 dilempar dan pesan TIDAK disimpan,
   // jadi riwayat chat tidak menampilkan pesan yang sebenarnya tidak sampai ke pelanggan.
-  if (ruang.rows[0].saluran === 'whatsapp') {
+  if (ruang.rows[0].saluran === 'whatsapp' && process.env.WEBHOOK_SIMULASI !== '1') {
     await kirimTeksWhatsApp(roomId, isi);
   }
 
@@ -225,4 +240,59 @@ export async function kirimPesanAdmin(roomId, isi, penggunaId) {
   );
   if (rows.length === 0) throw galat.tidakDitemukan('Percakapan tidak ditemukan');
   return (await riwayatPesan(roomId, { batas: 1 })).pesan[0];
+}
+
+// ---------- Hasil dari chatbot (AE-2) ----------
+// Simpan state percakapan apa adanya; backend tidak perlu membaca isinya.
+export async function simpanStateChatbot(roomId, state) {
+  if (state == null) return;
+  await pool.query(
+    'UPDATE percakapan SET state_chatbot = $2::jsonb WHERE room_id = $1',
+    [roomId, JSON.stringify(state)],
+  );
+}
+
+// Event handover dari chatbot: matikan chatbot untuk room ini dan simpan alasan serta
+// data booking yang sudah terkumpul, supaya admin tidak perlu bertanya ulang.
+// Alasan "darurat" memberi penanda darurat yang bertahan sampai admin menyalakan bot lagi.
+export async function serahkanKeAdmin(roomId, alasan, draftBooking = null) {
+  const alasanAman = String(alasan ?? 'tidak_dipahami').slice(0, 40);
+  await pool.query(
+    `UPDATE percakapan
+        SET chatbot_aktif = FALSE,
+            alasan_handover = $2,
+            darurat = darurat OR $3::boolean,
+            draft_booking = COALESCE($4::jsonb, draft_booking)
+      WHERE room_id = $1`,
+    [roomId, alasanAman, alasanAman === 'darurat', draftBooking == null ? null : JSON.stringify(draftBooking)],
+  );
+}
+
+// Antrean WhatsApp ada di memori, jadi hilang saat restart. Chat 24 jam terakhir
+// yang belum dibalas chatbot diserahkan ke admin.
+export async function serahkanYangBelumDibalas(sebelum = new Date()) {
+  const { rowCount } = await pool.query(
+    `UPDATE percakapan p
+        SET chatbot_aktif = FALSE, alasan_handover = 'server_restart'
+      WHERE p.chatbot_aktif
+        AND (SELECT m.pengirim = 'pelanggan' AND m.dibuat_pada < $1
+                    AND m.dibuat_pada > $1::timestamptz - interval '24 hours'
+               FROM pesan m WHERE m.room_id = p.room_id ORDER BY m.id DESC LIMIT 1)`,
+    [sebelum],
+  );
+  return rowCount;
+}
+
+// Event emergency: tandai darurat tanpa menunggu event handover
+export async function tandaiDarurat(roomId) {
+  await pool.query('UPDATE percakapan SET darurat = TRUE WHERE room_id = $1', [roomId]);
+}
+
+// Status dan state percakapan untuk webhook. Room yang belum ada dianggap percakapan baru.
+export async function ambilStateChatbot(roomId) {
+  const { rows } = await pool.query(
+    'SELECT chatbot_aktif, state_chatbot FROM percakapan WHERE room_id = $1',
+    [roomId],
+  );
+  return rows.length > 0 ? rows[0] : { chatbot_aktif: true, state_chatbot: null };
 }

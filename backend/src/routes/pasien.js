@@ -11,6 +11,13 @@ import {
 
 const router = Router();
 
+// Diagnosa hanya untuk superadmin dan dokter; admin menerima detail pasien tanpa rekam medis
+function saringRekamMedis(req, hasil) {
+  if (['superadmin', 'dokter'].includes(req.pengguna.peran)) return hasil;
+  const { rekam_medis: _dibuang, ...tanpa } = hasil;
+  return tanpa;
+}
+
 // id yang bukan bilangan bulat positif langsung dijawab 404, tanpa menyentuh database
 function ambilId(req) {
   const id = Number(req.params.id);
@@ -27,18 +34,18 @@ router.get('/pasien', aksesOperasional, bungkusAsync(async (req, res) => {
 router.post('/pasien', aksesOperasional, bungkusAsync(async (req, res) => {
   const validasi = validasiBuatPasien(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.status(201).json(await buatPasien(validasi.data));
+  res.status(201).json(saringRekamMedis(req, await buatPasien(validasi.data)));
 }));
 
 router.get('/pasien/:id', aksesOperasional, bungkusAsync(async (req, res) => {
-  res.json(await detailPasien(ambilId(req)));
+  res.json(saringRekamMedis(req, await detailPasien(ambilId(req))));
 }));
 
 router.patch('/pasien/:id', aksesOperasional, bungkusAsync(async (req, res) => {
   const id = ambilId(req);
   const validasi = validasiUbahPasien(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.json(await ubahPasien(id, validasi.data));
+  res.json(saringRekamMedis(req, await ubahPasien(id, validasi.data)));
 }));
 
 // Menghapus data bersifat permanen, jadi hanya superadmin

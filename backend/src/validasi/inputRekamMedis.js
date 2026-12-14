@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { tanggalAda } from './skemaBooking.js';
-import { tanggalHariIni } from '../utils/waktu.js';
+import { POLA_NO_TAGIHAN } from '../utils/noTagihan.js';
 
 // Parameter yang dikirim kosong ("") dianggap tidak dikirim
 const opsionalQuery = (skema) =>
@@ -10,14 +10,22 @@ const kosongJadiNull = (v) => (typeof v === 'string' && v.trim() === '' ? null :
 const idPositif = z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0')
   .max(2_147_483_647, 'Terlalu besar');
 const idDokter = idPositif.max(32767, 'Terlalu besar'); // kolom id dokter bertipe SMALLINT
-const noTagihan = z.string().trim().toUpperCase().regex(/^TGH-[0-9]{4,}$/, 'Format no_tagihan tidak valid');
+const noTagihan = z.string().trim().toUpperCase().regex(POLA_NO_TAGIHAN, 'Format no_tagihan tidak valid');
 const teksKlinis = (nama) =>
   z.string().trim().min(1, 'Wajib diisi').max(2000, `${nama}: maksimal 2000 karakter`);
 
-// Tanggal harus valid dan tidak boleh di masa depan (menurut WIB)
+// Boleh YYYY-MM-DD (dianggap 00:00) atau YYYY-MM-DDTHH:mm. Tanpa offset dianggap WIB.
+const POLA_WAKTU = /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+const keWib = (v) => {
+  if (v.length === 10) return `${v}T00:00:00+07:00`;
+  return /(Z|[+-]\d{2}:\d{2})$/.test(v) ? v : `${v}+07:00`;
+};
 const tanggalRM = z.string()
-  .refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)')
-  .refine((v) => v <= tanggalHariIni(), 'Tanggal tidak boleh di masa depan');
+  .refine((v) => POLA_WAKTU.test(v) && tanggalAda(v.slice(0, 10)),
+    'Tanggal tidak valid (format YYYY-MM-DD atau YYYY-MM-DDTHH:mm)')
+  .transform(keWib)
+  // toleransi 5 menit untuk selisih jam perangkat
+  .refine((v) => Date.parse(v) <= Date.now() + 5 * 60_000, 'Tanggal tidak boleh di masa depan');
 
 function jalankan(skema, data, pesanTipe) {
   const hasil = skema.safeParse(data && typeof data === 'object' ? data : {});
@@ -32,6 +40,32 @@ function jalankan(skema, data, pesanTipe) {
     };
 }
 
+const STATUS_RM = ['Selesai', 'Kontrol Ulang', 'Rawat Inap'];
+const KATEGORI_RM = ['Pemeriksaan Umum', 'Vaksinasi', 'Tindakan / Bedah'];
+
+// Tindakan & resep. Dikirim saat ubah = mengganti seluruh daftar.
+const itemRM = z.object({
+  nama: z.string().trim().min(1, 'Wajib diisi').max(100, 'Maksimal 100 karakter'),
+  dosis: z.string().trim().max(200, 'Maksimal 200 karakter').default(''),
+  biaya: z.number('Harus berupa angka').int('Harus bilangan bulat (rupiah)')
+    .min(0, 'Tidak boleh negatif').max(1_000_000_000, 'Terlalu besar').default(0),
+});
+
+// Semua boleh kosong, supaya permintaan lama (tanpa field ini) tetap diterima
+const teksOpsional = z.preprocess(kosongJadiNull, z.string().trim().max(2000, 'Maksimal 2000 karakter').nullish());
+const angka = () => z.number('Harus berupa angka');
+const fieldKlinis = {
+  items: z.array(itemRM, 'Harus berupa daftar').max(50, 'Maksimal 50 item').optional(),
+  keluhan: teksOpsional,
+  pemeriksaan: teksOpsional,
+  berat_kg: angka().positive('Harus lebih dari 0').max(999.99, 'Maksimal 999,99').nullish(),
+  suhu_c: angka().min(30, 'Minimal 30').max(45, 'Maksimal 45').nullish(),
+  status: z.enum(STATUS_RM, `Harus salah satu dari: ${STATUS_RM.join(', ')}`).optional(),
+  kategori: z.preprocess(kosongJadiNull, z.enum(KATEGORI_RM, `Harus salah satu dari: ${KATEGORI_RM.join(', ')}`).nullish()),
+  kontrol_berikutnya: z.preprocess(kosongJadiNull,
+    z.string().refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)').nullish()),
+};
+
 // ---------- Tambah rekam medis ----------
 // Pasien ditentukan lewat booking_id ATAU hewan_id. Dengan booking_id, dokter ikut booking
 // kalau dokter_id tidak diisi.
@@ -45,6 +79,7 @@ const skemaBuat = z
     tanggal: tanggalRM.nullish(), // kosong = hari ini (WIB)
     diagnosa: teksKlinis('Diagnosa'),
     perawatan: teksKlinis('Perawatan'),
+    ...fieldKlinis,
   })
   .superRefine((d, ctx) => {
     if ((d.booking_id == null) === (d.hewan_id == null)) {
@@ -63,6 +98,7 @@ const skemaUbah = z.object({
   tanggal: tanggalRM.optional(),
   diagnosa: teksKlinis('Diagnosa').optional(),
   perawatan: teksKlinis('Perawatan').optional(),
+  ...fieldKlinis,
 });
 
 export function validasiUbahRekamMedis(body) {
@@ -75,7 +111,7 @@ export function validasiUbahRekamMedis(body) {
   const hasil = jalankan(skemaUbah, sumber, 'Wajib diisi atau tipe data salah');
   if (!hasil.ok) return hasil;
 
-  const dikirim = ['dokter_id', 'no_tagihan', 'tanggal', 'diagnosa', 'perawatan']
+  const dikirim = ['dokter_id', 'no_tagihan', 'tanggal', 'diagnosa', 'perawatan', ...Object.keys(fieldKlinis)]
     .filter((f) => Object.hasOwn(sumber, f));
   if (dikirim.length === 0) {
     return { ok: false, galat: [{ field: 'body', pesan: 'Kirim minimal satu field yang diubah' }] };

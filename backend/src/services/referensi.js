@@ -1,6 +1,6 @@
 import { pool } from '../db/pool.js';
 import {
-  daftarNilai, rasPerJenis, perpindahanStatus, aturanBooking,
+  daftarNilai, perpindahanStatus, aturanBooking,
 } from '../config/aturan.js';
 import { buatDaftarSlot } from './ketersediaan.js';
 import { SALURAN_ADMIN } from '../validasi/inputAdmin.js';
@@ -33,11 +33,10 @@ export async function daftarDokter({ aktif } = {}) {
 }
 
 // Semua pilihan dropdown yang berasal dari aturan (tanpa database).
-// ras_per_jenis tidak memuat "Lainnya": untuk jenis itu ras diisi bebas.
+// jenis_hewan hanya saran penulisan baku; jenis dan ras hewan boleh diisi bebas.
 export function dataReferensi() {
   return {
     jenis_hewan: daftarNilai.jenisHewan,
-    ras_per_jenis: rasPerJenis,
     jenis_kelamin: daftarNilai.jenisKelamin,
     status_booking: daftarNilai.statusBooking,
     perpindahan_status: perpindahanStatus, // status berikutnya yang boleh dipilih dari tiap status

@@ -4,11 +4,11 @@ import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import { validasiQueryDaftarBooking } from '../validasi/queryBooking.js';
 import {
-  validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus,
+  validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus, validasiJadwalBooking,
 } from '../validasi/inputAdmin.js';
 import { daftarBooking, detailBooking } from '../services/bookingAdmin.js';
 import { buatBooking } from '../services/booking.js';
-import { ubahBooking, ubahStatusBooking } from '../services/ubahBooking.js';
+import { ubahBooking, ubahStatusBooking, ubahJadwalBooking } from '../services/ubahBooking.js';
 
 const router = Router();
 
@@ -51,6 +51,13 @@ router.patch('/booking/:booking_id/status', aksesOperasional, bungkusAsync(async
   const validasi = validasiUbahStatus(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await ubahStatusBooking(id, validasi.data.status_booking));
+}));
+
+router.patch('/booking/:booking_id/jadwal', aksesOperasional, bungkusAsync(async (req, res) => {
+  const id = ambilBookingId(req);
+  const validasi = validasiJadwalBooking(req.body);
+  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  res.json(await ubahJadwalBooking(id, validasi.data));
 }));
 
 export default router;

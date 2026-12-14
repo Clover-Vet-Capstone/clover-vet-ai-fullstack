@@ -2,14 +2,15 @@ import { Router } from 'express';
 import { aksesOperasional } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
-import { tulisPdfTagihan } from '../services/pdfTagihan.js';
+import { POLA_NO_TAGIHAN } from '../utils/noTagihan.js';
 import {
-  validasiQueryDaftarTagihan, validasiBuatTagihan, validasiUbahStatusTagihan,
+  validasiQueryDaftarTagihan, validasiBuatTagihan,
   validasiQueryBarang, validasiQueryKaryawan, validasiCatatPembayaran, validasiUbahDiskon,
+  validasiRevisiTagihan,
 } from '../validasi/inputTagihan.js';
 import {
-  daftarTagihan, detailTagihan, buatTagihan, ubahStatusTagihan, daftarBarang, daftarKaryawan,
-  catatPembayaran, ubahDiskonTagihan,
+  daftarTagihan, detailTagihan, buatTagihan, daftarBarang, daftarKaryawan,
+  catatPembayaran, ubahDiskonTagihan, revisiTagihan,
 } from '../services/tagihan.js';
 
 const router = Router();
@@ -17,7 +18,7 @@ const router = Router();
 // Format nomor yang tidak mungkin ada langsung dijawab 404, tanpa menyentuh database
 function ambilNoTagihan(req) {
   const no = req.params.no_tagihan.toUpperCase();
-  if (!/^TGH-[0-9]{4,}$/.test(no)) throw galat.tidakDitemukan('Tagihan tidak ditemukan');
+  if (!POLA_NO_TAGIHAN.test(no)) throw galat.tidakDitemukan('Tagihan tidak ditemukan');
   return no;
 }
 
@@ -37,15 +38,17 @@ router.get('/tagihan/:no_tagihan', aksesOperasional, bungkusAsync(async (req, re
   res.json(await detailTagihan(ambilNoTagihan(req)));
 }));
 
-// Hanya untuk melunasi sisa; tagihan lunas (final) tidak bisa diubah
-router.patch('/tagihan/:no_tagihan/status', aksesOperasional, bungkusAsync(async (req, res) => {
+// Hanya untuk melunasi sisa (status 'dibayar'); tagihan lunas (final) tidak bisa diubah
+// Revisi: invoice tidak diedit di tempat. Ganti dokter dan seluruh item selama belum lunas;
+// nomor invoice tetap, revisi_ke naik, kondisi sebelumnya masuk riwayat_revisi.
+router.post('/tagihan/:no_tagihan/revisi', aksesOperasional, bungkusAsync(async (req, res) => {
   const no = ambilNoTagihan(req);
-  const validasi = validasiUbahStatusTagihan(req.body);
+  const validasi = validasiRevisiTagihan(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.json(await ubahStatusTagihan(no, validasi.data.status_tagihan, req.pengguna.id));
+  res.status(201).json(await revisiTagihan(no, validasi.data, req.pengguna.id));
 }));
 
-// Catat deposit atau pelunasan
+// Catat DP, pelunasan, atau lunas bersyarat
 router.post('/tagihan/:no_tagihan/pembayaran', aksesOperasional, bungkusAsync(async (req, res) => {
   const no = ambilNoTagihan(req);
   const validasi = validasiCatatPembayaran(req.body);
@@ -53,21 +56,12 @@ router.post('/tagihan/:no_tagihan/pembayaran', aksesOperasional, bungkusAsync(as
   res.status(201).json(await catatPembayaran(no, validasi.data, req.pengguna.id));
 }));
 
-// Atur diskon per item (selama belum final)
+// Atur diskon per item (selama belum final); tercatat sebagai revisi
 router.patch('/tagihan/:no_tagihan/diskon', aksesOperasional, bungkusAsync(async (req, res) => {
   const no = ambilNoTagihan(req);
   const validasi = validasiUbahDiskon(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
-  res.json(await ubahDiskonTagihan(no, validasi.data.items));
-}));
-
-// Unduh invoice sebagai PDF
-router.get('/tagihan/:no_tagihan/pdf', aksesOperasional, bungkusAsync(async (req, res) => {
-  const no = ambilNoTagihan(req);
-  const tagihan = await detailTagihan(no); // 404 ditangani sebelum PDF mulai dikirim
-  res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `attachment; filename="${no}.pdf"`);
-  tulisPdfTagihan(tagihan, res);
+  res.json(await ubahDiskonTagihan(no, validasi.data.items, req.pengguna.id, validasi.data.alasan));
 }));
 
 // Dropdown untuk form tagihan

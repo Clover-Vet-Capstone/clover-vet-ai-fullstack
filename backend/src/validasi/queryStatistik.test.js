@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validasiQueryStatistik } from './queryStatistik.js';
+import { validasiQueryStatistik, validasiQueryKunjungan } from './queryStatistik.js';
 
 // 22 Nov 2026 pukul 02:00 UTC = 09:00 WIB (hari yang sama)
 const sekarang = new Date('2026-11-22T02:00:00Z');
@@ -29,4 +29,19 @@ test('rentang terbalik atau lebih dari 366 hari ditolak', () => {
 
 test('tanggal tidak ada ditolak', () => {
   assert.equal(validasiQueryStatistik({ tanggal_dari: '2026-02-30' }).ok, false);
+});
+
+test('kunjungan: bulan bawaan = periode yang sedang berjalan (tgl 26 sudah periode berikutnya)', () => {
+  assert.deepEqual(validasiQueryKunjungan({}, new Date('2026-11-22T02:00:00Z')).data,
+    { bulan: '2026-11', tanggal_dari: '2026-10-26', tanggal_sampai: '2026-11-25' });
+  assert.deepEqual(validasiQueryKunjungan({}, new Date('2026-11-26T02:00:00Z')).data,
+    { bulan: '2026-12', tanggal_dari: '2026-11-26', tanggal_sampai: '2026-12-25' });
+  assert.equal(validasiQueryKunjungan({}, new Date('2026-12-28T02:00:00Z')).data.bulan, '2027-01');
+});
+
+test('kunjungan: bulan dipilih sendiri, format salah ditolak', () => {
+  assert.deepEqual(validasiQueryKunjungan({ bulan: '2027-01' }).data,
+    { bulan: '2027-01', tanggal_dari: '2026-12-26', tanggal_sampai: '2027-01-25' });
+  assert.equal(validasiQueryKunjungan({ bulan: '2026-13' }).ok, false);
+  assert.equal(validasiQueryKunjungan({ bulan: 'november' }).ok, false);
 });

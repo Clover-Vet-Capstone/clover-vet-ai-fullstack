@@ -4,38 +4,70 @@ import { tanggalHariIni } from '../utils/waktu.js';
 import { rentangBulan } from '../utils/bulan.js';
 import { cekDokter } from './booking.js';
 import { cekJabatanDokter } from '../validasi/inputKaryawan.js';
+import { FEE_BAWAAN } from '../config/skemaGaji.js';
 
 // Memuat gaji pokok, jadi hanya dipakai route superadmin
 const KOLOM = `id::int AS id, nama, jabatan, dokter_id, gaji_pokok::float8 AS gaji_pokok, aktif,
-  tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar`;
+  tanggal_masuk::text AS tanggal_masuk, tanggal_keluar::text AS tanggal_keluar,
+  email, no_hp, peran_tambahan, uang_mesh::float8 AS uang_mesh, lembur_per_jam::float8 AS lembur_per_jam, fee`;
+
+// hak_akses hanya dibaca dari akun login (pengguna.peran), tidak disimpan di karyawan
+const KOLOM_BACA = `${KOLOM},
+  (SELECT u.peran FROM pengguna u WHERE u.karyawan_id = karyawan.id AND u.aktif ORDER BY u.id LIMIT 1) AS hak_akses`;
 
 export async function detailKaryawan(id) {
-  const { rows } = await pool.query(`SELECT ${KOLOM} FROM karyawan WHERE id = $1`, [id]);
+  const { rows } = await pool.query(`SELECT ${KOLOM_BACA} FROM karyawan WHERE id = $1`, [id]);
   if (rows.length === 0) throw galat.tidakDitemukan('Karyawan tidak ditemukan');
   return rows[0];
 }
 
-const ubahGalatDuplikat = (err) =>
-  (err.code === '23505'
-    ? galat.duplikatData('Dokter ini sudah terhubung ke karyawan lain')
-    : err);
+// Untuk halaman Karyawan (superadmin): semua data termasuk gaji dan fee
+export async function daftarKaryawanLengkap() {
+  const { rows } = await pool.query(`SELECT ${KOLOM_BACA} FROM karyawan ORDER BY nama`);
+  return { data: rows.map((k) => ({ ...k, fee: { ...FEE_BAWAAN, ...k.fee } })) };
+}
 
+const ubahGalatDuplikat = (err) => {
+  if (err.code !== '23505') return err;
+  return galat.duplikatData(err.constraint === 'karyawan_email_unik'
+    ? 'Email sudah dipakai karyawan lain'
+    : 'Dokter ini sudah terhubung ke karyawan lain');
+};
+
+// Jabatan dokter tanpa dokter_id: baris di tabel dokter dibuat otomatis (nama sama dengan
+// karyawan) dalam satu transaksi dengan karyawannya, jadi tidak ada dokter yatim kalau gagal.
+// Dengan dokter_id: dokter yang sudah ada ditautkan (dokter itu harus aktif dan belum terhubung).
 export async function buatKaryawan(d) {
   await cekDokter(d.dokter_id);
+  const klien = await pool.connect();
   try {
-    const { rows } = await pool.query(
-      `INSERT INTO karyawan (nama, jabatan, dokter_id, gaji_pokok, tanggal_masuk)
-       VALUES ($1, $2, $3, $4, COALESCE($5::date, (now() AT TIME ZONE 'Asia/Jakarta')::date))
+    await klien.query('BEGIN');
+    let dokterId = d.dokter_id;
+    if (d.jabatan === 'dokter' && dokterId == null) {
+      const baru = await klien.query('INSERT INTO dokter (nama) VALUES ($1) RETURNING id', [d.nama]);
+      dokterId = baru.rows[0].id;
+    }
+    const { rows } = await klien.query(
+      `INSERT INTO karyawan (nama, jabatan, dokter_id, gaji_pokok, tanggal_masuk,
+                             email, no_hp, peran_tambahan, uang_mesh, lembur_per_jam, fee)
+       VALUES ($1, $2, $3, $4, COALESCE($5::date, (now() AT TIME ZONE 'Asia/Jakarta')::date),
+               $6, $7, $8, $9, $10, $11)
        RETURNING ${KOLOM}`,
-      [d.nama, d.jabatan, d.dokter_id, d.gaji_pokok, d.tanggal_masuk],
+      [d.nama, d.jabatan, dokterId, d.gaji_pokok, d.tanggal_masuk,
+        d.email ?? null, d.no_hp ?? null, d.peran_tambahan ?? [], d.uang_mesh ?? 0, d.lembur_per_jam ?? 0, d.fee ?? {}],
     );
-    return rows[0];
+    await klien.query('COMMIT');
+    return { ...rows[0], hak_akses: null }; // karyawan baru belum punya akun
   } catch (err) {
+    await klien.query('ROLLBACK').catch(() => {});
     throw ubahGalatDuplikat(err);
+  } finally {
+    klien.release();
   }
 }
 
-const KOLOM_UBAH = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif', 'tanggal_masuk', 'tanggal_keluar'];
+const KOLOM_UBAH = ['nama', 'jabatan', 'dokter_id', 'gaji_pokok', 'aktif', 'tanggal_masuk', 'tanggal_keluar',
+  'email', 'no_hp', 'peran_tambahan', 'uang_mesh', 'lembur_per_jam', 'fee'];
 
 // d = keluaran validasiUbahKaryawan. Karyawan tidak dihapus, cukup dinonaktifkan (aktif: false),
 // supaya riwayat tagihan dan gaji tetap utuh.

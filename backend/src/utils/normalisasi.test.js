@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  normalisasiNoHp, normalisasiUmur, umurWajar, cocokkanKategori,
+  normalisasiNoHp, normalisasiUmur, cocokkanKategori,
 } from './normalisasi.js';
 
 test('no HP: format +62, 62, spasi, dan tanda hubung dinormalkan ke 08', () => {
@@ -27,13 +27,6 @@ test('umur: format salah atau nol ditolak', () => {
   assert.equal(normalisasiUmur('0 bulan'), null);
   assert.equal(normalisasiUmur('dua tahun'), null);
   assert.equal(normalisasiUmur(undefined), null);
-});
-
-test('umur wajar per jenis hewan', () => {
-  assert.equal(umurWajar('Kucing', 25 * 12), true);
-  assert.equal(umurWajar('Kucing', 34 * 12), false);
-  assert.equal(umurWajar('Hamster', 5 * 12), false);
-  assert.equal(umurWajar('Lainnya', 40 * 12), true);
 });
 
 test('kategori: tidak peka huruf besar-kecil, hasil memakai penulisan baku', () => {

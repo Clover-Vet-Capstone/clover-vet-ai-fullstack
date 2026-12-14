@@ -504,3 +504,38 @@
         max-width: 85%;
     }
 }
+/* ===== Simulasi WhatsApp, galat, dan foto ===== */
+.chatbot-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.chat-galat {
+    padding: 8px 12px;
+    font-size: 13px;
+    color: #a12b2b;
+    background: #fdeaea;
+    border: 1px solid #f3c4c4;
+    border-radius: 8px;
+}
+
+.chat-galat-kirim {
+    margin: 0 12px 8px;
+}
+
+.bubble-gambar {
+    display: block;
+    max-width: 100%;
+    max-height: 260px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+}
+
+.bubble-info {
+    font-size: 12px;
+    font-style: italic;
+    color: #777;
+}

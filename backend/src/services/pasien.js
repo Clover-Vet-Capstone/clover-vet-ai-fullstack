@@ -2,7 +2,6 @@ import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
 import { normalisasiNoHp } from '../utils/normalisasi.js';
 import { escapeLike } from './bookingAdmin.js';
-import { bakukanRas } from '../validasi/inputPasien.js';
 
 // "Pasien" = satu hewan beserta pemiliknya
 const SUMBER = `
@@ -10,20 +9,25 @@ const SUMBER = `
   JOIN pemilik p ON p.id = h.pemilik_id`;
 
 const KOLOM = `
-  h.id::int AS id, h.nama_hewan, h.jenis_hewan, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
-  h.steril,
+  h.id::int AS id, h.patient_no, h.nama_hewan, h.jenis_hewan, h.ras_hewan, h.jenis_kelamin, h.warna_bulu,
+  h.steril, h.tanggal_lahir::text AS tanggal_lahir, h.berat_kg::float8 AS berat_kg, h.vaksin, h.alergi,
   h.dibuat_pada AS tanggal_daftar,
   p.id::int AS pemilik_id, p.nama_owner, p.no_hp, p.email, p.alamat,
   (SELECT COUNT(*)::int FROM booking b WHERE b.hewan_id = h.id) AS jumlah_booking`;
 
 const keBentuk = (r) => ({
   id: r.id,
+  patient_no: r.patient_no,
   nama_hewan: r.nama_hewan,
   jenis_hewan: r.jenis_hewan,
   ras_hewan: r.ras_hewan,
   jenis_kelamin: r.jenis_kelamin,
   warna_bulu: r.warna_bulu,
   steril: r.steril,
+  tanggal_lahir: r.tanggal_lahir,
+  berat_kg: r.berat_kg,
+  vaksin: r.vaksin,
+  alergi: r.alergi,
   tanggal_daftar: r.tanggal_daftar,
   jumlah_booking: r.jumlah_booking,
   pemilik: {
@@ -41,11 +45,12 @@ function bangunFilter(f) {
   const nilai = [];
   const param = (v) => { nilai.push(v); return `$${nilai.length}`; };
 
-  if (f.jenis_hewan) kondisi.push(`h.jenis_hewan = ${param(f.jenis_hewan)}`);
+  if (f.jenis_hewan) kondisi.push(`lower(h.jenis_hewan) = lower(${param(f.jenis_hewan)})`);
   if (f.steril !== undefined) kondisi.push(`h.steril = ${param(f.steril)}`);
   if (f.q) {
     const pola = param(`%${escapeLike(f.q)}%`);
     const atau = [
+      `h.patient_no ILIKE ${pola}`,
       `h.nama_hewan ILIKE ${pola}`,
       `p.nama_owner ILIKE ${pola}`,
       `p.no_hp ILIKE ${pola}`,
@@ -102,8 +107,11 @@ export async function detailPasien(id) {
       [id],
     ),
     pool.query(
-      `SELECT no_rm, tanggal::text AS tanggal, diagnosa FROM rekam_medis
-        WHERE hewan_id = $1 ORDER BY tanggal DESC, no_rm DESC LIMIT 10`,
+      `SELECT r.no_rm, to_char(r.tanggal AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"+07:00"') AS tanggal,
+              r.diagnosa, r.keluhan,
+              CASE WHEN d.id IS NOT NULL THEN json_build_object('id', d.id, 'nama', d.nama) END AS dokter
+         FROM rekam_medis r LEFT JOIN dokter d ON d.id = r.dokter_id
+        WHERE r.hewan_id = $1 ORDER BY r.tanggal DESC, r.no_rm DESC LIMIT 10`,
       [id],
     ),
   ]);
@@ -138,9 +146,11 @@ export async function buatPasien(data) {
       [data.nama_owner, data.no_hp, data.email, data.alamat],
     );
     const { rows: [hewan] } = await pool.query(
-      `INSERT INTO hewan (pemilik_id, nama_hewan, jenis_hewan, ras_hewan, jenis_kelamin, warna_bulu, steril)
-       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::int AS id`,
-      [pemilik.id, data.nama_hewan, data.jenis_hewan, data.ras_hewan, data.jenis_kelamin, data.warna_bulu, data.steril],
+      `INSERT INTO hewan (pemilik_id, nama_hewan, jenis_hewan, ras_hewan, jenis_kelamin, warna_bulu, steril,
+                          tanggal_lahir, berat_kg, vaksin, alergi)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id::int AS id`,
+      [pemilik.id, data.nama_hewan, data.jenis_hewan, data.ras_hewan, data.jenis_kelamin, data.warna_bulu, data.steril,
+        data.tanggal_lahir, data.berat_kg, data.vaksin, data.alergi],
     );
     hewanId = hewan.id;
   } catch (err) {
@@ -150,7 +160,8 @@ export async function buatPasien(data) {
 }
 
 const KOLOM_PEMILIK = ['nama_owner', 'no_hp', 'email', 'alamat'];
-const KOLOM_HEWAN = ['nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', 'steril'];
+const KOLOM_HEWAN = ['nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', 'steril',
+  'tanggal_lahir', 'berat_kg', 'vaksin', 'alergi'];
 
 // Menyusun "SET kolom = $n, ..." dari daftar kolom yang diizinkan (nama kolom tidak pernah dari pengguna)
 function bangunSet(data, kolomBoleh, mulai) {
@@ -173,18 +184,6 @@ export async function ubahPasien(id, data) {
     );
     if (rows.length === 0) throw galat.tidakDitemukan('Pasien tidak ditemukan');
     const lama = rows[0];
-
-    // Jenis dan ras saling terkait, jadi diperiksa bersama dengan nilai akhirnya
-    if (Object.hasOwn(data, 'jenis_hewan') || Object.hasOwn(data, 'ras_hewan')) {
-      const jenisAkhir = data.jenis_hewan ?? lama.jenis_hewan;
-      const rasAkhir = Object.hasOwn(data, 'ras_hewan') ? data.ras_hewan : lama.ras_hewan;
-      const ras = bakukanRas(jenisAkhir, rasAkhir);
-      if (ras.galat) {
-        const sisipan = Object.hasOwn(data, 'ras_hewan') ? '' : ' (kirim juga ras_hewan yang baru)';
-        throw galat.dataTidakValid([{ field: 'ras_hewan', pesan: ras.galat + sisipan }]);
-      }
-      data = { ...data, ras_hewan: ras.ras };
-    }
 
     const pemilik = bangunSet(data, KOLOM_PEMILIK, 2);
     if (pemilik.ada) {

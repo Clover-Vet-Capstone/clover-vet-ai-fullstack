@@ -9,9 +9,9 @@ import { formatRupiah } from '../utils/format'
 import './Dashboard.css'
 
 const STATUS_BOOKING = {
-    menunggu_konfirmasi: 'Menunggu Konfirmasi',
-    terjadwal: 'Terjadwal',
-    sedang_diperiksa: 'Sedang Diperiksa',
+    menunggu: 'Menunggu',
+    dikonfirmasi: 'dikonfirmasi',
+    dibatalkan: 'Dibatalkan',
     selesai: 'Selesai',
 }
 

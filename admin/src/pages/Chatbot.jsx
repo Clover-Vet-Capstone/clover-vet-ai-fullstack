@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { FiArrowLeft, FiSearch, FiSend, FiAlertTriangle } from 'react-icons/fi'
 import {
-    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan, labelAlasan, tampilNoHp, labelPengirim, labelPengirimSingkat,
+    getPercakapanList, getPercakapan, kirimBalasanAdmin, ubahPenanganan,
+    labelAlasan, tampilNoHp, labelPengirim, labelPengirimSingkat,
 } from '../services/chatbotService'
 import './Chatbot.css'
 
@@ -11,7 +12,7 @@ const FILTER = [
     { value: 'ai', label: 'Ditangani AI' },
 ]
 
-const JEDA_REFRESH_MS = 1000
+const JEDA_REFRESH_MS = 2000
 
 function jam(waktu) {
     return new Date(waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
@@ -38,11 +39,16 @@ function Chatbot() {
     const [filter, setFilter] = useState('semua')
     const [aktifId, setAktifId] = useState(null)
     const [percakapan, setPercakapan] = useState(null)
+    const [galatMuat, setGalatMuat] = useState('')
     const aktifRef = useRef(null)
 
     function muatList() {
         return getPercakapanList().then((data) => {
             setList(data)
+            setGalatMuat('')
+        }).catch((error) => {
+            setGalatMuat(error.message)
+        }).finally(() => {
             setLoading(false)
         })
     }
@@ -57,6 +63,8 @@ function Chatbot() {
             try {
                 await muatList()
                 if (aktifRef.current) setPercakapan(await getPercakapan(aktifRef.current))
+            } catch (error) {
+                setGalatMuat(error.message)
             } finally {
                 sedangMuat = false
             }
@@ -68,9 +76,12 @@ function Chatbot() {
     async function bukaPercakapan(id) {
         setAktifId(id)
         aktifRef.current = id
-        const data = await getPercakapan(id)
-        setPercakapan(data)
-        muatList()
+        try {
+            setPercakapan(await getPercakapan(id))
+            muatList()
+        } catch (error) {
+            setGalatMuat(error.message)
+        }
     }
 
     async function handleKirim(teks) {
@@ -80,9 +91,13 @@ function Chatbot() {
     }
 
     async function handleToggleAI(aiAktif) {
-        const data = await ubahPenanganan(percakapan.id, !aiAktif)
-        setPercakapan(data)
-        muatList()
+        try {
+            const data = await ubahPenanganan(percakapan.id, !aiAktif)
+            setPercakapan(data)
+            muatList()
+        } catch (error) {
+            setGalatMuat(error.message)
+        }
     }
 
     const jumlahPerluAdmin = list.filter((p) => p.handover).length
@@ -102,9 +117,13 @@ function Chatbot() {
     return (
         <div className="chatbot-page">
             <div className="chatbot-header">
-                <h1>Chatbot</h1>
-                <p>Pantau percakapan WhatsApp dan balas pelanggan yang perlu dibantu admin</p>
+                <div>
+                    <h1>Chatbot</h1>
+                    <p>Pantau percakapan WhatsApp dan balas pelanggan yang perlu dibantu admin</p>
+                </div>
             </div>
+
+            {galatMuat && <p className="chat-galat">{galatMuat}</p>}
 
             <div className={`chat-wrap ${aktifId ? 'ada-aktif' : ''}`}>
                 <aside className="chat-sidebar">
@@ -194,6 +213,7 @@ function Chatbot() {
 function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
     const [teks, setTeks] = useState('')
     const [mengirim, setMengirim] = useState(false)
+    const [galatKirim, setGalatKirim] = useState('')
     const bawahRef = useRef(null)
 
     const aiAktif = !percakapan.handover
@@ -207,9 +227,15 @@ function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
         const isi = teks.trim()
         if (!isi || aiAktif) return
         setMengirim(true)
-        await onKirim(isi)
-        setTeks('')
-        setMengirim(false)
+        setGalatKirim('')
+        try {
+            await onKirim(isi)
+            setTeks('')
+        } catch (error) {
+            setGalatKirim(error.message)
+        } finally {
+            setMengirim(false)
+        }
     }
 
     function handleKeyDown(e) {
@@ -261,6 +287,8 @@ function RuangChat({ percakapan, onKembali, onKirim, onToggleAI }) {
                 <div ref={bawahRef} />
             </div>
 
+            {galatKirim && <p className="chat-galat chat-galat-kirim">{galatKirim}</p>}
+
             <form className="chat-input" onSubmit={kirim}>
                 {aiAktif ? (
                     <p className="chat-input-info">
@@ -305,7 +333,13 @@ function Bubble({ pesan }) {
                 {pesan.pengirim !== 'pelanggan' && (
                     <span className="bubble-pengirim">{labelPengirim(pesan)}</span>
                 )}
-                <p>{pesan.teks}</p>
+                {pesan.url_gambar && (
+                    <a href={pesan.url_gambar} target="_blank" rel="noreferrer">
+                        <img className="bubble-gambar" src={pesan.url_gambar} alt="Foto dari pelanggan" loading="lazy" />
+                    </a>
+                )}
+                {pesan.jenis === 'gambar' && !pesan.url_gambar && <p className="bubble-info">Foto tidak bisa ditampilkan</p>}
+                {pesan.teks && <p>{pesan.teks}</p>}
                 <span className="bubble-jam">{jam(pesan.waktu)}</span>
             </div>
         </div>

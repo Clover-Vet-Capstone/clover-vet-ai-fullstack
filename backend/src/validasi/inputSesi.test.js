@@ -18,10 +18,16 @@ test('data dibakukan: no HP dan jenis hewan', () => {
   assert.equal(hasil.data.jenis_kelamin, 'Jantan');
 });
 
-test('nilai di luar daftar ditolak saat itu juga', () => {
+test('jenis hewan bebas: nilai di luar daftar tetap diterima apa adanya', () => {
   const hasil = validasiDataSesi({ jenis_hewan: 'ular' });
+  assert.equal(hasil.ok, true);
+  assert.equal(hasil.data.jenis_hewan, 'ular');
+});
+
+test('jenis kelamin di luar Jantan/Betina ditolak saat itu juga', () => {
+  const hasil = validasiDataSesi({ jenis_kelamin: 'campur' });
   assert.equal(hasil.ok, false);
-  assert.deepEqual(namaField(hasil), ['jenis_hewan']);
+  assert.deepEqual(namaField(hasil), ['jenis_kelamin']);
 });
 
 test('field yang tidak dikenal ditolak, bukan dibuang diam-diam', () => {
@@ -44,19 +50,9 @@ test('field wajib tidak bisa dikosongkan, field opsional bisa dihapus dengan nul
   assert.equal(hasil.data.ras_hewan, null);
 });
 
-test('aturan antar-field memakai data lama: ras harus cocok dengan jenis yang sudah diberikan', () => {
+test('ras bebas: ras apa pun diterima untuk jenis hewan apa pun', () => {
   assert.equal(validasiDataSesi({ ras_hewan: 'Persia' }, { jenis_hewan: 'Kucing' }).ok, true);
-
-  const bentrok = validasiDataSesi({ jenis_hewan: 'Kelinci' }, { jenis_hewan: 'Kucing', ras_hewan: 'Persia' });
-  assert.equal(bentrok.ok, false);
-  assert.deepEqual(namaField(bentrok), ['ras_hewan']);
-
-  // Chatbot bisa memperbaikinya dengan mengosongkan ras sekaligus
-  const diperbaiki = validasiDataSesi(
-    { jenis_hewan: 'Kelinci', ras_hewan: null },
-    { jenis_hewan: 'Kucing', ras_hewan: 'Persia' },
-  );
-  assert.equal(diperbaiki.ok, true);
+  assert.equal(validasiDataSesi({ jenis_hewan: 'Kelinci' }, { jenis_hewan: 'Kucing', ras_hewan: 'Persia' }).ok, true);
 });
 
 test('sterilisasi untuk hamster ditolak memakai jenis hewan yang sudah tersimpan', () => {
@@ -101,9 +97,8 @@ test('booking dari sesi: data baku, kunci idempotency dari id sesi, saluran what
   assert.equal(hasil.data.notes, null);
 });
 
-test('booking dari sesi: channel web, dan channel yang salah ditolak', () => {
-  assert.equal(validasiBookingDariSesi({ id: 7, data: dataLengkap }, 'web').data.saluran, 'chatbot_web');
-  for (const salah of ['sms', 'constructor', 5, null]) {
+test('booking dari sesi: channel web dan channel lain ditolak (hanya whatsapp)', () => {
+  for (const salah of ['web', 'sms', 'constructor', 5, null]) {
     const hasil = validasiBookingDariSesi({ id: 7, data: dataLengkap }, salah);
     assert.equal(hasil.ok, false);
     assert.deepEqual(namaField(hasil), ['channel']);

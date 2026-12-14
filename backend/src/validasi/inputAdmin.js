@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { daftarNilai } from '../config/aturan.js';
-import { skemaBooking } from './skemaBooking.js';
+import { skemaBooking, tanggalAda } from './skemaBooking.js';
 
 const kosongJadiNull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
@@ -17,7 +17,7 @@ function daftarGalat(error) {
 }
 
 // ---------- Admin membuat booking ----------
-export const SALURAN_ADMIN = ['admin_whatsapp', 'datang_langsung'];
+export const SALURAN_ADMIN = ['admin_whatsapp'];
 const STATUS_AWAL = ['menunggu', 'dikonfirmasi'];
 
 const skemaTambahanAdmin = z.object({
@@ -47,8 +47,7 @@ export function validasiBookingAdmin(body) {
     data: {
       ...utama.data,
       saluran: t.saluran,
-      // Datang langsung: pelanggan sudah hadir, jadi langsung dikonfirmasi (usulan, menunggu PIC)
-      status_booking: t.status_booking ?? (t.saluran === 'datang_langsung' ? 'dikonfirmasi' : 'menunggu'),
+      status_booking: t.status_booking ?? 'menunggu',
       dokter_id: t.dokter_id ?? null,
       idempotency_key: t.idempotency_key ?? null,
     },
@@ -72,6 +71,22 @@ const skemaUbahBooking = z
 
 export function validasiUbahBooking(body) {
   const hasil = skemaUbahBooking.safeParse(body && typeof body === 'object' ? body : {});
+  return hasil.success
+    ? { ok: true, data: hasil.data }
+    : { ok: false, galat: daftarGalat(hasil.error) };
+}
+
+// ---------- Jadwal ulang ----------
+// Tanggal, jam, layanan, dan dokter diganti sekaligus. dokter_id: tidak dikirim = tidak diubah, null = hapus dokter.
+const skemaJadwalBooking = z.object({
+  keperluan: z.string().trim().toLowerCase().regex(/^[a-z_]+$/, 'Kode layanan tidak valid'),
+  tanggal_kedatangan: z.string().refine(tanggalAda, 'Tanggal tidak valid (format YYYY-MM-DD)'),
+  jam_kedatangan: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Jam tidak valid (format HH:MM)'),
+  dokter_id: idDokter.nullable().optional(),
+});
+
+export function validasiJadwalBooking(body) {
+  const hasil = skemaJadwalBooking.safeParse(body && typeof body === 'object' ? body : {});
   return hasil.success
     ? { ok: true, data: hasil.data }
     : { ok: false, galat: daftarGalat(hasil.error) };

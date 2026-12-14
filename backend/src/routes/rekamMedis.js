@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { aksesOperasional, aksesKlinis } from '../middleware/autentikasi.js';
+import { aksesKlinis } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
 import {
@@ -18,24 +18,24 @@ function ambilNoRm(req) {
   return no;
 }
 
-router.get('/rekam-medis', aksesOperasional, bungkusAsync(async (req, res) => {
+router.get('/rekam-medis', aksesKlinis, bungkusAsync(async (req, res) => {
   const validasi = validasiQueryRekamMedis(req.query);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.json(await daftarRekamMedis(validasi.data));
 }));
 
-router.post('/rekam-medis', aksesOperasional, bungkusAsync(async (req, res) => {
+router.post('/rekam-medis', aksesKlinis, bungkusAsync(async (req, res) => {
   const validasi = validasiBuatRekamMedis(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
   res.status(201).json(await buatRekamMedis(validasi.data, req.pengguna.id));
 }));
 
-router.get('/rekam-medis/:no_rm', aksesOperasional, bungkusAsync(async (req, res) => {
+router.get('/rekam-medis/:no_rm', aksesKlinis, bungkusAsync(async (req, res) => {
   res.json(await detailRekamMedis(ambilNoRm(req)));
 }));
 
 // Rekam medis sengaja tidak bisa dihapus (hanya tambah, lihat, ubah)
-router.patch('/rekam-medis/:no_rm', aksesOperasional, bungkusAsync(async (req, res) => {
+router.patch('/rekam-medis/:no_rm', aksesKlinis, bungkusAsync(async (req, res) => {
   const noRm = ambilNoRm(req);
   const validasi = validasiUbahRekamMedis(req.body);
   if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);

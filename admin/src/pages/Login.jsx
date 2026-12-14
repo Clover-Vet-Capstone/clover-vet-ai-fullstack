@@ -1,16 +1,14 @@
-import { useNavigate } from "react-router-dom";
+import { useEffect } from 'react'
+// import { getCustomerUrl } from '../services/mockAuth'
+import { getCustomerUrl } from '../services/akses'
 
 function Login() {
-    const navigate = useNavigate()
+    useEffect(() => {
+        window.location.replace(new URL('/login', getCustomerUrl()).toString())
+    }, [])
 
     return (
-        <div style={{ maxWidth: 360, margin: '120px auto', textAlign: 'center' }}>
-            <h1>Masuk Admin</h1>
-            <p style={{ margin: '12px 0 24px' }}>Login Firebase Menyusul</p>
-            <button className="btn-primary" onClick={() => navigate('/dashboard')}>
-                Masuk
-            </button>
-        </div>
+        <p style={{ margin: '120px auto', textAlign: 'center' }}>Mengarahkan ke halaman login...</p>
     )
 }
 

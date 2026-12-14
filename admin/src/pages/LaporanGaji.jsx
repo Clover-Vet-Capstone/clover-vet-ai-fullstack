@@ -4,7 +4,7 @@ import {
     getLaporanGaji, simpanPenyesuaian, simpanPengaturanPeriode, finalisasiPeriode, periodeSekarang,
     PERAN, NAMA_BULAN,
 } from '../services/gajiService'
-import { semuaPeran, punyaPeran } from '../services/karyawanService'
+import { semuaPeran, punyaPeran, hanyaGapok } from '../services/karyawanService'
 import { getPenggunaAktif } from '../services/authService'
 import { formatRupiah, formatTanggal, formatTanggalJam } from '../utils/format'
 import { downloadSlipGajiPdf } from '../utils/slipGajiPdf'
@@ -30,6 +30,7 @@ function LaporanGaji() {
 
     const [laporan, setLaporan] = useState(null)
     const [loading, setLoading] = useState(true)
+    const [errorMuat, setErrorMuat] = useState('')
     const [keyword, setKeyword] = useState('')
     const [filterPeran, setFilterPeran] = useState('semua')
     const [detailId, setDetailId] = useState(null)
@@ -40,10 +41,16 @@ function LaporanGaji() {
     const superAdmin = pengguna.hak_akses === 'super_admin'
 
     const muat = useCallback(() => {
-        return getLaporanGaji(bulan, tahun).then((data) => {
-            setLaporan(data)
-            setLoading(false)
-        })
+        return getLaporanGaji(bulan, tahun)
+            .then((data) => {
+                setLaporan(data)
+                setErrorMuat('')
+            })
+            .catch((err) => {
+                setLaporan(null)
+                setErrorMuat(err.message)
+            })
+            .finally(() => setLoading(false))
     }, [bulan, tahun])
 
     useEffect(() => {
@@ -52,8 +59,20 @@ function LaporanGaji() {
 
     function gantiPeriode(b, t) {
         setLoading(true)
+        setErrorMuat('')
         setBulan(b)
         setTahun(t)
+    }
+
+    if (errorMuat) {
+        return (
+            <div className="tagihan-page">
+                <p className="teks-error">Laporan gaji gagal dimuat: {errorMuat}</p>
+                <button className="btn-outline" onClick={() => { setLoading(true); setErrorMuat(''); muat() }}>
+                    Coba Lagi
+                </button>
+            </div>
+        )
     }
 
     if (loading || !laporan) {
@@ -84,10 +103,14 @@ function LaporanGaji() {
     }
 
     async function handleFinalisasi() {
-        await finalisasiPeriode(bulan, tahun, pengguna.nama)
-        await muat()
+        try {
+            await finalisasiPeriode(bulan, tahun)
+            await muat()
+            setPesan(`Gaji periode ${periode.nama} sudah difinalisasi`)
+        } catch (err) {
+            window.alert(`Finalisasi gagal: ${err.message}`)
+        }
         setKonfirmasiFinal(false)
-        setPesan(`Gaji periode ${periode.nama} sudah difinalisasi`)
     }
 
     return (
@@ -229,7 +252,7 @@ function LaporanGaji() {
                 </div>
 
                 <p className="catatan-sementara">
-                    Gaji Finance / Digital Marketing tidak dihitung di Total Gaji
+                    Gaji Karyawan Khusus tidak dihitung di Total Gaji
                     {ringkasan.total_khusus > 0 && ` (${formatRupiah(ringkasan.total_khusus)})`}.
                     Fee dihitung dari uang yang benar-benar masuk di periode ini, sesuai urutan prioritas pembayaran.
                 </p>
@@ -409,11 +432,13 @@ function DetailGaji({ karyawan, periode, pengaturan, onClose, onSimpan }) {
                     <h3 className="judul-bagian">Isian Manual Periode Ini</h3>
                     {final && <p className="info-bagian"><FiLock /> Periode sudah final, isian tidak bisa diubah.</p>}
                     <div className="form-row">
-                        <label>
-                            Jam Lembur
-                            <input type="number" min="0" step="0.5" disabled={final}
-                                value={data.jam_lembur} onChange={(e) => ubah('jam_lembur', e.target.value)} placeholder="0" />
-                        </label>
+                        {!hanyaGapok(karyawan) && (
+                            <label>
+                                Jam Lembur
+                                <input type="number" min="0" step="0.5" disabled={final}
+                                    value={data.jam_lembur} onChange={(e) => ubah('jam_lembur', e.target.value)} placeholder="0" />
+                            </label>
+                        )}
                         {isAdmin && (
                             <>
                                 <label>

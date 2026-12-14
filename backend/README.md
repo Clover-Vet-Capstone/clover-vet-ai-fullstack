@@ -1,116 +1,197 @@
-# Backend Sistem Booking Clover Vet
+# Clover Vet — Backend API
 
-Backend untuk sistem booking klinik hewan: menyimpan, memvalidasi, dan mengelola data booking. Dipakai oleh chatbot (AE), website, dan dashboard admin (FS).
+Backend untuk sistem klinik hewan **Clover Vet**: booking, pasien, rekam medis, tagihan & pembayaran, penggajian karyawan, serta inbox chat WhatsApp yang terhubung ke chatbot AI ("Clovie").
 
-**Teknologi:** Node.js 22, Express, PostgreSQL 16, `pg`, `zod`, `bcryptjs`, `jsonwebtoken`.
+Backend ini melayani tiga klien:
 
-## Prasyarat
-- Node.js 22 atau lebih baru (cek: `node -v`)
-- PostgreSQL 16 yang sedang berjalan, beserta pgAdmin
-- Git
+| Klien | Cara akses | Autentikasi |
+|---|---|---|
+| **Dashboard admin** (folder `Admin`) | REST `/api/*` | `Authorization: Bearer <JWT>` |
+| **Chatbot AI** (server ke server) | REST `/api/chatbot/*`, `/api/availability`, `/api/bookings`, `/api/config` | `X-Service-Key: <SERVICE_KEY>` |
+| **Evolution API** (WhatsApp gateway) | Webhook `POST /api/webhook/evolution` | Header `x-webhook-rahasia` |
 
-## Cara memasang
+> Dokumentasi lengkap ada di folder [`docs/`](./docs):
+> [API.md](./docs/API.md) · [INTEGRASI-FE.md](./docs/INTEGRASI-FE.md) · [DATABASE.md](./docs/DATABASE.md) · [ARSITEKTUR.md](./docs/ARSITEKTUR.md)
+
+---
+
+## Tech stack
+
+- **Runtime:** Node.js (ES Modules), **Express 5**
+- **Database:** PostgreSQL (driver `pg`)
+- **Validasi:** `zod`
+- **Auth:** JWT (`jsonwebtoken`, HS256) + `bcryptjs`
+- **Keamanan:** `helmet`, `cors`, `express-rate-limit`
+- **Penyimpanan media:** Cloudflare R2 (`@aws-sdk/client-s3`) atau folder lokal `media-lokal/`
+- **Test:** `node --test` (test runner bawaan Node)
+
+## Struktur folder
+
+```
+Backend/
+├── data/                  # katalog harga layanan (JSON) untuk seed
+├── media-lokal/           # foto pelanggan (mode lokal)
+├── scripts/
+│   ├── cek-integrasi.js   # cek seluruh jalur data (config → DB → BE → FE → alur data)
+│   ├── seedHargaLayanan.js
+│   └── ujiChat.js         # simulasi pelanggan WhatsApp tanpa Evolution
+└── src/
+    ├── server.js          # titik masuk: cek .env wajib, jalankan server, sapu sesi, shutdown rapi
+    ├── app.js             # susunan middleware + daftar route
+    ├── config/            # aturan bisnis (jam buka, kapasitas slot, pembayaran, skema gaji)
+    ├── db/                # pool.js, schema.sql, buatPengguna.js
+    ├── routes/            # definisi endpoint (tipis: validasi → panggil service)
+    ├── services/          # logika bisnis + query SQL
+    ├── validasi/          # skema zod untuk body & query
+    ├── middleware/        # autentikasi, rate limit, kunci layanan/webhook, log aktivitas, error handler
+    ├── utils/             # galat, normalisasi (no HP, umur), waktu, tanda tangan media
+    └── integrasi/         # tes integrasi API
+```
+
+Pola tiap modul: `routes/x.js` → `validasi/inputX.js` → `services/x.js`.
+
+---
+
+## Memulai (development)
+
+### 1. Prasyarat
+
+- Node.js 18 atau lebih baru (syarat Express 5)
+- PostgreSQL
+- (Opsional) Evolution API + service chatbot kalau mau menguji alur WhatsApp
+
+### 2. Pasang dependensi
+
 ```bash
-git clone <url-repositori>
-cd <nama-repositori>/backend
+cd Backend
 npm install
 ```
 
-## Menyiapkan database
-1. Buat database kosong bernama `clover_vet` (di pgAdmin: klik kanan **Databases**, **Create**, **Database**; atau jalankan `CREATE DATABASE clover_vet;`).
-2. Buat tabel: buka **Query Tool** pada database `clover_vet`, tempel seluruh isi `src/db/schema.sql`, lalu jalankan (F5). Hasilnya 6 tabel: `pemilik`, `hewan`, `layanan`, `dokter`, `pengguna`, `booking`, beserta data awal layanan dan dokter contoh.
-   Peringatan: `schema.sql` hanya untuk database kosong. Menjalankannya ulang di database yang sudah berisi akan gagal, dan menghapus tabel berarti menghapus datanya.
+### 3. Siapkan database
 
-## Mengisi file `.env`
-Salin contohnya, lalu isi nilainya:
+```bash
+createdb clover_vet
+psql -d clover_vet -f src/db/schema.sql
+```
+
+`schema.sql` membuat seluruh tabel dari nol (urutan mengikuti foreign key). Lihat [DATABASE.md](./docs/DATABASE.md).
+
+### 4. Isi `.env`
+
 ```bash
 cp .env.example .env
 ```
-| Variabel | Isi |
-|---|---|
-| `PORT` | Port server (bawaan `3000`) |
-| `DB_HOST`, `DB_PORT` | Alamat PostgreSQL (bawaan `localhost` dan `5432`) |
-| `DB_USER`, `DB_PASSWORD` | Pengguna dan kata sandi PostgreSQL |
-| `DB_NAME` | Nama database (`clover_vet`) |
-| `SERVICE_KEY` | Kunci rahasia untuk chatbot (header `X-Service-Key`) |
-| `JWT_RAHASIA` | Rahasia penanda tangan token login admin |
-| `JWT_BERLAKU` | Masa berlaku token (bawaan `8h`) |
 
-Membuat nilai acak untuk `SERVICE_KEY` dan `JWT_RAHASIA` (jalankan dua kali, satu nilai untuk tiap variabel):
+Minimal yang **wajib** diisi (server langsung berhenti kalau kosong): `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `JWT_RAHASIA`, `SERVICE_KEY`.
+
+Buat nilai acak yang kuat untuk `JWT_RAHASIA` (minimal 32 karakter) dan `SERVICE_KEY`:
+
 ```bash
-node -p "require('node:crypto').randomBytes(32).toString('hex')"
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
-**File `.env` berisi rahasia dan tidak boleh masuk Git atau dibagikan.** Server harus dimatikan dan dijalankan ulang setiap kali `.env` diubah.
 
-## Membuat akun admin
+### 5. Isi data awal
+
 ```bash
-npm run buat-pengguna -- <nama_pengguna> <admin|superadmin>
+npm run seed-harga          # isi katalog harga layanan & barang dari data/*.json
+npm run buat-pengguna -- admin1 superadmin     # akan menanyakan kata sandi
 ```
-Kata sandi (minimal 8 karakter) diketik saat diminta. Menjalankannya lagi dengan nama yang sama berarti mengganti kata sandi.
 
-## Menjalankan
+Format: `npm run buat-pengguna -- <nama_pengguna> <superadmin|dokter|admin|paramedis_groomer> [karyawan_id]`
+
+### 6. Jalankan
+
 ```bash
-npm run dev     # pengembangan: server restart otomatis saat file berubah
-npm start       # menjalankan biasa
-```
-Cek server dan database: buka `GET http://localhost:3000/health`. Hasil yang benar: `{"status":"ok","database":"terhubung",...}`.
-
-## Menjalankan tes
-```bash
-npm test
-```
-Tes otomatis mencakup validasi, normalisasi, aturan jadwal, autentikasi, dan penanganan error. Tes ini tidak butuh database. Untuk menguji endpoint secara manual, pakai koleksi Thunder Client (lihat `docs/`).
-
-## Struktur proyek
-```
-src/
-  config/aturan.js        aturan booking (jam, slot, kapasitas, batas) dan daftar nilai
-  db/                     koneksi database, schema.sql, skrip buat-pengguna
-  middleware/             kunci layanan, token login, penanganan error
-  routes/                 alamat endpoint (chatbot, auth, booking, referensi)
-  services/               logika bisnis dan query database
-  utils/                  normalisasi, waktu, pembungkus async, daftar error
-  validasi/               skema validasi (zod)
-  app.js, server.js       aplikasi Express dan penyalaannya
-docs/                     kamus data, panduan API, ERD
+npm run dev      # auto-restart saat file berubah
+npm start        # produksi
 ```
 
-## Ringkasan endpoint
-Rincian lengkap beserta contoh ada di `docs/API.md`.
-| Untuk | Endpoint |
+Cek: `GET http://localhost:3000/health` → `{ "status": "ok", "database": "terhubung", ... }`
+
+---
+
+## Script npm
+
+| Perintah | Fungsi |
 |---|---|
-| Chatbot (`X-Service-Key`) | `GET /api/chatbot/ping`, `GET /api/availability`, `POST /api/bookings` |
-| Admin (`Authorization: Bearer <token>`) | `POST /api/auth/masuk`, `GET /api/auth/saya`, `GET`/`POST /api/booking`, `GET`/`PATCH /api/booking/{id}`, `PATCH /api/booking/{id}/status` |
-| Data pendukung (token admin) | `GET /api/layanan`, `GET /api/dokter`, `GET /api/referensi` |
-| Umum | `GET /health` |
+| `npm run dev` | Jalankan server dengan `--watch` |
+| `npm start` | Jalankan server |
+| `npm test` | Jalankan semua unit test (`*.test.js`) |
+| `npm run tes:integrasi` | Tes integrasi API (`src/integrasi/api.integrasi.js`) |
+| `npm run cek:integrasi` | Laporan ✔/⚠/✘ untuk config, DB, backend, model intent, CORS, alur data. **Backend harus sedang berjalan** |
+| `npm run seed-harga` | Seed katalog harga layanan & barang |
+| `npm run buat-pengguna` | Buat akun login dari terminal |
+| `npm run uji:chat` | Simulasi percakapan pelanggan WhatsApp (butuh `WEBHOOK_SIMULASI=1`) |
 
-## Aturan bisnis yang dipakai (asumsi sementara)
-- Jam operasional 09:00-21:00 (slot terakhir 20:00), slot 30 menit. Jam kedatangan boleh menit berapa pun sampai 20:29.
-- Kapasitas 1 booking per slot per jalur (medis dan grooming terpisah). Aturan ini berasal dari asumsi tim chatbot dan **belum dikonfirmasi klinik**. Semua nilainya ada di `src/config/aturan.js`.
-- Booking dari chatbot dan website minimal 2 jam dan maksimal 14 hari ke depan. Admin dikecualikan.
-- Status: `menunggu`, `dikonfirmasi`, `selesai`, `dibatalkan`, dengan perpindahan yang diatur (lihat `docs/API.md`).
+---
 
-## Status pengembangan
-| Fitur | Status |
+## Konfigurasi (`.env`)
+
+| Variabel | Wajib | Bawaan | Keterangan |
+|---|:--:|---|---|
+| `PORT` | | `3000` | Port server |
+| `NODE_ENV` | | `development` | `production` menutup CORS bila `CORS_ORIGIN` kosong |
+| `TRUST_PROXY` | | kosong | Jumlah proxy di depan backend (mis. `1` untuk Cloudflare Tunnel). **Wajib diisi di belakang proxy**, kalau tidak rate limit menganggap semua orang satu IP |
+| `DB_HOST` `DB_PORT` `DB_USER` `DB_PASSWORD` `DB_NAME` | ✅ | — | Koneksi PostgreSQL |
+| `JWT_RAHASIA` | ✅ | — | Kunci tanda tangan JWT (juga dipakai menandatangani URL media). Disarankan ≥ 32 karakter |
+| `JWT_BERLAKU` | | `8h` | Masa berlaku token login |
+| `SERVICE_KEY` | ✅ | — | Kunci untuk jalur server-ke-server (header `X-Service-Key`) |
+| `CORS_ORIGIN` | | kosong | Daftar origin FE, pisah koma. Kosong = terbuka saat development, **tertutup** saat `NODE_ENV=production` |
+| `LOGIN_MAKS_PERCOBAAN` | | `10` | Batas percobaan login gagal per IP per jendela |
+| `LOGIN_JENDELA_MENIT` | | `15` | Lebar jendela rate limit login / kunci salah |
+| `API_MAKS_PER_MENIT` | | `1200` | Batas request dashboard per IP per menit. Jangan terlalu kecil: FE melakukan polling |
+| `KUNCI_SALAH_MAKS_PERCOBAAN` | | `30` | Batas percobaan dengan `X-Service-Key` / rahasia webhook yang salah |
+| `INTENT_API_URL` `INTENT_TIMEOUT_MS` | | `http://127.0.0.1:8000`, `3000` | Service klasifikasi intent |
+| `CHATBOT_URL` `CHATBOT_KEY` `CHATBOT_TIMEOUT_MS` | | `http://127.0.0.1:8001`, —, `30000` | Service chatbot "Clovie" |
+| `MEDIA_BASE_URL` | | `http://localhost:3000/media` | Basis URL media untuk dashboard |
+| `MEDIA_MAKS_MB` | | `8` | Batas ukuran foto |
+| `MEDIA_DIR` | | `media-lokal` | Folder media lokal |
+| `R2_ENDPOINT` `R2_ACCESS_KEY_ID` `R2_SECRET_ACCESS_KEY` `R2_BUCKET` `R2_PUBLIC_URL` | | kosong | Cloudflare R2. `R2_PUBLIC_URL` juga dipakai sebagai daftar host yang diizinkan untuk `path_media` |
+| `EVOLUTION_API_URL` `EVOLUTION_API_KEY` `EVOLUTION_INSTANCE` | | kosong | Gateway WhatsApp. Kalau kosong, balasan staf dari dashboard **tidak terkirim** ke WhatsApp (hanya peringatan di log) |
+| `NGROK_URL` | | kosong | URL publik untuk development |
+| `EVOLUTION_WEBHOOK_RAHASIA` | ✅ untuk webhook | — | Rahasia webhook (header `x-webhook-rahasia`) |
+| `EVOLUTION_WEBHOOK_IZINKAN_QUERY` | | `1` di contoh | Mengizinkan rahasia lewat `?rahasia=`. Hanya jalan sementara; **hapus di produksi** karena URL bisa tercatat di log proxy |
+| `WEBHOOK_BODY_LIMIT` | | `15mb` | Batas body webhook (foto base64) |
+| `WEBHOOK_DEBOUNCE_MS` | | — | Jeda menggabung pesan beruntun dari pelanggan |
+| `WEBHOOK_JEDA_BUBBLE_MAKS_MS` | | `6000` | Jeda maksimum antar bubble balasan |
+| `WEBHOOK_SIMULASI` | | — | `1` = balasan tidak dikirim ke WhatsApp tapi tetap tercatat (untuk `npm run uji:chat`) |
+
+---
+
+## Peran & hak akses
+
+| Peran | Akses |
 |---|---|
-| Ketersediaan slot, pembuatan booking, idempotency | Selesai |
-| Login admin (dua peran), daftar, detail, buat, dan ubah booking | Selesai |
-| Data pendukung untuk dropdown | Selesai |
-| Form booking website (endpoint publik), konfirmasi WhatsApp | Menunggu keputusan tim |
-| Riwayat chat dan status HANDOVER | Menunggu keputusan tim |
-| Statistik, tab pasien, tagihan, rekam medis, gaji | Belum dikerjakan |
-| Penerapan ke VPS (Docker) | Belum dikerjakan |
+| `superadmin` | Semuanya, termasuk gaji, karyawan, pengguna, layanan/barang (tulis), log aktivitas, hapus pasien |
+| `dokter` | Operasional klinik + rekam medis; lihat karyawan **tanpa data gaji** |
+| `admin` | Operasional klinik (pasien, booking, tagihan, chat, referensi). **Tanpa** rekam medis; detail pasien disaring tanpa diagnosa |
+| `paramedis_groomer` | Hanya profil sendiri, slip gaji sendiri, ringkasan & statistik (tanpa data keuangan) |
 
-## Masalah yang sering muncul
-| Gejala | Penyebab dan solusi |
-|---|---|
-| `/health` menjawab `database: tidak terhubung` | Cek `DB_*` di `.env` (kata sandi, nama database, port) dan pastikan PostgreSQL berjalan. Restart server setelah mengubah `.env` |
-| `EPROTO ... WRONG_VERSION_NUMBER` di Thunder Client | Alamat memakai `https://`. Pakai `http://` untuk server lokal |
-| 401 `KUNCI_LAYANAN_SALAH` | Header `X-Service-Key` harus sama persis dengan `SERVICE_KEY` di `.env`. Salin, jangan diketik |
-| 401 `TOKEN_TIDAK_VALID` | Pakai token dari hasil login (bukan `JWT_RAHASIA`) dengan format `Bearer <token>`. Token berlaku 8 jam |
-| `Missing script: ...` | Periksa bagian `scripts` di `package.json` |
-| Port sudah dipakai | Ubah `PORT` di `.env` |
-| 422 pada `jam_kedatangan` | Jam harus antara 09:00 dan 20:29 |
+Akun dibaca ulang dari database di **setiap request**, jadi perubahan peran, penonaktifan, atau ganti kata sandi langsung berlaku tanpa menunggu token habis.
 
-## Aturan kerja
-- Jangan pernah memasukkan `.env`, kunci, token, atau kata sandi ke Git, dokumen, atau screenshot.
+---
+
+## Konvensi singkat
+
+- Semua respons error berbentuk `{ "error": { "kode", "pesan", "detail" } }`
+- Validasi gagal → HTTP **422** dengan `detail.fields: [{ field, pesan }]`
+- Daftar berpaginasi → `{ data, halaman, per_halaman, total }`
+- Tanggal `YYYY-MM-DD`, jam `HH:MM`, zona waktu **Asia/Jakarta (WIB)**
+- Uang: **bilangan bulat rupiah**
+- Setiap aksi tulis oleh staf yang berhasil dicatat otomatis ke log aktivitas
+
+Detail lengkap di [docs/API.md](./docs/API.md).
+
+---
+
+## Catatan keamanan
+
+- Jangan commit `.env` (sudah ada di `.gitignore`).
+- Isi `TRUST_PROXY` bila di belakang proxy/tunnel.
+- Matikan `EVOLUTION_WEBHOOK_IZINKAN_QUERY` setelah header `x-webhook-rahasia` diatur di Evolution.
+- Set `CORS_ORIGIN` ke domain FE yang sebenarnya di produksi.
+- Gunakan `JWT_RAHASIA` dan `SERVICE_KEY` yang acak dan berbeda satu sama lain.
+
+## Shutdown
+
+Server menangani `SIGTERM`/`SIGINT`: menyelesaikan request yang berjalan, menutup pool database, lalu keluar (paksa setelah 10 detik).

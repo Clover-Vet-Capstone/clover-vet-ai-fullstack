@@ -3,9 +3,17 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { pool } from '../src/db/pool.js';
+import { kodeKategoriGajiDS } from '../src/config/kategoriGajiDS.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FILE_JSON = path.join(__dirname, '..', 'data', 'layanan_harga.json');
+
+const FILE_META = path.join(__dirname, '..', 'data', 'layanan_meta.json');
+const kunci = (x) => `${x.kategori}|${x.nama}|${[...x.spesies].sort().join('|')}`;
+
+// Barang untuk tagihan (tabel barang) diambil dari katalog DS: semua kategori berawalan "barang_".
+// Jenisnya: barang_obat -> obat, barang_makanan -> makanan, kategori barang lain (misal kateter) -> alat.
+const JENIS_BARANG_DS = { barang_obat: 'obat', barang_makanan: 'makanan' };
 
 function gabung(...teks) {
   const hasil = teks.filter(Boolean).join(' ');
@@ -83,18 +91,59 @@ async function jalankan() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query('TRUNCATE harga_layanan RESTART IDENTITY');
+
+    // Gabungkan service_id, show_price, dan status dari layanan_meta.json
+    const meta = JSON.parse(fs.readFileSync(FILE_META, 'utf8').replace(/^\uFEFF/, ''));
+    const petaMeta = new Map(meta.map((m) => [kunci(m), m]));
+    for (const b of baris) {
+      const m = petaMeta.get(kunci(b));
+      if (!m) throw new Error(`Tidak ada di layanan_meta.json: ${b.kategori} | ${b.nama}`);
+      b.service_id = m.service_id;
+      b.show_price = m.show_price;
+      b.status = m.status;
+    }
+
+    // Upsert menurut service_id (bukan TRUNCATE): id baris tetap, jadi tagihan yang sudah memakai layanan DS
+    // tidak putus. Kategori gaji (kategori_id) diisi dari config/kategoriGajiDS.js.
     for (const b of baris) {
       await client.query(
         `INSERT INTO harga_layanan
-           (kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [b.kategori, b.nama, b.spesies, b.harga, b.harga_normal, b.satuan, b.keterangan_promo, b.catatan, b.status]
+           (service_id, kategori, nama, spesies, harga, harga_normal, satuan, keterangan_promo, catatan, status, show_price,
+            kategori_id, aktif)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11,
+                 (SELECT id FROM kategori_layanan WHERE kode = $12), TRUE)
+         ON CONFLICT (service_id) DO UPDATE SET
+           kategori = EXCLUDED.kategori, nama = EXCLUDED.nama, spesies = EXCLUDED.spesies,
+           harga = EXCLUDED.harga, harga_normal = EXCLUDED.harga_normal, satuan = EXCLUDED.satuan,
+           keterangan_promo = EXCLUDED.keterangan_promo, catatan = EXCLUDED.catatan, status = EXCLUDED.status,
+           show_price = EXCLUDED.show_price, kategori_id = EXCLUDED.kategori_id, aktif = TRUE,
+           diperbarui_pada = now()`,
+        [b.service_id, b.kategori, b.nama, b.spesies, b.harga, b.harga_normal, b.satuan, b.keterangan_promo, b.catatan,
+          b.status, b.show_price, kodeKategoriGajiDS(b.kategori, b.nama)]
       );
     }
+    // Layanan yang sudah tidak ada di JSON DS dinonaktifkan, tidak dihapus (riwayat tagihan harus utuh)
+    await client.query(
+      'UPDATE harga_layanan SET aktif = FALSE, diperbarui_pada = now() WHERE service_id <> ALL($1::text[]) AND aktif',
+      [baris.map((b) => b.service_id)]
+    );
+
+    // Samakan master barang dengan katalog DS (tambah/ubah saja, barang buatan admin tidak dihapus).
+    // Harga dan status aktif ikut DS; barang berstatus perlu_konfirmasi dinonaktifkan sampai DS mengonfirmasi.
+    let jumlahBarang = 0;
+    for (const b of baris) {
+      if (!b.kategori.startsWith('barang_') || b.harga == null) continue;
+      await client.query(
+        `INSERT INTO barang (nama, jenis, harga, aktif) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (nama, jenis) DO UPDATE SET harga = EXCLUDED.harga, aktif = EXCLUDED.aktif`,
+        [b.nama, JENIS_BARANG_DS[b.kategori] ?? 'alat', b.harga, b.status === 'aktif']
+      );
+      jumlahBarang += 1;
+    }
+
     await client.query('COMMIT');
     const perluKonfirmasi = baris.filter((b) => b.status === 'perlu_konfirmasi').length;
-    console.log(`Selesai: ${baris.length} baris masuk (${perluKonfirmasi} perlu konfirmasi).`);
+    console.log(`Selesai: ${baris.length} baris masuk (${perluKonfirmasi} perlu konfirmasi), ${jumlahBarang} barang disinkronkan ke master barang.`);
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('Gagal seed, dibatalkan:', err.message);

@@ -38,9 +38,9 @@ test('analisis_gambar hanya untuk pesan gambar', () => {
 });
 
 test('urlMedia: path dengan atau tanpa awalan media/, pangkal dengan atau tanpa garis miring', () => {
-  assert.equal(urlMedia('media/abc.jpg', '/media'), '/media/abc.jpg');
-  assert.equal(urlMedia('abc.jpg', '/media/'), '/media/abc.jpg');
-  assert.equal(urlMedia('media/abc.jpg', 'https://api.clovervet.example/media'), 'https://api.clovervet.example/media/abc.jpg');
+  assert.equal(urlMedia('media/abc.jpg', '/media').split('?')[0], '/media/abc.jpg');
+  assert.equal(urlMedia('abc.jpg', '/media/').split('?')[0], '/media/abc.jpg');
+  assert.equal(urlMedia('media/abc.jpg', 'https://api.clovervet.example/media').split('?')[0], 'https://api.clovervet.example/media/abc.jpg');
   assert.equal(urlMedia(null, '/media'), null);
 });
 

@@ -26,3 +26,29 @@ Bagian panduan ini bersifat sementara. Hapus panduan ini dan ganti dengan dokume
 
 Jangan mengunggah API key, password, token, atau konfigurasi rahasia ke repository.
 
+## Login Staf (Mock)
+
+Login sementara tersedia di aplikasi pelanggan pada `/login`. Jalankan kedua aplikasi di terminal terpisah:
+
+```powershell
+cd pelanggan
+npm run dev
+```
+
+```powershell
+cd admin
+npm run dev
+```
+
+Aplikasi pelanggan menggunakan `http://localhost:5173` dan admin menggunakan `http://localhost:5174`. Salin `.env.example` menjadi `.env` jika URL aplikasi berbeda, lalu sesuaikan `VITE_ADMIN_URL` di `pelanggan` dan `VITE_CUSTOMER_URL` di `admin`.
+
+Akun demo (password semua akun: `Clover123!`):
+
+| Email | Role |
+| --- | --- |
+| `superadmin@clovervet.id` | `super_admin` |
+| `dokter@clovervet.id` | `dokter` |
+| `admin@clovervet.id` | `admin` |
+
+Mock ini menyimpan sesi di `localStorage` dan meneruskan ID akun demo ke aplikasi admin saat redirect lintas-origin. Ini hanya untuk pengembangan: seluruh pemeriksaan terjadi di browser dan tidak aman untuk data/lingkungan produksi. Ganti implementasi `handleLogin` dengan API backend dan validasi otorisasi server sebelum rilis.
+

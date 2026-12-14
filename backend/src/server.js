@@ -2,6 +2,7 @@ import 'dotenv/config';
 import app from './app.js';
 import { pool } from './db/pool.js';
 import { tutupSemuaKedaluwarsa } from './services/sesi.js';
+import { serahkanYangBelumDibalas } from './services/chat.js';
 import { evolutionDikonfigurasi } from './services/evolution.js';
 
 // Gagal cepat kalau konfigurasi wajib belum diisi, daripada baru error saat ada request
@@ -19,6 +20,11 @@ if (!evolutionDikonfigurasi()) {
 }
 
 const port = process.env.PORT || 3000;
+// Dijalankan sekali saat menyala. Gagal (mis. database belum siap) tidak menghentikan server.
+serahkanYangBelumDibalas(new Date())
+  .then((jumlah) => { if (jumlah > 0) console.log(`${jumlah} chat belum dibalas diserahkan ke admin`); })
+  .catch((err) => console.error('Pengecekan chat belum dibalas gagal:', err.message));
+
 const server = app.listen(port, () => console.log(`Server jalan di http://localhost:${port}`));
 
 // Sesi booking yang tidak disentuh lebih dari masa aktifnya ditutup berkala. Tanpa ini sesi

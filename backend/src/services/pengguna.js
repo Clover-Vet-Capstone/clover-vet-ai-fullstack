@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { pool } from '../db/pool.js';
 import { galat } from '../utils/galat.js';
+import { buatToken } from './auth.js';
 
 // Kata sandi (hash) tidak pernah dikembalikan oleh fungsi di file ini
 const KOLOM = `u.id::int AS id, u.nama_pengguna, u.peran, u.aktif, u.dibuat_pada,
@@ -123,7 +124,11 @@ export async function ubahPengguna(id, d, penggunaLoginId) {
 export async function aturUlangKataSandi(id, kataSandi) {
   await detailPengguna(id);
   const hash = await bcrypt.hash(kataSandi, 10);
-  await pool.query('UPDATE pengguna SET kata_sandi_hash = $2 WHERE id = $1', [id, hash]);
+  // versi_token naik: semua token lama akun ini langsung ditolak
+  await pool.query(
+    'UPDATE pengguna SET kata_sandi_hash = $2, versi_token = versi_token + 1 WHERE id = $1',
+    [id, hash],
+  );
   return { diubah: true };
 }
 
@@ -134,6 +139,11 @@ export async function gantiKataSandiSendiri(penggunaId, kataSandiLama, kataSandi
     throw galat.dataTidakValid([{ field: 'kata_sandi_lama', pesan: 'Kata sandi lama salah' }]);
   }
   const hash = await bcrypt.hash(kataSandiBaru, 10);
-  await pool.query('UPDATE pengguna SET kata_sandi_hash = $2 WHERE id = $1', [penggunaId, hash]);
-  return { diubah: true };
+  const { rows: [akun] } = await pool.query(
+    `UPDATE pengguna SET kata_sandi_hash = $2, versi_token = versi_token + 1 WHERE id = $1
+     RETURNING id, nama_pengguna, peran, karyawan_id, versi_token`,
+    [penggunaId, hash],
+  );
+  // Token lama (termasuk di perangkat lain) tidak berlaku; perangkat ini diberi token baru
+  return { diubah: true, token: buatToken(akun) };
 }

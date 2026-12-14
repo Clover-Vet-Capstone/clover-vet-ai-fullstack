@@ -1,13 +1,15 @@
 import { pool } from '../db/pool.js';
 import { normalisasiNoHp } from '../utils/normalisasi.js';
 
-// Urutan ini sekaligus urutan pertanyaan: field wajib yang masih kosong dan paling atas
-// menjadi "field_berikutnya". Nama field mengikuti skema booking (nama DS).
+// Urutan ini sekaligus urutan pertanyaan dan urutan rekap: field yang masih kosong dan paling
+// atas menjadi "field_berikutnya". Nama field mengikuti skema booking (nama DS).
+// Saluran, kode booking, dan status booking tidak ditanyakan: diisi sistem.
 export const FIELD_WAJIB = [
-  'nama_owner', 'no_hp', 'nama_hewan', 'jenis_hewan',
+  'nama_owner', 'no_hp', 'alamat',
+  'nama_hewan', 'jenis_hewan', 'ras_hewan', 'jenis_kelamin', 'umur', 'warna_bulu',
   'keperluan', 'tanggal_kedatangan', 'jam_kedatangan',
 ];
-export const FIELD_OPSIONAL = ['alamat', 'ras_hewan', 'jenis_kelamin', 'warna_bulu', 'umur', 'notes'];
+export const FIELD_OPSIONAL = ['notes'];
 export const SEMUA_FIELD = [...FIELD_WAJIB, ...FIELD_OPSIONAL];
 
 // Sesi yang tidak disentuh selama ini dianggap kedaluwarsa

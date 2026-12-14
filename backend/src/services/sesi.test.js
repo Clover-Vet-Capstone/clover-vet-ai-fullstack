@@ -18,7 +18,8 @@ test('hitungKurang: urutan mengikuti FIELD_WAJIB, spasi dan null dianggap kosong
   assert.deepEqual(hitungKurang({}), FIELD_WAJIB);
   assert.deepEqual(
     hitungKurang({ nama_owner: 'Andi', no_hp: '  ', nama_hewan: null, jenis_hewan: 'Kucing' }),
-    ['no_hp', 'nama_hewan', 'keperluan', 'tanggal_kedatangan', 'jam_kedatangan'],
+    ['no_hp', 'alamat', 'nama_hewan', 'ras_hewan', 'jenis_kelamin', 'umur', 'warna_bulu',
+      'keperluan', 'tanggal_kedatangan', 'jam_kedatangan'],
   );
 });
 
@@ -31,7 +32,7 @@ test('bentukSesi: no_hp diisi dari nomor room, jadi tidak ikut dalam field_kuran
   const sesi = bentukSesi(baris('6281299990000@s.whatsapp.net', { nama_owner: 'Andi' }));
   assert.equal(sesi.data.no_hp, '081299990000');
   assert.equal(sesi.field_kurang.includes('no_hp'), false);
-  assert.equal(sesi.field_berikutnya, 'nama_hewan');
+  assert.equal(sesi.field_berikutnya, 'alamat');
   assert.equal(sesi.siap_diselesaikan, false);
 });
 
@@ -47,7 +48,9 @@ test('bentukSesi: no_hp yang diberikan pelanggan menang atas nomor dari room', (
 
 test('bentukSesi: siap diselesaikan kalau semua field wajib terisi, field_berikutnya null', () => {
   const sesi = bentukSesi(baris('6281299990000@s.whatsapp.net', {
-    nama_owner: 'Andi', nama_hewan: 'Milo', jenis_hewan: 'Kucing',
+    nama_owner: 'Andi', alamat: 'Jl. Mawar No. 1, Depok',
+    nama_hewan: 'Milo', jenis_hewan: 'Kucing', ras_hewan: 'Persia',
+    jenis_kelamin: 'Jantan', umur: '2 tahun', warna_bulu: 'Putih',
     keperluan: 'vaksinasi', tanggal_kedatangan: '2026-12-01', jam_kedatangan: '10:00',
   }));
   assert.equal(sesi.siap_diselesaikan, true);

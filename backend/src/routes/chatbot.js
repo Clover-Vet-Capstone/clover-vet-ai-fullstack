@@ -11,7 +11,8 @@ import { buatBooking } from '../services/booking.js';
 import { POLA_ROOM_ID } from '../validasi/inputChat.js';
 import {
   bacaSesi, gabungData, tutupSesi, batalkanSesi, sesiSelesaiTerakhir,
-} from '../services/sesi.js';import { validasiKirimanSesi, validasiBookingDariSesi } from '../validasi/inputSesi.js';
+} from '../services/sesi.js';
+import { validasiKirimanSesi, validasiBookingDariSesi } from '../validasi/inputSesi.js';
 
 const router = Router();
 
@@ -48,7 +49,11 @@ function keNamaChatbot(err) {
 
 router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
   const validasi = validasiBookingChatbot(req.body);
-  if (!validasi.ok) throw galat.dataTidakValid(validasi.galat);
+  if (!validasi.ok) {
+    // Hanya nama field dan alasannya (tanpa isi data), supaya kelihatan kenapa booking ditolak
+    console.warn('Booking chatbot ditolak (validasi):', JSON.stringify(validasi.galat));
+    throw galat.dataTidakValid(validasi.galat);
+  }
 
   try {
     const booking = await buatBooking(validasi.data);
@@ -58,7 +63,8 @@ router.post('/bookings', kunciLayanan, bungkusAsync(async (req, res) => {
       status: booking.status_booking,
     });
   } catch (err) {
-    throw keNamaChatbot(err);
+    console.warn('Booking chatbot ditolak:', err?.kode, JSON.stringify(err?.detail?.fields ?? []));
+    throw keNamaChatbot(err);    
   }
 }));
 

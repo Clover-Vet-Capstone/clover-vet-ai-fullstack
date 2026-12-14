@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus } from './inputAdmin.js';
+import {
+  validasiBookingAdmin, validasiUbahBooking, validasiUbahStatus, validasiJadwalBooking,
+} from './inputAdmin.js';
 
 const dasar = {
   nama_owner: 'Rina Sari',
@@ -22,11 +24,6 @@ test('booking admin valid: data dinormalkan dan nilai bawaan terisi', () => {
   assert.equal(hasil.data.status_booking, 'menunggu');
   assert.equal(hasil.data.dokter_id, null);
   assert.equal(hasil.data.idempotency_key, null);
-});
-
-test('datang langsung: status awal otomatis dikonfirmasi', () => {
-  const hasil = validasiBookingAdmin({ ...dasar, saluran: 'datang_langsung' });
-  assert.equal(hasil.data.status_booking, 'dikonfirmasi');
 });
 
 test('status awal boleh ditentukan admin (menunggu atau dikonfirmasi)', () => {
@@ -74,4 +71,19 @@ test('ubah booking: dokter_id 0 ditolak', () => {
 test('ubah status: hanya empat status yang dikenal', () => {
   assert.deepEqual(bidang(validasiUbahStatus({ status_booking: 'terserah' })), ['status_booking']);
   assert.equal(validasiUbahStatus({ status_booking: 'selesai' }).ok, true);
+});
+
+test('jadwal ulang: semua field wajib, dokter_id boleh null atau tidak dikirim', () => {
+  const dasarJadwal = { keperluan: 'Grooming', tanggal_kedatangan: '2026-12-12', jam_kedatangan: '10:30' };
+  const ok = validasiJadwalBooking(dasarJadwal);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.data.keperluan, 'grooming');
+  assert.equal(ok.data.dokter_id, undefined);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: null }).data.dokter_id, null);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: 2 }).data.dokter_id, 2);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: 0 }).ok, false);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, jam_kedatangan: '25:00' }).ok, false);
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, tanggal_kedatangan: '2026-02-30' }).ok, false);
+  assert.equal(validasiJadwalBooking({ tanggal_kedatangan: '2026-12-12' }).ok, false);
+  assert.equal(validasiJadwalBooking(null).ok, false);
 });
