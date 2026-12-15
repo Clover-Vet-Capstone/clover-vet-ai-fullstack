@@ -10,7 +10,7 @@ import { ambilKetersediaan } from '../services/ketersediaan.js';
 import { buatBooking } from '../services/booking.js';
 import { POLA_ROOM_ID } from '../validasi/inputChat.js';
 import {
-  bacaSesi, gabungData, tutupSesi, batalkanSesi, sesiSelesaiTerakhir,
+  bacaSesi, gabungData, tutupSesi, batalkanSesi, sesiSelesaiTerakhir, sesiKeNamaChatbot,
 } from '../services/sesi.js';
 import { validasiKirimanSesi, validasiBookingDariSesi } from '../validasi/inputSesi.js';
 
@@ -75,7 +75,7 @@ function ambilRoomId(req) {
 }
 
 router.get('/chatbot/sesi/:room_id', kunciLayanan, bungkusAsync(async (req, res) => {
-  res.json({ sesi: await bacaSesi(ambilRoomId(req)) });
+  res.json({ sesi: sesiKeNamaChatbot(await bacaSesi(ambilRoomId(req))) });
 }));
 
 router.patch('/chatbot/sesi/:room_id', kunciLayanan, bungkusAsync(async (req, res) => {
@@ -88,7 +88,7 @@ router.patch('/chatbot/sesi/:room_id', kunciLayanan, bungkusAsync(async (req, re
     fieldDitanya: validasi.fieldDitanya,
     tahap: validasi.tahap,
   });
-  res.json({ sesi });
+  res.json({ sesi: sesiKeNamaChatbot(sesi) });
 }));
 
 router.post('/chatbot/sesi/:room_id/selesai', kunciLayanan, bungkusAsync(async (req, res) => {

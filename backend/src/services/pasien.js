@@ -13,7 +13,9 @@ const KOLOM = `
   h.steril, h.tanggal_lahir::text AS tanggal_lahir, h.berat_kg::float8 AS berat_kg, h.vaksin, h.alergi,
   h.dibuat_pada AS tanggal_daftar,
   p.id::int AS pemilik_id, p.nama_owner, p.no_hp, p.email, p.alamat,
-  (SELECT COUNT(*)::int FROM booking b WHERE b.hewan_id = h.id) AS jumlah_booking`;
+  (SELECT COUNT(*)::int FROM booking b WHERE b.hewan_id = h.id) AS jumlah_booking,
+  (SELECT MAX(b.tanggal_kedatangan)::text FROM booking b
+    WHERE b.hewan_id = h.id AND b.status_booking = 'selesai') AS kunjungan_terakhir`;
 
 const keBentuk = (r) => ({
   id: r.id,
@@ -30,6 +32,7 @@ const keBentuk = (r) => ({
   alergi: r.alergi,
   tanggal_daftar: r.tanggal_daftar,
   jumlah_booking: r.jumlah_booking,
+  kunjungan_terakhir: r.kunjungan_terakhir,
   pemilik: {
     id: r.pemilik_id,
     nama_owner: r.nama_owner,

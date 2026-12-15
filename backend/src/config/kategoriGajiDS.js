@@ -9,6 +9,7 @@ const PER_KATEGORI = {
   grooming: kategoriGaji.grooming,
   rawat_inap: kategoriGaji.rawatInap,
   tindakan_bedah: kategoriGaji.operasi,
+  antar_jemput: kategoriGaji.antarJemput,
 };
 
 // Kategori grooming_tambahan: hanya item bernama "Cukur ..." yang dihitung cukur (fee cukur groomer).

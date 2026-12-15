@@ -6,6 +6,7 @@ test('kategori DS yang punya kategori gaji', () => {
   assert.equal(kodeKategoriGajiDS('grooming', 'Grooming kucing sehat'), 'grooming');
   assert.equal(kodeKategoriGajiDS('rawat_inap', 'Rawat inap kucing observasi'), 'rawat_inap');
   assert.equal(kodeKategoriGajiDS('tindakan_bedah', 'Jahit luka'), 'operasi');
+  assert.equal(kodeKategoriGajiDS('antar_jemput', 'Antar-jemput hewan (<3 km)'), 'antar_jemput');
 });
 
 test('grooming tambahan: hanya yang bernama Cukur dihitung cukur', () => {

@@ -3,12 +3,31 @@ import { z } from 'zod';
 import { daftarNilai } from '../config/aturan.js';
 import { normalisasiNoHp, cocokkanKategori, bakukanTeks } from '../utils/normalisasi.js';
 import {
-  skemaFieldBooking, skemaBooking, aturanAntarField, saluranChatbot,
+  skemaFieldBooking, skemaBooking, aturanAntarField, saluranChatbot, petaChatbot, petaBalik,
 } from './skemaBooking.js';
 
 // Field yang boleh disimpan di sesi = field skema booking (satu sumber, tidak ditulis dobel)
 const FIELD_DIKENAL = Object.keys(skemaFieldBooking.shape);
 const skemaSebagian = skemaFieldBooking.partial();
+
+// Chatbot (AE) memakai nama field sendiri (owner_address, pet_gender, pet_color, dst.), sama seperti
+// POST /api/bookings. Di sini keduanya diterima; disimpan dengan nama DS. Kalau satu kiriman memuat
+// nama AE dan nama DS untuk field yang sama, nama DS yang dipakai.
+export function keNamaDS(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { data, dipetakan: new Set() };
+  const hasil = {};
+  const dipetakan = new Set();
+  for (const [k, v] of Object.entries(data)) {
+    const ds = Object.hasOwn(petaChatbot, k) ? petaChatbot[k] : k;
+    if (ds !== k) dipetakan.add(ds);
+    if (ds !== k && Object.hasOwn(data, ds)) continue;
+    hasil[ds] = v;
+  }
+  return { data: hasil, dipetakan };
+}
+
+// Galat dikembalikan dengan nama yang dipakai pengirim
+const namaUntukPengirim = (galat, dipetakan) => galat.map((g) => (dipetakan.has(g.field) ? { ...g, field: petaBalik[g.field] } : g));
 
 const formatIsu = (isu) => {
   if (isu.code === 'unrecognized_keys') {
@@ -24,10 +43,16 @@ const formatIsu = (isu) => {
 // dataLama = data sesi yang sudah tersimpan, dipakai untuk aturan antar-field
 // (mis. ras harus cocok dengan jenis hewan yang sudah diberikan sebelumnya).
 // Mengembalikan { ok: true, data } atau { ok: false, galat: [{ field, pesan }] }
-export function validasiDataSesi(dataBaru, dataLama = {}) {
-  if (!dataBaru || typeof dataBaru !== 'object' || Array.isArray(dataBaru)) {
+export function validasiDataSesi(dataMasuk, dataLama = {}) {
+  if (!dataMasuk || typeof dataMasuk !== 'object' || Array.isArray(dataMasuk)) {
     return { ok: false, galat: [{ field: 'data', pesan: 'Wajib berupa objek' }] };
   }
+  const { data: dataBaru, dipetakan } = keNamaDS(dataMasuk);
+  const hasilDS = validasiDataSesiDS(dataBaru, dataLama);
+  return hasilDS.ok ? hasilDS : { ok: false, galat: namaUntukPengirim(hasilDS.galat, dipetakan) };
+}
+
+function validasiDataSesiDS(dataBaru, dataLama) {
 
   const galat = [];
   const asing = Object.keys(dataBaru).filter((k) => !FIELD_DIKENAL.includes(k));
@@ -55,7 +80,11 @@ export function validasiDataSesi(dataBaru, dataLama = {}) {
 // Bungkus kiriman chatbot: { data, field_ditanya, tahap }
 const skemaKiriman = z.object({
   data: z.unknown().optional(),
-  field_ditanya: z.enum(FIELD_DIKENAL, { error: 'Harus salah satu nama field booking' }).nullish(),
+  // nama DS maupun nama AE; disimpan sebagai nama DS
+  field_ditanya: z.preprocess(
+    (v) => (typeof v === 'string' && Object.hasOwn(petaChatbot, v) ? petaChatbot[v] : v),
+    z.enum(FIELD_DIKENAL, { error: 'Harus salah satu nama field booking' }),
+  ).nullish(),
   tahap: z.string().regex(/^[a-z_]{1,30}$/, 'Tahap hanya huruf kecil dan garis bawah, maksimal 30 karakter').optional(),
 }).strict();
 

@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { aksesOperasional } from '../middleware/autentikasi.js';
+import { aksesOperasional, verifikasiToken, wajibPeran } from '../middleware/autentikasi.js';
 import { bungkusAsync } from '../utils/bungkusAsync.js';
 import { galat } from '../utils/galat.js';
-import { daftarKatalogLayanan } from '../services/katalogLayanan.js';
+import { daftarKatalogLayanan, ubahKatalogLayanan } from '../services/katalogLayanan.js';
 
 const router = Router();
 
@@ -31,6 +31,30 @@ router.get('/katalog-layanan', aksesOperasional, bungkusAsync(async (req, res) =
   res.json(await daftarKatalogLayanan({
     kategori: d.kategori, spesies: d.spesies, q: d.q, aktif: d.aktif === undefined ? true : d.aktif === 'true',
   }));
+}));
+
+const skemaUbah = z.object({
+  harga: z.number().int('Harus bilangan bulat (rupiah)').min(0, 'Tidak boleh negatif').max(1_000_000_000, 'Terlalu besar').nullable().optional(),
+  aktif: z.boolean('Harus true atau false').optional(),
+  kategori_id: z.number().int('Harus bilangan bulat').positive('Harus lebih dari 0').max(32767, 'Terlalu besar').nullable().optional(),
+}).strict();
+
+// Ubah harga / aktif / kategori gaji layanan katalog. Hanya superadmin (harga menentukan tagihan dan jawaban chatbot).
+router.patch('/katalog-layanan/:id', verifikasiToken, wajibPeran('superadmin'), bungkusAsync(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw galat.tidakDitemukan('Layanan katalog tidak ditemukan');
+  const hasil = skemaUbah.safeParse(req.body && typeof req.body === 'object' ? req.body : {});
+  if (!hasil.success) {
+    throw galat.dataTidakValid(hasil.error.issues.map((i) => ({
+      field: i.path.join('.') || 'body',
+      pesan: i.code === 'invalid_type' ? 'Wajib diisi atau tipe data salah' : i.message,
+    })));
+  }
+  const d = hasil.data;
+  if (Object.keys(d).length === 0) {
+    throw galat.dataTidakValid([{ field: 'body', pesan: 'Kirim minimal satu field yang diubah' }]);
+  }
+  res.json(await ubahKatalogLayanan(id, d));
 }));
 
 export default router;

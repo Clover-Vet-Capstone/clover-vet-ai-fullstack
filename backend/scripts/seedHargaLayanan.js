@@ -114,8 +114,10 @@ async function jalankan() {
                  (SELECT id FROM kategori_layanan WHERE kode = $12), TRUE)
          ON CONFLICT (service_id) DO UPDATE SET
            kategori = EXCLUDED.kategori, nama = EXCLUDED.nama, spesies = EXCLUDED.spesies,
-           harga = EXCLUDED.harga, harga_normal = EXCLUDED.harga_normal, satuan = EXCLUDED.satuan,
-           keterangan_promo = EXCLUDED.keterangan_promo, catatan = EXCLUDED.catatan, status = EXCLUDED.status,
+           harga = CASE WHEN harga_layanan.harga_manual THEN harga_layanan.harga ELSE EXCLUDED.harga END,
+           harga_normal = EXCLUDED.harga_normal, satuan = EXCLUDED.satuan,
+           keterangan_promo = EXCLUDED.keterangan_promo, catatan = EXCLUDED.catatan,
+           status = CASE WHEN harga_layanan.harga_manual THEN harga_layanan.status ELSE EXCLUDED.status END,
            show_price = EXCLUDED.show_price, kategori_id = EXCLUDED.kategori_id, aktif = TRUE,
            diperbarui_pada = now()`,
         [b.service_id, b.kategori, b.nama, b.spesies, b.harga, b.harga_normal, b.satuan, b.keterangan_promo, b.catatan,
