@@ -242,17 +242,29 @@ export async function getTagihan(id) {
 }
 
 export async function getLayananList() {
-    const [layananRes, barangRes] = await Promise.all([
+    // Ada dua sumber harga layanan:
+    // 1) tabel layanan = yang diisi lewat menu Layanan (dashboard)
+    // 2) tabel harga_layanan = katalog DS yang di-seed (npm run seed-harga)
+    // Dua-duanya ditampilkan supaya harga dari menu Layanan juga bisa dipilih di tagihan.
+    const [layananRes, katalogRes, barangRes] = await Promise.all([
+        apiFetch('/api/layanan?aktif=true'),
         apiFetch('/api/katalog-layanan?aktif=true'),
         apiFetch('/api/barang?aktif=true'),
     ])
 
-    const itemLayanan = (layananRes.data || [])
-        .filter((l) =>
-            l.aktif !== false &&
-            l.bisa_ditagih !== false &&
-            l.harga != null
-        )
+    const itemMenuLayanan = (layananRes.data || [])
+        .filter((l) => l.aktif !== false && l.harga != null)
+        .map((l) => ({
+            id: `M${l.id}`,
+            tipe: 'layanan',
+            layanan_id: Number(l.id),
+            nama: l.nama,
+            kategori: KATEGORI_GAJI[l.kategori_kode] || 'Tindakan',
+            harga: Number(l.harga),
+        }))
+
+    const itemKatalog = (katalogRes.data || [])
+        .filter((l) => l.aktif !== false && l.bisa_ditagih !== false && l.harga != null)
         .map((l) => ({
             id: `L${l.id}`,
             tipe: 'layanan',
@@ -271,7 +283,7 @@ export async function getLayananList() {
         harga: Number(b.harga),
     }))
 
-    return [...itemLayanan, ...itemBarang]
+    return [...itemMenuLayanan, ...itemKatalog, ...itemBarang]
 }
 
 export async function getGroomerList() {

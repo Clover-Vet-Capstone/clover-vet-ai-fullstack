@@ -23,6 +23,7 @@ function buatItemLayanan(layanan) {
         layananId: layanan.id,
         tipe: layanan.tipe,
         harga_layanan_id: layanan.harga_layanan_id,
+        layanan_id: layanan.layanan_id,
         barang_id: layanan.barang_id,
         nama: layanan.nama,
         kategori: layanan.kategori,
