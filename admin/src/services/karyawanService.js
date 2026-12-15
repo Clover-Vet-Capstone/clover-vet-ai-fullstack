@@ -1,6 +1,4 @@
-import { apiFetch } from './apiClient'
-
-
+// DATA MASIH DUMMY - nanti diganti panggil API BE
 export const PERAN = {
     dokter: 'Dokter Hewan',
     paramedis: 'Paramedis',
@@ -12,11 +10,11 @@ export const PERAN = {
     investor: 'Investor',
 }
 
-// Peran akun login yang dikenali dashboard (lihat PERAN_BACKEND di authService.js)
 export const HAK_AKSES = {
     super_admin: 'Super Admin',
     dokter: 'Dokter',
     admin: 'Admin',
+    paramedis_groomer: 'Paramedis/Groomer',
 }
 
 export const MENU_PER_AKSES = {
@@ -66,14 +64,8 @@ export const FEE_BAWAAN = {
     investasi_persen: 0,
 }
 
-export const TARIF_LEMBUR_PARAMEDIS = 13000
-export const PEMBAGI_JAM_LEMBUR = 30 * 12
-
 export function semuaPeran(karyawan) {
-    return [...new Set([
-        karyawan.peran,
-        ...(karyawan.peran_tambahan || []),
-    ].filter(Boolean))]
+    return [karyawan.peran, ...(karyawan.peran_tambahan || [])]
 }
 
 export function punyaPeran(karyawan, peran) {
@@ -84,274 +76,193 @@ export function karyawanKhusus(karyawan) {
     return punyaPeran(karyawan, 'khusus')
 }
 
+// Finance / Digital Marketing tanpa rangkap peran hanya dapat gaji pokok
 export function hanyaGapok(karyawan) {
     return semuaPeran(karyawan).every((p) => p === 'finance')
 }
+
+// Uang lembur. Kalau Super Admin mengisi tarif sendiri, itu yang dipakai.
+// Kalau kosong: paramedis Rp13.000/jam; dokter, groomer, frontliner gapok / (30 hari x 12 jam).
+export const TARIF_LEMBUR_PARAMEDIS = 13000
+export const PEMBAGI_JAM_LEMBUR = 30 * 12
 
 export function hitungLembur(karyawan, jam) {
     const j = Number(jam || 0)
     const khusus = Number(karyawan.lembur_per_jam || 0)
     const gapok = Number(karyawan.gaji_pokok || 0)
-
     if (khusus > 0) {
-        return {
-            jumlah: Math.round(j * khusus),
-            rumus: `${j} jam × Rp ${khusus.toLocaleString('id-ID')}`,
-        }
+        return { jumlah: Math.round(j * khusus), rumus: `${j} jam × Rp ${khusus.toLocaleString('id-ID')}` }
     }
-
     if (punyaPeran(karyawan, 'paramedis')) {
-        return {
-            jumlah: Math.round(j * TARIF_LEMBUR_PARAMEDIS),
-            rumus: `${j} jam × Rp ${TARIF_LEMBUR_PARAMEDIS.toLocaleString('id-ID')}`,
-        }
+        return { jumlah: Math.round(j * TARIF_LEMBUR_PARAMEDIS), rumus: `${j} jam × Rp ${TARIF_LEMBUR_PARAMEDIS.toLocaleString('id-ID')}` }
     }
-
     if (['dokter', 'groomer', 'admin'].some((p) => punyaPeran(karyawan, p))) {
-        return {
-            jumlah: Math.round(gapok * j / PEMBAGI_JAM_LEMBUR),
-            rumus: `${j} jam × gaji pokok ÷ ${PEMBAGI_JAM_LEMBUR}`,
-        }
+        return { jumlah: Math.round(gapok * j / PEMBAGI_JAM_LEMBUR), rumus: `${j} jam × gaji pokok ÷ ${PEMBAGI_JAM_LEMBUR}` }
     }
-
-    return {
-        jumlah: 0,
-        rumus: `${j} jam, tarif lembur belum diisi`,
-    }
+    return { jumlah: 0, rumus: `${j} jam, tarif lembur belum diisi` }
 }
 
 export function aksesBawaan(peran) {
     if (peran === 'dokter') return 'dokter'
     if (peran === 'admin' || peran === 'finance' || peran === 'khusus') return 'admin'
-    return '' // paramedis & groomer: tanpa akun login
+    return 'paramedis_groomer'
 }
 
-const JABATAN_FE_KE_BE = {
-    dokter: 'dokter',
-    paramedis: 'paramedis',
-    groomer: 'groomer',
-    admin: 'frontliner',
-    finance: 'finance_marketing',
-    khusus: 'lainnya',
-    manajemen: 'lainnya',
-    investor: 'lainnya',
-}
-
-const PERAN_BE_VALID = [
-    'dokter',
-    'paramedis',
-    'groomer',
-    'admin',
-    'khusus',
-    'manajemen',
-    'investor',
+// DUMMY
+let karyawanList = [
+    {
+        id: 'K1', nama: 'drh. Indra Permana', peran: 'dokter', peran_tambahan: ['manajemen', 'investor'],
+        hak_akses: 'super_admin', email: 'indra@clovervet.id', no_hp: '081234500001',
+        tanggal_masuk: '2023-01-02', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 5000000, uang_mesh: 500000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN, investasi_persen: 60 },
+    },
+    {
+        id: 'K2', nama: 'drh. Syaiful Islam Tzar M. Yahya', peran: 'dokter', peran_tambahan: [],
+        hak_akses: 'dokter', email: 'syaiful@clovervet.id', no_hp: '081234500002',
+        tanggal_masuk: '2024-03-01', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
+    {
+        id: 'K3', nama: 'Rina Paramedis', peran: 'paramedis', peran_tambahan: [],
+        hak_akses: 'paramedis_groomer', email: 'rina@clovervet.id', no_hp: '081234500003',
+        tanggal_masuk: '2024-06-10', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 2800000, uang_mesh: 300000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
+    {
+        id: 'K4', nama: 'Bagas Groomer', peran: 'groomer', peran_tambahan: [],
+        hak_akses: 'paramedis_groomer', email: 'bagas@clovervet.id', no_hp: '081234500004',
+        tanggal_masuk: '2025-02-03', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 2500000, uang_mesh: 300000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
+    {
+        id: 'K5', nama: 'Salsa Admin', peran: 'admin', peran_tambahan: [],
+        hak_akses: 'admin', email: 'salsa@clovervet.id', no_hp: '081234500005',
+        tanggal_masuk: '2025-07-01', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 2300000, uang_mesh: 300000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
+    {
+        id: 'K6', nama: 'drh. Maya Lestari', peran: 'dokter', peran_tambahan: [],
+        hak_akses: 'dokter', email: 'maya@clovervet.id', no_hp: '081234500006',
+        tanggal_masuk: '2024-01-15', tanggal_keluar: '2026-10-31', aktif: false,
+        gaji_pokok: 4000000, uang_mesh: 400000, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
+    {
+        id: 'K7', nama: 'Dimas Finance', peran: 'finance', peran_tambahan: [],
+        hak_akses: 'admin', email: 'dimas@clovervet.id', no_hp: '081234500007',
+        tanggal_masuk: '2025-09-01', tanggal_keluar: null, aktif: true,
+        gaji_pokok: 3000000, uang_mesh: 0, lembur_per_jam: 0,
+        fee: { ...FEE_BAWAAN },
+    },
 ]
+
+function respon(data) {
+    return new Promise((resolve) => {
+        setTimeout(() => resolve(structuredClone(data)), 200)
+    })
+}
+
+function gagal(pesan) {
+    return new Promise((_, reject) => {
+        setTimeout(() => reject(new Error(pesan)), 200)
+    })
+}
+
+function emailSudahDipakai(email, kecualiId) {
+    const e = email.trim().toLowerCase()
+    return karyawanList.some((k) => k.id !== kecualiId && k.email.toLowerCase() === e)
+}
 
 function rapikanFee(fee = {}) {
     const hasil = {}
-
     Object.keys(FEE_BAWAAN).forEach((key) => {
         hasil[key] = Number(fee[key] ?? FEE_BAWAAN[key]) || 0
     })
-
     return hasil
 }
 
-function dariBackend(k) {
-    let peran = 'khusus'
-    let tambahan = [...(k.peran_tambahan || [])]
-
-    switch (k.jabatan) {
-        case 'dokter':
-            peran = 'dokter'
-            break
-        case 'paramedis':
-            peran = 'paramedis'
-            break
-        case 'groomer':
-            peran = 'groomer'
-            break
-        case 'paramedis_groomer':
-            peran = 'paramedis'
-            if (!tambahan.includes('groomer')) tambahan.push('groomer')
-            break
-        case 'frontliner':
-            peran = 'admin'
-            break
-        case 'finance_marketing':
-            peran = 'finance'
-            break
-        case 'lainnya': {
-            const utama = ['khusus', 'manajemen', 'investor']
-                .find((p) => tambahan.includes(p))
-
-            peran = utama || 'khusus'
-            tambahan = tambahan.filter((p) => p !== peran)
-            break
-        }
-        default:
-            peran = 'khusus'
-    }
-
+function rapikan(data) {
     return {
-        ...k,
-        id: k.id,
-        peran,
-        peran_tambahan: tambahan,
-        hak_akses: k.hak_akses === 'superadmin' ? 'super_admin' : k.hak_akses || '',
-        email: k.email || '',
-        no_hp: k.no_hp || '',
-        tanggal_masuk: k.tanggal_masuk || '',
-        tanggal_keluar: k.tanggal_keluar || null,
-        aktif: Boolean(k.aktif),
-        gaji_pokok: Number(k.gaji_pokok || 0),
-        uang_mesh: Number(k.uang_mesh || 0),
-        lembur_per_jam: Number(k.lembur_per_jam || 0),
-        fee: rapikanFee(k.fee),
-    }
-}
-
-function keBackend(data, modeEdit = false) {
-    const peran = data.peran || 'dokter'
-    const jabatan = JABATAN_FE_KE_BE[peran]
-
-    let peranTambahan = (data.peran_tambahan || [])
-        .filter((p) => PERAN_BE_VALID.includes(p) && p !== peran)
-
-        if (['khusus', 'manajemen', 'investor'].includes(peran)) {
-        peranTambahan = [
-            peran,
-            ...peranTambahan.filter((p) => p !== peran),
-        ]
-    }
-
-    const body = {
         nama: data.nama.trim(),
-        jabatan,
-        peran_tambahan: [...new Set(peranTambahan)],
-        email: data.email?.trim().toLowerCase() || null,
-        no_hp: data.no_hp?.trim() || null,
+        peran: data.peran,
+        peran_tambahan: (data.peran_tambahan || []).filter((p) => p !== data.peran),
+        hak_akses: data.hak_akses,
+        email: data.email.trim().toLowerCase(),
+        no_hp: data.no_hp,
+        tanggal_masuk: data.tanggal_masuk,
         gaji_pokok: Number(data.gaji_pokok || 0),
         uang_mesh: Number(data.uang_mesh || 0),
         lembur_per_jam: Number(data.lembur_per_jam || 0),
         fee: rapikanFee(data.fee),
     }
+}
 
-    if (!modeEdit) {
-        body.tanggal_masuk = data.tanggal_masuk || null
-    } else {
-        body.aktif = data.aktif
-        body.tanggal_masuk = data.tanggal_masuk
-        body.tanggal_keluar = data.tanggal_keluar || null
+export function getSemuaKaryawan() {
+    return respon(karyawanList)
+}
+
+export function getGroomerAktif() {
+    return respon(
+        karyawanList
+            .filter((k) => punyaPeran(k, 'groomer') && k.aktif)
+            .map((k) => ({ id: k.id, nama: k.nama }))
+    )
+}
+
+export function getDokterAktif() {
+    return respon(
+        karyawanList
+            .filter((k) => punyaPeran(k, 'dokter') && k.aktif)
+            .map((k) => ({ id: k.id, nama: k.nama }))
+    )
+}
+
+export function cariKaryawan(id) {
+    return karyawanList.find((k) => k.id === id)
+}
+
+export function getKaryawanPeriode(bulan, tahun) {
+    const b = String(bulan).padStart(2, '0')
+    const awal = `${tahun}-${b}-01`
+    const akhir = `${tahun}-${b}-31`
+    return respon(karyawanList.filter((k) =>
+        k.tanggal_masuk <= akhir && (!k.tanggal_keluar || k.tanggal_keluar >= awal)
+    ))
+}
+
+export function tambahKaryawan(data) {
+    if (emailSudahDipakai(data.email)) return gagal('Email sudah dipakai karyawan lain')
+    const baru = {
+        id: 'K' + Date.now(),
+        ...rapikan(data),
+        tanggal_keluar: null,
+        aktif: true,
     }
-
-    return body
+    karyawanList = [...karyawanList, baru]
+    return respon(baru)
 }
 
-export async function getSemuaKaryawan() {
-    const hasil = await apiFetch('/api/karyawan/lengkap')
-    return (hasil.data || []).map(dariBackend)
+export function ubahKaryawan(id, data) {
+    if (emailSudahDipakai(data.email, id)) return gagal('Email sudah dipakai karyawan lain')
+    karyawanList = karyawanList.map((k) => (k.id === id ? { ...k, ...rapikan(data) } : k))
+    return respon(cariKaryawan(id))
 }
 
-export async function getGroomerAktif() {
-    const daftar = await getSemuaKaryawan()
-
-    return daftar
-        .filter((k) => k.aktif && punyaPeran(k, 'groomer'))
-        .map((k) => ({ id: k.id, nama: k.nama }))
+export function nonaktifkanKaryawan(id, tanggalKeluar) {
+    karyawanList = karyawanList.map((k) =>
+        k.id === id ? { ...k, aktif: false, tanggal_keluar: tanggalKeluar } : k
+    )
+    return respon(cariKaryawan(id))
 }
 
-export async function getDokterAktif() {
-    const hasil = await apiFetch('/api/dokter?aktif=true')
-    return hasil.data || []
-}
-
-export async function cariKaryawan(id) {
-    return dariBackend(await apiFetch(`/api/karyawan/${id}`))
-}
-
-export async function getKaryawanPeriode(bulan, tahun) {
-    const periode = `${tahun}-${String(bulan).padStart(2, '0')}`
-    return apiFetch(`/api/karyawan/ringkasan?bulan=${periode}`)
-}
-
-export async function tambahKaryawan(data) {
-    const hasil = await apiFetch('/api/karyawan', {
-        method: 'POST',
-        body: keBackend(data),
-    })
-
-    return dariBackend(hasil)
-}
-
-export async function ubahKaryawan(id, data) {
-    const hasil = await apiFetch(`/api/karyawan/${id}`, {
-        method: 'PATCH',
-        body: keBackend(data, true),
-    })
-
-    return dariBackend(hasil)
-}
-
-export async function nonaktifkanKaryawan(id, tanggalKeluar) {
-    const hasil = await apiFetch(`/api/karyawan/${id}`, {
-        method: 'PATCH',
-        body: {
-            aktif: false,
-            tanggal_keluar: tanggalKeluar,
-        },
-    })
-
-    return dariBackend(hasil)
-}
-
-export async function aktifkanKaryawan(id) {
-    const hasil = await apiFetch(`/api/karyawan/${id}`, {
-        method: 'PATCH',
-        body: {
-            aktif: true,
-            tanggal_keluar: null,
-        },
-    })
-
-    return dariBackend(hasil)
-}
-
-// ---------- Akun login (hanya Super Admin) ----------
-const PERAN_AKUN = { super_admin: 'superadmin', dokter: 'dokter', admin: 'admin' }
-
-export async function getAkunList() {
-    const hasil = await apiFetch('/api/pengguna')
-    return hasil.data || []
-}
-
-// Membuat akun baru, atau memperbarui akun yang sudah ada (peran, aktif, kata sandi)
-export async function simpanAkun(karyawanId, akun, { hakAkses, namaPengguna, kataSandi }) {
-    const peran = PERAN_AKUN[hakAkses]
-
-    if (!akun) {
-        if (!peran) return null
-        return apiFetch('/api/pengguna', {
-            method: 'POST',
-            body: {
-                nama_pengguna: namaPengguna.trim(),
-                kata_sandi: kataSandi,
-                peran,
-                karyawan_id: karyawanId,
-            },
-        })
-    }
-
-    // "Tanpa akun login" pada akun yang sudah ada = akun dinonaktifkan
-    const body = peran ? { peran, aktif: true } : { aktif: false }
-    if (peran !== akun.peran || !akun.aktif !== !peran) {
-        await apiFetch(`/api/pengguna/${akun.id}`, { method: 'PATCH', body })
-    }
-    if (peran && kataSandi) {
-        await apiFetch(`/api/pengguna/${akun.id}/kata-sandi`, {
-            method: 'PUT',
-            body: { kata_sandi: kataSandi },
-        })
-    }
-    return akun
+export function aktifkanKaryawan(id) {
+    karyawanList = karyawanList.map((k) =>
+        k.id === id ? { ...k, aktif: true, tanggal_keluar: null } : k
+    )
+    return respon(cariKaryawan(id))
 }

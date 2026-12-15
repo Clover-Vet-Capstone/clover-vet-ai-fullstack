@@ -1,214 +1,173 @@
-import { apiFetch } from './apiClient'
+import { apiFetch, API_URL } from './apiClient'
 
-function ambilData(response) {
-    if (response?.data !== undefined) {
-        return response.data
-    }
-
-    return response
-}
-
-function petaPengirim(pengirim, peran) {
-    const nilai = String(pengirim || '').toLowerCase()
-    const role = String(peran || '').toLowerCase()
-
-    if (nilai === 'pelanggan' || nilai === 'customer') {
-        return 'pelanggan'
-    }
-
-    if (nilai === 'chatbot' || nilai === 'ai' || nilai === 'bot') {
-        return 'ai'
-    }
-
-    if (nilai === 'sistem' || nilai === 'system') {
-        return 'sistem'
-    }
-
-    if (
-        nilai === 'admin' ||
-        nilai === 'dokter' ||
-        nilai === 'staff' ||
-        nilai === 'staf'
-    ) {
-        return 'admin'
-    }
-
-    if (role === 'dokter') return 'admin'
-    if (role === 'admin' || role === 'staff' || role === 'staf') return 'admin'
-
-    return 'admin'
-}
-
-function bentukPesan(m) {
-    const pengirim = petaPengirim(
-        m.pengirim,
-        m.dikirim_oleh?.peran
-    )
-
-    return {
-        id: m.id,
-        pengirim,
-        jenis: m.jenis || 'teks',
-        teks: m.isi || m.teks || '',
-        waktu: m.dibuat_pada || m.waktu || null,
-        url_gambar: m.url_media || m.path_media || m.url_gambar || null,
-        booking_code: m.booking_code || null,
-        nama_pengirim: m.dikirim_oleh?.nama || null,
-        analisis_gambar: m.analisis_gambar || null,
-        intent: m.intent || null,
-        intent_skor: m.intent_skor ?? null,
-        intent_diterima: m.intent_diterima ?? null,
-    }
-}
-
-function bentukPesanTerakhir(pesan) {
-    if (!pesan) return null
-
-    return {
-        pengirim: petaPengirim(
-            pesan.pengirim,
-            pesan.dikirim_oleh?.peran
-        ),
-        jenis: pesan.jenis || 'teks',
-        teks: pesan.isi || pesan.teks || '',
-        waktu: pesan.dibuat_pada || pesan.waktu || null,
-    }
-}
-
-// room_id WhatsApp berbentuk 62812xxx@s.whatsapp.net (yang @lid bukan nomor HP)
-function noHpDariRoom(roomId = '') {
-    return /^\d+(@s\.whatsapp\.net)?$/.test(roomId) ? roomId.split('@')[0] : ''
-}
-
-function bentukPercakapanList(item) {
-    const pesanTerakhir = bentukPesanTerakhir(item.pesan_terakhir)
-
-    const chatbotAktif = item.chatbot_aktif ?? true
-    const handover = !chatbotAktif
-
-    return {
-        id: item.room_id || item.id,
-        nama: item.nama_kontak || item.nama || '',
-        no_hp: item.no_hp || noHpDariRoom(item.room_id),
-        saluran: item.saluran || 'WhatsApp',
-        handover,
-        reason: item.alasan_handover || null,
-        ditangani_oleh: item.ditangani_oleh || null,
-        pesan_terakhir: pesanTerakhir && {
-            ...pesanTerakhir,
-            waktu: item.pesan_terakhir_pada,
-        },
-        belum_dibaca: item.belum_dibaca || 0,
-        darurat: Boolean(item.darurat),
-    }
-}
-
-function bentukPercakapanDetail(data) {
-    const chatbotAktif = data.chatbot_aktif ?? true
-
-    return {
-        id: data.room_id || data.id,
-        nama: data.nama_kontak || data.nama || '',
-        no_hp: data.no_hp || noHpDariRoom(data.room_id),
-        saluran: data.saluran || 'WhatsApp',
-        handover: !chatbotAktif,
-        reason: data.alasan_handover || null,
-        ditangani_oleh: data.ditangani_oleh || null,
-        darurat: Boolean(data.darurat),
-        draft_booking: data.draft_booking || null,
-        pesan: Array.isArray(data.pesan)
-            ? data.pesan.map(bentukPesan)
-            : [],
-        ada_lagi: Boolean(data.ada_lagi),
-        sebelum_berikutnya: data.sebelum_berikutnya || null,
-    }
+export const PENGIRIM = {
+    pelanggan: 'Pelanggan',
+    ai: 'AI',
+    admin: 'Admin',
+    dokter: 'Dokter',
+    sistem: 'Sistem',
 }
 
 export function labelPengirim(pesan) {
-    if (pesan.pengirim === 'ai') return 'AI'
-    if (pesan.pengirim === 'admin') return pesan.nama_pengirim || 'Admin'
-    if (pesan.pengirim === 'sistem') return 'Sistem'
-    return 'Pelanggan'
+    const peran = PENGIRIM[pesan.pengirim] || pesan.pengirim
+    return pesan.pengirim_nama ? `${peran} · ${pesan.pengirim_nama}` : peran
 }
 
 export function labelPengirimSingkat(pesan) {
-    if (pesan.pengirim === 'ai') return 'AI'
-    if (pesan.pengirim === 'admin') return 'Admin'
-    if (pesan.pengirim === 'sistem') return 'Sistem'
-    return 'Pelanggan'
+    return pesan.pengirim_nama || PENGIRIM[pesan.pengirim] || pesan.pengirim
 }
 
-export function labelAlasan(alasan) {
-    const labels = {
-        darurat: 'Darurat',
-        minta_admin: 'Meminta admin',
-        perlu_admin: 'Perlu bantuan admin',
-        intent_tidak_dikenali: 'Pertanyaan tidak dikenali',
-        gagal_diproses: 'Gagal diproses',
-        tidak_dipahami: 'Pesan tidak dipahami',
-        foto_diterima: 'Pelanggan kirim foto',
-        foto_gagal_disimpan: 'Foto gagal disimpan',
-        chatbot_tidak_tersedia: 'Chatbot tidak tersedia',
-        gagal_kirim_whatsapp: 'Gagal kirim WhatsApp',
-        server_restart: 'Belum dibalas (server restart)',
+export const ALASAN_HANDOVER = {
+    darurat: 'Darurat',
+    minta_admin: 'Minta bicara dengan admin',
+    tidak_dipahami: 'AI tidak memahami pesan',
+    ubah_booking_lama: 'Ingin ubah booking lama',
+    duplikat_booking: 'Booking ganda',
+    data_ditolak_backend: 'Data booking ditolak sistem',
+    backend_tidak_tersedia: 'Sistem booking tidak tersedia',
+    layanan_ditolak_backend: 'Layanan tidak bisa dibooking',
+    diambil_admin: 'Diambil alih admin',
+}
+
+export function labelAlasan(reason) {
+    if (!reason) return '-'
+    if (ALASAN_HANDOVER[reason]) return ALASAN_HANDOVER[reason]
+    if (reason.startsWith('keperluan_')) return 'Keperluan perlu dibantu admin'
+    return reason
+}
+
+export const SAMARKAN_NO_HP = false
+
+export function tampilNoHp(noHP) {
+    if (!SAMARKAN_NO_HP || !noHP) return noHP
+    return noHP.slice(0, 4) + '****' + noHP.slice(-3)
+}
+
+// ---------- Penanda "sudah dibaca" (disimpan di browser ini saja) ----------
+// Backend belum punya status baca, jadi: percakapan dianggap belum dibaca kalau pesan terakhirnya
+// dari pelanggan dan lebih baru daripada saat percakapan itu terakhir dibuka di browser ini.
+const KUNCI_DIBACA = 'clover:chat-dibaca'
+
+function bacaDibaca() {
+    try {
+        return JSON.parse(localStorage.getItem(KUNCI_DIBACA)) || {}
+    } catch {
+        return {}
     }
-
-    return labels[alasan] || alasan || 'Ditangani admin'
 }
 
-export function tampilNoHp(noHp) {
-    if (!noHp) return 'Nomor tidak tersedia'
-
-    return String(noHp)
+function tandaiDibaca(roomId, waktu) {
+    if (!waktu) return
+    try {
+        localStorage.setItem(KUNCI_DIBACA, JSON.stringify({ ...bacaDibaca(), [roomId]: waktu }))
+    } catch {
+        // penyimpanan penuh atau dimatikan: tidak apa-apa, hanya penanda belum dibaca yang hilang
+    }
 }
 
+// ---------- Bentuk data backend -> bentuk yang dipakai halaman ----------
+function petaPengirim(peran) {
+    if (peran === 'ai' || peran === 'pelanggan' || peran === 'dokter' || peran === 'sistem') return peran
+    return 'admin' // admin dan superadmin sama-sama tampil sebagai Admin
+}
+
+// Foto pelanggan disajikan backend di /media/... (di luar /api), jadi perlu alamat server penuh
+function alamatGambar(url) {
+    if (!url) return null
+    return url.startsWith('/') ? `${API_URL}${url}` : url
+}
+
+// Tampil seperti sebelumnya (08xxx), bukan 62xxx. Alamat @lid bukan nomor HP, jadi dibiarkan apa adanya.
+function noHpDariRoom(roomId) {
+    const nomor = String(roomId).split('@')[0].split(':')[0]
+    return String(roomId).endsWith('@s.whatsapp.net') && nomor.startsWith('62') ? `0${nomor.slice(2)}` : nomor
+}
+
+function bentukPesan(m) {
+    const pengirim = petaPengirim(m.dikirim_oleh?.peran)
+    return {
+        id: m.id,
+        pengirim,
+        pengirim_nama: pengirim === 'admin' || pengirim === 'dokter' ? m.dikirim_oleh?.nama ?? null : null,
+        teks: m.isi || '',
+        jenis: m.jenis,
+        url_gambar: alamatGambar(m.url_media),
+        waktu: m.dibuat_pada,
+    }
+}
+
+function alasanHandover(r, handover) {
+    if (!handover) return null
+    if (r.darurat) return 'darurat'
+    return r.alasan_handover ?? 'diambil_admin'
+}
+
+function bentukRingkas(r, dibaca) {
+    const handover = !r.chatbot_aktif
+    const terakhir = r.pesan_terakhir
+    const pengirimTerakhir = terakhir ? (terakhir.pengirim === 'chatbot' ? 'ai' : terakhir.pengirim) : 'sistem'
+    const belumDibaca = pengirimTerakhir === 'pelanggan'
+        && Date.parse(r.pesan_terakhir_pada) > Date.parse(dibaca[r.room_id] ?? 0)
+
+    return {
+        id: r.room_id,
+        channel: r.saluran,
+        nama: r.nama_kontak,
+        no_hp: noHpDariRoom(r.room_id),
+        handover,
+        reason: alasanHandover(r, handover),
+        ditangani_oleh: null,
+        belum_dibaca: belumDibaca ? 1 : 0,
+        pesan_terakhir: {
+            pengirim: pengirimTerakhir,
+            teks: terakhir?.isi || (terakhir?.jenis === 'gambar' ? 'Foto dari pelanggan' : ''),
+            waktu: r.pesan_terakhir_pada,
+        },
+    }
+}
+
+function urutkan(list) {
+    const skor = (p) => (p.reason === 'darurat' && p.handover ? 2 : p.handover ? 1 : 0)
+    return [...list].sort((a, b) =>
+        skor(b) - skor(a) || b.pesan_terakhir.waktu.localeCompare(a.pesan_terakhir.waktu)
+    )
+}
+
+// ---------- Dashboard: GET /api/chat, GET /api/chat/:room_id/pesan, dst. ----------
 export async function getPercakapanList() {
-    const response = await apiFetch('/api/chat?per_halaman=100')
-    const data = ambilData(response)
-
-    const daftar = Array.isArray(data)
-        ? data
-        : Array.isArray(data?.data)
-            ? data.data
-            : []
-
-    return daftar.map(bentukPercakapanList)
+    const data = await apiFetch('/api/chat?per_halaman=100')
+    const dibaca = bacaDibaca()
+    return urutkan(data.data.map((r) => bentukRingkas(r, dibaca)))
 }
 
 export async function getPercakapan(id) {
-    const response = await apiFetch(
-        `/api/chat/${encodeURIComponent(id)}/pesan?batas=100`
-    )
+    const data = await apiFetch(`/api/chat/${encodeURIComponent(id)}/pesan?batas=100`)
+    const pesan = data.pesan.map(bentukPesan)
+    const handover = !data.chatbot_aktif
+    const terakhirStaf = [...pesan].reverse().find((m) => m.pengirim_nama)
 
-    const data = ambilData(response)
+    tandaiDibaca(id, data.pesan.at(-1)?.dibuat_pada)
 
-    return bentukPercakapanDetail(data || {})
+    return {
+        id: data.room_id,
+        channel: data.saluran,
+        nama: data.nama_kontak,
+        no_hp: noHpDariRoom(data.room_id),
+        handover,
+        reason: alasanHandover(data, handover),
+        ditangani_oleh: handover ? terakhirStaf?.pengirim_nama ?? null : null,
+        belum_dibaca: 0,
+        pesan,
+    }
 }
 
 export async function kirimBalasanAdmin(id, teks) {
-    const response = await apiFetch(
-        `/api/chat/${encodeURIComponent(id)}/pesan`,
-        {
-            method: 'POST',
-            body: { isi: teks },
-        }
-    )
-
-    const data = ambilData(response)
-
-    return getPercakapan(data?.room_id || id)
+    await apiFetch(`/api/chat/${encodeURIComponent(id)}/pesan`, { method: 'POST', body: { isi: teks } })
+    return getPercakapan(id)
 }
 
+// handover=true: AI dimatikan, admin mengambil alih. handover=false: AI dinyalakan lagi.
 export async function ubahPenanganan(id, handover) {
-    const response = await apiFetch(
-        `/api/chat/${encodeURIComponent(id)}/chatbot`,
-        {
-            method: 'PATCH',
-            body: { aktif: !handover },
-        }
-    )
-
-    const data = ambilData(response)
-
-    return getPercakapan(data?.room_id || id)
+    await apiFetch(`/api/chat/${encodeURIComponent(id)}/chatbot`, { method: 'PATCH', body: { aktif: !handover } })
+    return getPercakapan(id)
 }

@@ -4,7 +4,6 @@ import {
     getSemuaLayanan, getKategoriLayanan, tambahLayanan, ubahLayanan, ubahStatusLayanan, hapusLayanan,
     JALUR_LAYANAN, MAKS_NAMA, MAKS_KODE, POLA_KODE,
 } from '../services/layananService'
-import { getPenggunaAktif } from '../services/authService'
 import { formatRupiah } from '../utils/format'
 import './Tagihan.css'
 import './Manajemen.css'
@@ -18,7 +17,6 @@ function buatKode(nama) {
 }
 
 function Layanan() {
-    const superAdmin = getPenggunaAktif().hak_akses === 'super_admin'
     const [list, setList] = useState([])
     const [kategoriList, setKategoriList] = useState([])
     const [loading, setLoading] = useState(true)
@@ -107,11 +105,9 @@ function Layanan() {
                     <h1>Manajemen Layanan</h1>
                     <p>Atur layanan klinik beserta kategori, jalur booking, dan harganya</p>
                 </div>
-                {superAdmin && (
-                    <button className="btn-primary btn-icon" onClick={() => setFormData(FORM_KOSONG)}>
-                        <FiPlus /> Tambah Layanan
-                    </button>
-                )}
+                <button className="btn-primary btn-icon" onClick={() => setFormData(FORM_KOSONG)}>
+                    <FiPlus /> Tambah Layanan
+                </button>
             </div>
 
             {pesan && (
@@ -192,20 +188,20 @@ function Layanan() {
                                     </td>
                                     <td>
                                         <label className="switch" title={l.aktif ? 'Nonaktifkan' : 'Aktifkan'}>
-                                            <input type="checkbox" checked={l.aktif} disabled={!superAdmin} onChange={() => handleToggle(l)} />
+                                            <input type="checkbox" checked={l.aktif} onChange={() => handleToggle(l)} />
                                             <span className="switch-track"><span className="switch-bulat" /></span>
                                             <span className="switch-teks">{l.aktif ? 'Aktif' : 'Nonaktif'}</span>
                                         </label>
                                     </td>
                                     <td className="kanan">
-                                        {superAdmin && <div className="aksi-baris">
+                                        <div className="aksi-baris">
                                             <button className="btn-outline" onClick={() => setFormData(l)}>
                                                 <FiEdit2 /> Edit
                                             </button>
                                             <button className="btn-hapus" onClick={() => setHapusData(l)} aria-label={`Hapus ${l.nama}`}>
                                                 <FiTrash2 />
                                             </button>
-                                        </div>}
+                                        </div>
                                     </td>
                                 </tr>
                             ))}

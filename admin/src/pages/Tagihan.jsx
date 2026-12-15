@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { FiDownload, FiEdit2, FiLock, FiPlus, FiSearch, FiX } from 'react-icons/fi'
 import {
-    getTagihanList, getTagihan, tambahPembayaran, hitungKotor, hitungPotongan, hitungSubtotal, hitungPajak,
+    getTagihanList, tambahPembayaran, hitungKotor, hitungPotongan, hitungSubtotal, hitungPajak,
     tebakKeterangan, sudahFinal, STATUS, METODE_BAYAR, KETERANGAN_BAYAR,
 } from '../services/tagihanService'
 import { downloadInvoicePdf } from '../utils/invoicePdf'
@@ -29,20 +29,11 @@ function Tagihan() {
     const [pesan, setPesan] = useState(location.state?.pesan || '')
 
     useEffect(() => {
-        getTagihanList()
-            .then((data) => setList(data))
-            .catch((err) => setPesan(err.message))
-            .finally(() => setLoading(false))
+        getTagihanList().then((data) => {
+            setList(data)
+            setLoading(false)
+        })
     }, [])
-
-    async function bukaDetail(noTagihan) {
-        try {
-            const data = await getTagihan(noTagihan)
-            setDetail(data)
-        } catch (err) {
-            setPesan(err.message)
-        }
-    }
 
     useEffect(() => {
         if (location.state?.pesan) navigate(location.pathname, { replace: true })
@@ -186,7 +177,7 @@ function Tagihan() {
                                     </td>
                                     <td><StatusBadge status={t.status} /></td>
                                     <td className="kanan">
-                                        <button className="btn-outline" onClick={() => bukaDetail(t.id)}>
+                                        <button className="btn-outline" onClick={() => setDetail(t)}>
                                             Detail
                                         </button>
                                     </td>

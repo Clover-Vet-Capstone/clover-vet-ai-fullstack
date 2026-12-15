@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { FiDownload, FiLock } from 'react-icons/fi'
 import { getSlipGaji, periodeSekarang, PERAN, NAMA_BULAN } from '../services/gajiService'
@@ -27,12 +26,9 @@ function SlipGaji() {
     const [loading, setLoading] = useState(true)
     const [mengunduh, setMengunduh] = useState(false)
     const [error, setError] = useState('')
-    const [errorUnduh, setErrorUnduh] = useState('')
-    const [refresh, setRefresh] = useState(0)
 
     useEffect(() => {
         let batal = false
-
         getSlipGaji(bulan, tahun)
             .then((data) => {
                 if (batal) return
@@ -46,11 +42,8 @@ function SlipGaji() {
                 setError(err.message)
                 setLoading(false)
             })
-
-        return () => {
-            batal = true
-        }
-    }, [bulan, tahun, refresh])
+        return () => { batal = true }
+    }, [bulan, tahun])
 
     function gantiPeriode(b, t) {
         setLoading(true)
@@ -60,12 +53,8 @@ function SlipGaji() {
 
     async function unduh() {
         setMengunduh(true)
-
         try {
             await downloadSlipGajiPdf(slip)
-            setErrorUnduh('')
-        } catch (err) {
-            setErrorUnduh(`PDF gagal dibuat: ${err.message}`)
         } finally {
             setMengunduh(false)
         }
@@ -78,62 +67,23 @@ function SlipGaji() {
                     <h1>Slip Gaji</h1>
                     <p>Slip gaji {user.nama}</p>
                 </div>
-
                 <div className="filter-periode">
-                    <select
-                        value={bulan}
-                        onChange={(e) =>
-                            gantiPeriode(Number(e.target.value), tahun)
-                        }
-                        aria-label="Bulan"
-                    >
+                    <select value={bulan} onChange={(e) => gantiPeriode(Number(e.target.value), tahun)} aria-label="Bulan">
                         {NAMA_BULAN.map((nama, i) => (
-                            <option key={nama} value={i + 1}>
-                                {nama}
-                            </option>
+                            <option key={nama} value={i + 1}>{nama}</option>
                         ))}
                     </select>
-
-                    <select
-                        value={tahun}
-                        onChange={(e) =>
-                            gantiPeriode(bulan, Number(e.target.value))
-                        }
-                        aria-label="Tahun"
-                    >
+                    <select value={tahun} onChange={(e) => gantiPeriode(bulan, Number(e.target.value))} aria-label="Tahun">
                         {daftarTahun().map((t) => (
-                            <option key={t} value={t}>
-                                {t}
-                            </option>
+                            <option key={t} value={t}>{t}</option>
                         ))}
                     </select>
                 </div>
             </div>
 
-            {loading && (
-                <div className="card">
-                    <p>Memuat slip gaji...</p>
-                </div>
-            )}
+            {loading && <div className="card"><p>Memuat slip gaji...</p></div>}
 
-            {!loading && error && (
-                <div className="card">
-                    <p className="teks-error">
-                        Slip gaji gagal dimuat: {error}
-                    </p>
-
-                    <button
-                        className="btn-outline"
-                        type="button"
-                        onClick={() => {
-                            setLoading(true)
-                            setRefresh((n) => n + 1)
-                        }}
-                    >
-                        Coba Lagi
-                    </button>
-                </div>
-            )}
+            {!loading && error && <div className="card"><p className="teks-error">Slip gaji gagal dimuat: {error}</p></div>}
 
             {!loading && !error && !slip && (
                 <div className="card slip-kosong">
@@ -141,19 +91,12 @@ function SlipGaji() {
                 </div>
             )}
 
-            {!loading && slip && (
-                <KartuSlip
-                    slip={slip}
-                    onUnduh={unduh}
-                    mengunduh={mengunduh}
-                    errorUnduh={errorUnduh}
-                />
-            )}
+            {!loading && slip && <KartuSlip slip={slip} onUnduh={unduh} mengunduh={mengunduh} />}
         </div>
     )
 }
 
-function KartuSlip({ slip, onUnduh, mengunduh, errorUnduh }) {
+function KartuSlip({ slip, onUnduh, mengunduh }) {
     const { periode, pengaturan } = slip
 
     return (
@@ -162,44 +105,15 @@ function KartuSlip({ slip, onUnduh, mengunduh, errorUnduh }) {
                 <div>
                     <small>{nomorSlip(slip)}</small>
                     <h2>{slip.nama}</h2>
-
                     <p>
-                        {semuaPeran(slip).map((p) => PERAN[p]).join(', ')}
-                        {' '}· Periode {periode.nama}
-
-                        <small className="slip-rentang">
-                            {' '}({formatTanggal(periode.awal)} – {formatTanggal(periode.akhir)})
-                        </small>
+                        {semuaPeran(slip).map((p) => PERAN[p]).join(', ')} · Periode {periode.nama}
+                        <small className="slip-rentang"> ({formatTanggal(periode.awal)} – {formatTanggal(periode.akhir)})</small>
                     </p>
                 </div>
-
-                <button
-                    className="btn-outline"
-                    onClick={onUnduh}
-                    disabled={mengunduh}
-                >
-                    <FiDownload />
-                    {' '}
-                    {mengunduh ? 'Menyiapkan...' : 'Download PDF'}
+                <button className="btn-outline" onClick={onUnduh} disabled={mengunduh}>
+                    <FiDownload /> {mengunduh ? 'Menyiapkan...' : 'Download PDF'}
                 </button>
             </div>
-
-            <div className="slip-identitas">
-                <span>{slip.email || 'Email tidak tersedia'}</span>
-                <span>ID Karyawan: {slip.id}</span>
-
-                {slip.tanggal_masuk && (
-                    <span>
-                        Tanggal masuk: {formatTanggal(slip.tanggal_masuk)}
-                    </span>
-                )}
-            </div>
-
-            {errorUnduh && (
-                <p className="teks-error" role="alert">
-                    {errorUnduh}
-                </p>
-            )}
 
             <RincianGaji data={slip} />
 
@@ -208,27 +122,18 @@ function KartuSlip({ slip, onUnduh, mengunduh, errorUnduh }) {
                 <strong>{formatRupiah(slip.total)}</strong>
             </div>
 
-            {slip.rincian_omzet.length > 0 && (
-                <RincianOmzet daftar={slip.rincian_omzet} />
-            )}
+            {slip.rincian_omzet.length > 0 && <RincianOmzet daftar={slip.rincian_omzet} />}
 
-            {slip.catatan && (
-                <p className="slip-catatan">
-                    Catatan: {slip.catatan}
-                </p>
-            )}
-
+            {slip.catatan && <p className="slip-catatan">Catatan: {slip.catatan}</p>}
             <small className="slip-status">
-                {pengaturan.final ? (
-                    <>
-                        <FiLock /> Final.
-                        {pengaturan.difinalkan_pada &&
-                            ` Difinalisasi pada ${formatTanggalJam(pengaturan.difinalkan_pada)}.`}
-                    </>
-                ) : (
-                    'Belum difinalisasi Super Admin, angka masih bisa berubah.'
-                )}
-
+                {pengaturan.final
+                    ? (
+                        <>
+                            <FiLock /> Final.
+                            {pengaturan.difinalkan_pada && ` Difinalisasi pada ${formatTanggalJam(pengaturan.difinalkan_pada)}.`}
+                        </>
+                    )
+                    : 'Belum difinalisasi Super Admin, angka masih bisa berubah.'}
                 {' '}Dicetak {formatTanggal(new Date())}.
             </small>
         </div>

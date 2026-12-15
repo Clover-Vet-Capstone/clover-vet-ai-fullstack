@@ -16,7 +16,6 @@ const JEDA_REFRESH_MS = 4000
 const STATUS = {
     menunggu_konfirmasi: 'Menunggu Konfirmasi',
     terjadwal: 'Terjadwal',
-    sedang_diperiksa: 'Sedang Diperiksa',
     selesai: 'Selesai',
     dibatalkan: 'Dibatalkan',
 }
@@ -26,7 +25,7 @@ const SLOT_JAM = Array.from({ length: 23 }, (_, index) => {
     return `${String(Math.floor(totalMenit / 60)).padStart(2, '0')}:${String(totalMenit % 60).padStart(2, '0')}`
 })
 
-const STATUS_BOOKING_AKTIF = ['menunggu_konfirmasi', 'terjadwal', 'sedang_diperiksa']
+const STATUS_BOOKING_AKTIF = ['menunggu_konfirmasi', 'terjadwal', 'selesai']
 
 function tanggalLokal(offset = 0) {
     const date = new Date()
@@ -175,12 +174,12 @@ function Booking() {
         ].some((value) => value?.toLowerCase().includes(q))
         const sesuaiTanggal = !tanggalAktif || item.date === tanggalAktif
         const sesuaiStatus = filterStatus === 'semua' ||
-            (filterStatus === 'terjadwal' ? ['terjadwal', 'sedang_diperiksa'].includes(item.status) : item.status === filterStatus)
+            (filterStatus === 'terjadwal' ? item.status === 'terjadwal' : item.status === filterStatus)
         return sesuaiKata && sesuaiTanggal && sesuaiStatus
     })
 
     const ringkasan = {
-        terjadwalDitangani: bookingTanggal.filter((item) => ['terjadwal', 'sedang_diperiksa'].includes(item.status)).length,
+        terjadwalDitangani: bookingTanggal.filter((item) => item.status === 'terjadwal').length,
         menunggu: bookingTanggal.filter((item) => item.status === 'menunggu_konfirmasi').length,
         selesai: bookingTanggal.filter((item) => item.status === 'selesai').length,
         dibatalkan: bookingTanggal.filter((item) => item.status === 'dibatalkan').length,
@@ -222,7 +221,9 @@ function Booking() {
             layananKode: katalog.layanan.find((item) => item.nama === jadwal.service)?.kode,
             date: jadwal.date,
             time: jadwal.time,
-            dokterId: jadwal.assignee ? katalog.petugas.find((item) => item.nama === jadwal.assignee)?.id : undefined,
+            dokterId: jalurLayanan(katalog, jadwal.service) === 'grooming'
+                ? null
+                : jadwal.assignee ? katalog.petugas.find((item) => item.nama === jadwal.assignee)?.id : undefined,
         })
         terapkan(booking)
         setPesan(`Jadwal booking ${id} berhasil diubah`)
@@ -569,12 +570,19 @@ function FormDrawer({ patients, katalog, bookings, initialPatientId, onClose, on
                                 </select>
                                 {service && date && !slotTersedia.length && <small>Tidak ada slot tersedia untuk layanan dan tanggal ini.</small>}
                             </label>
-                            <label className="booking-field">Dokter / Petugas *
-                                <select value={assignee} onChange={(event) => setAssignee(event.target.value)} required disabled={!petugasTersedia.length}>
-                                    <option value="" disabled>Pilih dokter/petugas</option>
-                                    {petugasTersedia.map((person) => <option key={person.nama} value={person.nama}>{person.nama}</option>)}
-                                </select>
-                            </label>
+                            {jalurLayanan(katalog, service) === 'grooming' ? (
+                                <div className="booking-field">
+                                    <span>Petugas Grooming</span>
+                                    <small>Penugasan groomer belum tersedia pada data booking.</small>
+                                </div>
+                            ) : (
+                                <label className="booking-field">Dokter Pemeriksa *
+                                    <select value={assignee} onChange={(event) => setAssignee(event.target.value)} required disabled={!petugasTersedia.length}>
+                                        <option value="" disabled>Pilih dokter</option>
+                                        {petugasTersedia.map((person) => <option key={person.nama} value={person.nama}>{person.nama}</option>)}
+                                    </select>
+                                </label>
+                            )}
                         </div>
                         <label className="booking-field">Keluhan / Catatan Reservasi
                             <textarea rows="2" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Catatan singkat dari pemilik atau chatbot" />
@@ -598,7 +606,7 @@ function DetailDrawer({ booking, katalog, bookings, onClose, onChangeStatus, onR
     const [assignee, setAssignee] = useState('')
     const [tab, setTab] = useState('jadwal')
     const [error, setError] = useState('')
-    const isGrooming = booking.service === 'Grooming'
+    const isGrooming = jalurLayanan(katalog, booking.service) === 'grooming'
     const phone = booking.patient.owner_phone || ''
     const whatsapp = phone.replace(/\D/g, '').replace(/^0/, '62')
     const slotTersedia = daftarSlotTersedia(katalog, bookings, service, date, booking.id)
@@ -607,7 +615,7 @@ function DetailDrawer({ booking, katalog, bookings, onClose, onChangeStatus, onR
     const petugasTersedia = waktuTersedia
         ? daftarPetugasTersedia(katalog, bookings, service, date, time, booking.id)
         : []
-    const tampilkanReschedule = !['sedang_diperiksa', 'selesai'].includes(booking.status)
+    const tampilkanReschedule = booking.status !== 'selesai'
     const bisaReschedule = tampilkanReschedule && booking.status !== 'dibatalkan'
     const tabReschedule = tab === 'reschedule' && bisaReschedule
     const nextStatus = {
@@ -740,12 +748,19 @@ function DetailDrawer({ booking, katalog, bookings, onClose, onChangeStatus, onR
                                     </select>
                                     {service && date && !slotTersedia.length && <small>Tidak ada slot tersedia untuk layanan dan tanggal ini.</small>}
                                 </label>
-                                <label className="booking-field">Dokter / Petugas *
-                                    <select value={assignee} onChange={(event) => setAssignee(event.target.value)} required disabled={!petugasTersedia.length}>
-                                        <option value="" disabled>Pilih dokter/petugas</option>
-                                        {petugasTersedia.map((person) => <option key={person.nama} value={person.nama}>{person.nama}</option>)}
-                                    </select>
-                                </label>
+                                {jalurLayanan(katalog, service) === 'grooming' ? (
+                                    <div className="booking-field">
+                                        <span>Petugas Grooming</span>
+                                        <small>Penugasan groomer belum tersedia pada data booking.</small>
+                                    </div>
+                                ) : (
+                                    <label className="booking-field">Dokter Pemeriksa *
+                                        <select value={assignee} onChange={(event) => setAssignee(event.target.value)} required disabled={!petugasTersedia.length}>
+                                            <option value="" disabled>Pilih dokter</option>
+                                            {petugasTersedia.map((person) => <option key={person.nama} value={person.nama}>{person.nama}</option>)}
+                                        </select>
+                                    </label>
+                                )}
                             </div>
                             {error && <p className="booking-form-error" role="alert">{error}</p>}
                         </div>
@@ -761,7 +776,7 @@ function DetailDrawer({ booking, katalog, bookings, onClose, onChangeStatus, onR
                         </>
                     ) : (
                         <>
-                            {!['sedang_diperiksa', 'selesai', 'dibatalkan'].includes(booking.status) && (
+                            {!['selesai', 'dibatalkan'].includes(booking.status) && (
                                 <button className="booking-cancelled-action" onClick={() => onChangeStatus('dibatalkan')}>Batalkan Booking</button>
                             )}
                             {isGrooming && booking.status !== 'selesai' && (
