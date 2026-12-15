@@ -458,9 +458,3 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
 
 UPDATE layanan SET bisa_dibooking = FALSE WHERE kode = 'cukur';
-
-INSERT INTO dokter (nama, aktif)
-VALUES
-  ('drh. Indra Permana', TRUE),
-  ('drh. Syaiful Islam Tzar M. Yahya', TRUE),
-  ('drh. Hanifah Ulfah', TRUE);
