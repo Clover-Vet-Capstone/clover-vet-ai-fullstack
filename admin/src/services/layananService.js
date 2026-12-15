@@ -1,7 +1,5 @@
-// Bentuk data mengikuti BE:
-//   tabel layanan          -> GET /api/layanan, POST/PATCH/DELETE /api/layanan/:id (tulis: superadmin)
-//   tabel kategori_layanan -> GET /api/kategori-layanan
-//   tabel barang           -> GET /api/barang (obat / alat / makanan) — BE belum punya tambah/ubah/hapus
+
+import { apiFetch } from './apiClient'
 
 export const JALUR_LAYANAN = [
     { value: '', label: 'Tanpa jalur (slot tidak dicek)' },
@@ -13,125 +11,97 @@ export const MAKS_NAMA = 50
 export const MAKS_KODE = 30
 export const POLA_KODE = /^[a-z0-9_]+$/
 
-let kategoriList = [
-    { id: 1, kode: 'grooming', nama: 'Grooming', sistem: true },
-    { id: 2, kode: 'cukur', nama: 'Cukur', sistem: true },
-    { id: 3, kode: 'rawat_inap', nama: 'Rawat Inap', sistem: true },
-    { id: 4, kode: 'operasi', nama: 'Operasi', sistem: true },
-]
-
-// DUMMY
-let layananList = [
-    { id: 1, kode: 'pemeriksaan_pengobatan', nama: 'Pemeriksaan & Pengobatan', jalur: 'medis', harga: null, aktif: true, kategori_id: null },
-    { id: 2, kode: 'vaksinasi', nama: 'Vaksinasi', jalur: 'medis', harga: null, aktif: true, kategori_id: null },
-    { id: 3, kode: 'sterilisasi', nama: 'Sterilisasi', jalur: 'medis', harga: null, aktif: true, kategori_id: null },
-    { id: 4, kode: 'operasi', nama: 'Operasi Mayor & Minor', jalur: 'medis', harga: null, aktif: true, kategori_id: 4 },
-    { id: 5, kode: 'grooming', nama: 'Grooming', jalur: 'grooming', harga: null, aktif: true, kategori_id: 1 },
-    { id: 6, kode: 'rawat_inap', nama: 'Rawat Inap', jalur: null, harga: null, aktif: true, kategori_id: 3 },
-    { id: 7, kode: 'pet_hotel', nama: 'Pet Hotel', jalur: null, harga: null, aktif: true, kategori_id: null },
-    { id: 8, kode: 'house_call', nama: 'House Call', jalur: null, harga: null, aktif: true, kategori_id: null },
-    { id: 9, kode: 'antar_jemput', nama: 'Antar Jemput', jalur: null, harga: null, aktif: true, kategori_id: null },
-    { id: 10, kode: 'cek_laboratorium', nama: 'Cek Laboratorium', jalur: null, harga: null, aktif: false, kategori_id: null },
-    { id: 11, kode: 'dental_scaling', nama: 'Dental Scaling', jalur: null, harga: null, aktif: false, kategori_id: null },
-    { id: 12, kode: 'cukur', nama: 'Cukur', jalur: 'grooming', harga: null, aktif: true, kategori_id: 2 },
-]
-
-// DUMMY — bentuk tabel barang (BE belum punya seed barang)
-let barangList = [
-    { id: 1, nama: 'Pakan Kering Kucing 1 kg', jenis: 'makanan', harga: 85000, aktif: true },
-    { id: 2, nama: 'Elizabeth Collar', jenis: 'alat', harga: 40000, aktif: true },
-    { id: 3, nama: 'Obat Cacing', jenis: 'obat', harga: 35000, aktif: true },
-    { id: 4, nama: 'Antibiotik (per strip)', jenis: 'obat', harga: 45000, aktif: true },
-    { id: 5, nama: 'Vitamin Bulu', jenis: 'obat', harga: 60000, aktif: true },
-    { id: 6, nama: 'Obat Kutu Tetes', jenis: 'obat', harga: 75000, aktif: true },
-]
-
-let idBerikut = layananList.length + 1
-
-function respon(data) {
-    return new Promise((resolve) => {
-        setTimeout(() => resolve(structuredClone(data)), 200)
-    })
-}
-
-function gagal(kode, pesan, detail = {}) {
-    return new Promise((_, reject) => {
-        setTimeout(() => {
-            const err = new Error(pesan)
-            err.kode = kode
-            err.detail = detail
-            reject(err)
-        }, 200)
-    })
-}
-
-function denganKategori(l) {
-    const k = kategoriList.find((x) => x.id === l.kategori_id)
-    return { ...l, kategori_kode: k?.kode ?? null, kategori_nama: k?.nama ?? null }
-}
-
-function cari(id) {
-    return layananList.find((l) => l.id === id)
-}
-
 function nilaiHarga(harga) {
     return harga === '' || harga == null ? null : Number(harga)
 }
 
-export function getKategoriLayanan() {
-    const data = kategoriList.map((k) => ({
-        ...k,
-        jumlah_layanan: layananList.filter((l) => l.kategori_id === k.id).length,
-    }))
-    return respon({ data })
+function nilaiKategori(id) {
+    return id === '' || id == null ? null : Number(id)
 }
 
-export function getSemuaLayanan({ aktif } = {}) {
-    const data = layananList
-        .filter((l) => aktif === undefined || l.aktif === aktif)
-        .map(denganKategori)
-    return respon({ data })
+function rapikanLayanan(data) {
+    return {
+        ...data,
+        harga: data.harga == null ? null : Number(data.harga),
+        kategori_id: data.kategori_id == null
+            ? null
+            : Number(data.kategori_id),
+    }
+}
+
+export async function getKategoriLayanan() {
+    return apiFetch('/api/kategori-layanan')
+}
+
+export async function getSemuaLayanan({ aktif } = {}) {
+    const query = aktif === undefined
+        ? ''
+        : `?aktif=${String(aktif)}`
+
+    const hasil = await apiFetch(`/api/layanan${query}`)
+
+    return {
+        ...hasil,
+        data: (hasil.data || []).map(rapikanLayanan),
+    }
 }
 
 export function getLayananAktif() {
     return getSemuaLayanan({ aktif: true })
 }
 
-export function tambahLayanan(data) {
-    const nama = data.nama.trim()
-    const kode = data.kode.trim()
-    if (layananList.some((l) => l.kode === kode)) return gagal('DUPLIKAT_DATA', 'Kode layanan sudah dipakai')
-    if (layananList.some((l) => l.nama === nama)) return gagal('DUPLIKAT_DATA', 'Nama layanan sudah dipakai')
-
-    const baru = {
-        id: idBerikut++,
-        kode,
-        nama,
+export async function tambahLayanan(data) {
+    const body = {
+        kode: data.kode.trim(),
+        nama: data.nama.trim(),
         jalur: data.jalur || null,
         harga: nilaiHarga(data.harga),
         aktif: data.aktif ?? true,
-        kategori_id: data.kategori_id ?? null,
+        bisa_dibooking: data.bisa_dibooking ?? true,
+        kategori_id: nilaiKategori(data.kategori_id),
     }
-    layananList = [...layananList, baru]
-    return respon(denganKategori(baru))
+
+    return rapikanLayanan(
+        await apiFetch('/api/layanan', {
+            method: 'POST',
+            body,
+        })
+    )
 }
 
-export function ubahLayanan(id, data) {
-    if (!cari(id)) return gagal('TIDAK_DITEMUKAN', 'Layanan tidak ditemukan')
-    if (Object.hasOwn(data, 'kode')) return gagal('DATA_TIDAK_VALID', 'Kode layanan tidak bisa diubah')
-    if (data.nama !== undefined && layananList.some((l) => l.id !== id && l.nama === data.nama.trim())) {
-        return gagal('DUPLIKAT_DATA', 'Nama layanan sudah dipakai')
+export async function ubahLayanan(id, data) {
+    const body = {}
+
+    if (data.nama !== undefined) {
+        body.nama = data.nama.trim()
     }
 
-    const perubahan = {}
-    if (data.nama !== undefined) perubahan.nama = data.nama.trim()
-    if (data.jalur !== undefined) perubahan.jalur = data.jalur || null
-    if (data.harga !== undefined) perubahan.harga = nilaiHarga(data.harga)
-    if (data.aktif !== undefined) perubahan.aktif = data.aktif
-    if (data.kategori_id !== undefined) perubahan.kategori_id = data.kategori_id
+    if (data.jalur !== undefined) {
+        body.jalur = data.jalur || null
+    }
 
-    layananList = layananList.map((l) => (l.id === id ? { ...l, ...perubahan } : l))
-    return respon(denganKategori(cari(id)))
+    if (data.harga !== undefined) {
+        body.harga = nilaiHarga(data.harga)
+    }
+
+    if (data.aktif !== undefined) {
+        body.aktif = data.aktif
+    }
+
+    if (data.bisa_dibooking !== undefined) {
+        body.bisa_dibooking = data.bisa_dibooking
+    }
+
+    if (data.kategori_id !== undefined) {
+        body.kategori_id = nilaiKategori(data.kategori_id)
+    }
+
+    return rapikanLayanan(
+        await apiFetch(`/api/layanan/${id}`, {
+            method: 'PATCH',
+            body,
+        })
+    )
 }
 
 export function ubahStatusLayanan(id, aktif) {
@@ -139,11 +109,11 @@ export function ubahStatusLayanan(id, aktif) {
 }
 
 export function hapusLayanan(id) {
-    if (!cari(id)) return gagal('TIDAK_DITEMUKAN', 'Layanan tidak ditemukan')
-    layananList = layananList.filter((l) => l.id !== id)
-    return respon(null)
+    return apiFetch(`/api/layanan/${id}`, {
+        method: 'DELETE',
+    })
 }
 
-export function getBarangAktif() {
-    return respon({ data: barangList.filter((b) => b.aktif) })
+export async function getBarangAktif() {
+    return apiFetch('/api/barang?aktif=true')
 }

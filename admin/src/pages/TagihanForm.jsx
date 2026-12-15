@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { FiArrowLeft, FiLock, FiTrash2 } from 'react-icons/fi'
 import {
-    PASIEN_CONTOH, getPasienList, getLayananList, getDokterList, getGroomerList, getTagihan, createTagihan, updateTagihan,
+    getPasienList, getLayananList, getDokterList, getGroomerList, getTagihan, createTagihan, updateTagihan,
     hitungSubtotal, hitungTotal, hitungTotalDiskon, hitungPajak, sudahFinal, STATUS, METODE_BAYAR,
 } from '../services/tagihanService'
 import { formatRupiah } from '../utils/format'
@@ -21,6 +21,9 @@ const KATEGORI_GROOMER = ['Grooming', 'Cukur']
 function buatItemLayanan(layanan) {
     return {
         layananId: layanan.id,
+        tipe: layanan.tipe,
+        harga_layanan_id: layanan.harga_layanan_id,
+        barang_id: layanan.barang_id,
         nama: layanan.nama,
         kategori: layanan.kategori,
         harga: layanan.harga,
@@ -36,6 +39,7 @@ function TagihanForm() {
     const { id } = useParams()
     const modeEdit = Boolean(id)
     const bookingDraft = location.state?.bookingDraft
+    const bookingId = modeEdit ? null : location.state?.bookingId
 
     const [pasienList, setPasienList] = useState([])
     const [layananList, setLayananList] = useState([])
@@ -46,7 +50,7 @@ function TagihanForm() {
     const [errorMuat, setErrorMuat] = useState('')
 
     const [pasienId, setPasienId] = useState(location.state?.pasienId || bookingDraft?.patient?.id || '')
-    const [dokterId, setDokterId] = useState('')
+    const [dokterId, setDokterId] = useState(bookingDraft?.dokterId || '')
 
     const [itemsOverride, setItemsOverride] = useState(null)
     const [modeBayar, setModeBayar] = useState('belum')
@@ -61,17 +65,17 @@ function TagihanForm() {
         (item) => item.nama.toLowerCase() === namaLayananBooking?.toLowerCase()
     )
     const errorLayananBooking = bookingDraft && layananList.length > 0 && !layananBooking
-        ? `Layanan booking "${bookingDraft.service}" tidak tersedia di daftar layanan tagihan.`
+        ? `Layanan booking "${bookingDraft.service}" tidak ada di daftar item tagihan. Pilih itemnya secara manual.`
         : ''
     const items = itemsOverride ?? (!modeEdit && layananBooking ? [buatItemLayanan(layananBooking)] : [])
 
     useEffect(() => {
         Promise.all([getPasienList(), getLayananList(), getDokterList(), getGroomerList()]).then(([pasien, layanan, dokter, groomer]) => {
             setGroomerList(groomer)
-            setPasienList([...PASIEN_CONTOH, ...pasien])
+            setPasienList(pasien)
             setLayananList(layanan)
             setDokterList(dokter)
-        })
+        }).catch((err) => setError(err.message))
     }, [])
 
     useEffect(() => {
@@ -129,11 +133,11 @@ function TagihanForm() {
         e.preventDefault()
         setError('')
 
-        if (!pasienId) return setError('Pilih pasien terlebih dahulu')
+        if (!modeEdit && !pasienId && !bookingId) return setError('Pilih pasien terlebih dahulu')
         if (!dokterId) return setError('Pilih dokter yang menangani')
         if (items.length === 0) return setError('Tambahkan minimal 1 item tagihan')
         if (items.some((i) => Number(i.qty) < 1)) return setError('Qty setiap item minimal 1')
-        const tanpaGroomer = items.find((i) => KATEGORI_GROOMER.includes(i.kategori) && !(i.karyawan_id || groomerOtomatis))
+        const tanpaGroomer = items.find((i) => KATEGORI_GROOMER.includes(i.kategori) && groomerList.length > 0 && !(i.karyawan_id || groomerOtomatis))
         if (tanpaGroomer) return setError(`Pilih siapa yang mengerjakan "${tanpaGroomer.nama}"`)
         const errDiskon = cekDiskon()
         if (errDiskon) return setError(errDiskon)
@@ -148,6 +152,10 @@ function TagihanForm() {
 
         const dataItems = items.map((i) => ({
             layananId: i.layananId,
+            tipe: i.tipe,
+            harga_layanan_id: i.harga_layanan_id,
+            layanan_id: i.layanan_id,
+            barang_id: i.barang_id,
             nama: i.nama,
             kategori: i.kategori,
             harga: Number(i.harga),
@@ -165,6 +173,7 @@ function TagihanForm() {
             } else {
                 const hasil = await createTagihan({
                     patient_id: pasienId,
+                    booking_id: bookingId,
                     dokter_id: dokterId,
                     items: dataItems,
                     bayar_awal: bayarAwal,
@@ -230,6 +239,12 @@ function TagihanForm() {
                             <div className="ringkas-bayar">
                                 <div><span>Pasien</span><span className="tebal">{tagihanLama.patient_name}</span></div>
                                 <div><span>No. HP</span><span>{tagihanLama.owner_phone}</span></div>
+                            </div>
+                        ) : bookingId ? (
+                            <div className="ringkas-bayar">
+                                <div><span>Booking</span><span className="tebal">{bookingId}</span></div>
+                                <div><span>Pasien</span><span className="tebal">{bookingDraft?.patient?.name}</span></div>
+                                <div><span>No. HP</span><span>{bookingDraft?.patient?.owner_phone}</span></div>
                             </div>
                         ) : (
                             <label className="field">
