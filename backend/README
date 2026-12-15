@@ -7,7 +7,13 @@ Ini adalah **backend (REST API)** dari proyek tersebut.
 ## 📌 Tentang Proyek
  
 Clover Vet Capstone adalah proyek yang berfokus pada peningkatan proses booking janji temu dan pendaftaran pasien di Clover Vet Pamulang.
-
+ 
+Saat ini klinik menerima booking lewat beberapa saluran, antara lain WhatsApp dengan Google Form dan kunjungan langsung (walk-in) dengan pencatatan data manual. Proses yang terpisah-pisah ini menyulitkan pemusatan informasi booking dan pengelolaan catatan janji temu secara efisien.
+ 
+Untuk mengatasinya, proyek ini mengusulkan solusi terpadu berupa **chatbot berbasis AI** dan **dashboard admin**. Chatbot menjadi saluran terpusat bagi pelanggan untuk membuat booking dan menanyakan informasi awal tentang layanan klinik. Dashboard admin membantu staf klinik mengelola dan memantau informasi booking di satu tempat.
+ 
+Dengan menggabungkan Data Science, AI Engineering, dan Full-Stack Development, proyek ini menyatukan wawasan berbasis data, interaksi berbasis AI, dan pengembangan aplikasi dalam satu solusi.
+ 
 ## Tentang Backend Ini
  
 Backend mengelola booking, pasien, rekam medis, tagihan, penggajian karyawan, dan chat WhatsApp yang dilayani chatbot lalu bisa diambil alih staf dari dashboard.
@@ -139,15 +145,27 @@ clover-vet-ai-fullstack/
    psql -U postgres -d clover_vet -f src/db/schema.sql
    ```
  
-   Skema ini sekaligus mengisi data awal: kategori sistem, daftar layanan, dan dokter.
+   Skema ini sekaligus mengisi data awal: kategori sistem dan daftar layanan.
  
-4. **(Opsional) Isi daftar harga layanan dan barang** dari `data/layanan_harga.json` dan `data/layanan_meta.json`:
+   > **Data dokter tidak disertakan di repo** (demi privasi). Tambahkan sendiri minimal satu dokter, lihat langkah berikutnya.
+ 
+4. **Tambahkan data dokter.** Tabel `dokter` dibiarkan kosong di repo. Tanpa isi, dropdown dokter di dashboard kosong, pemeriksaan `npm run cek:integrasi` melaporkan gagal pada "Ada dokter aktif", dan **tes integrasi gagal**. Isi dengan nama dokter yang sebenarnya:
+ 
+   ```sql
+   INSERT INTO dokter (nama, aktif) VALUES
+     ('drh. Nama Dokter 1', TRUE),
+     ('drh. Nama Dokter 2', TRUE);
+   ```
+ 
+   Jalankan lewat `psql` ke database aplikasi. Untuk **tes integrasi** lihat catatan di bagian [Testing](#testing), karena tes memakai database sementara yang dibuat dari `schema.sql`.
+ 
+5. **(Opsional) Isi daftar harga layanan dan barang** dari `data/layanan_harga.json` dan `data/layanan_meta.json`:
  
    ```bash
    npm run seed-harga
    ```
  
-5. **Buat akun superadmin pertama**:
+6. **Buat akun superadmin pertama**:
  
    ```bash
    npm run buat-pengguna -- <nama_pengguna> superadmin
@@ -446,11 +464,21 @@ Kalau backend berada di belakang proxy atau tunnel, **isi `TRUST_PROXY`**. Kalau
 ## Testing
  
 ```bash
-npm test               # tes unit (node --test)
+npm test               # tes unit (node --test), tidak butuh data dokter
 npm run tes:integrasi  # tes integrasi dengan API sungguhan
 ```
  
-Tes integrasi membuat database sementara bernama `clover_vet_tes_<timestamp>` dari `schema.sql`, lalu menghapusnya di akhir, jadi database aslimu tidak tersentuh. Syaratnya PostgreSQL menyala, `.env` terisi, dan user database punya izin `CREATEDB`.
+Tes unit hanya menguji logika dan validasi, jadi aman dijalankan tanpa data dokter.
+ 
+**Tes integrasi** membuat database sementara bernama `clover_vet_tes_<timestamp>` dari `src/db/schema.sql`, lalu menghapusnya di akhir, jadi database aslimu tidak tersentuh. Syaratnya PostgreSQL menyala, `.env` terisi, dan user database punya izin `CREATEDB`.
+ 
+> **Penting:** tes integrasi membutuhkan **minimal satu dokter** (beberapa tes memakai `dokter_id: 1`). Karena database tesnya dibuat ulang dari `schema.sql`, menambah dokter ke database aplikasi **tidak membantu**. Tambahkan `INSERT INTO dokter` di bagian akhir `schema.sql` **di salinan lokalmu** sebelum menjalankan tes, dan jangan di-commit kalau berisi nama asli:
+>
+> ```sql
+> INSERT INTO dokter (nama, aktif) VALUES
+>   ('drh. Nama Dokter 1', TRUE),
+>   ('drh. Nama Dokter 2', TRUE);
+> ```
  
 ## Catatan Deployment
  
