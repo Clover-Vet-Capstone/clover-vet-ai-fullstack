@@ -242,10 +242,6 @@ export async function getTagihan(id) {
 }
 
 export async function getLayananList() {
-    // Ada dua sumber harga layanan:
-    // 1) tabel layanan = yang diisi lewat menu Layanan (dashboard)
-    // 2) tabel harga_layanan = katalog DS yang di-seed (npm run seed-harga)
-    // Dua-duanya ditampilkan supaya harga dari menu Layanan juga bisa dipilih di tagihan.
     const [layananRes, katalogRes, barangRes] = await Promise.all([
         apiFetch('/api/layanan?aktif=true'),
         apiFetch('/api/katalog-layanan?aktif=true'),
@@ -299,7 +295,6 @@ export async function getDokterList() {
         '/api/karyawan?aktif=true&jabatan=dokter'
     )
 
-    // tagihan.dokter_id = id di tabel dokter, BUKAN id karyawan
     return (respons.data || [])
         .filter((k) => k.dokter_id != null)
         .map((k) => ({ ...k, id: Number(k.dokter_id) }))
@@ -340,7 +335,6 @@ export async function tambahPasien(data) {
 
 export async function createTagihan(data) {
     const body = {
-        // BE minta salah satu: booking_id (tagihan dari halaman Booking) atau hewan_id
         ...(data.booking_id
             ? { booking_id: data.booking_id }
             : { hewan_id: Number(data.patient_id) }),
