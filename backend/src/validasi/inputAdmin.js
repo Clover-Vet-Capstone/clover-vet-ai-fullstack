@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { daftarNilai } from '../config/aturan.js';
 import { skemaBooking, tanggalAda } from './skemaBooking.js';
+import { normalisasiKodeLayananBooking } from '../utils/layananBooking.js';
 
 const kosongJadiNull = (v) => (typeof v === 'string' && v.trim() === '' ? null : v);
 
@@ -88,7 +89,13 @@ const skemaJadwalBooking = z.object({
 export function validasiJadwalBooking(body) {
   const hasil = skemaJadwalBooking.safeParse(body && typeof body === 'object' ? body : {});
   return hasil.success
-    ? { ok: true, data: hasil.data }
+    ? {
+      ok: true,
+      data: {
+        ...hasil.data,
+        keperluan: normalisasiKodeLayananBooking(hasil.data.keperluan),
+      },
+    }
     : { ok: false, galat: daftarGalat(hasil.error) };
 }
 

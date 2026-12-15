@@ -83,6 +83,53 @@ test('health dan login', async () => {
   assert.ok(tokenSuper && tokenAdmin);
 });
 
+test('layanan Grooming/Cukur: opsi tunggal, alias cukur masuk jalur grooming', async () => {
+  const layanan = (await api('GET', '/api/layanan', dengan(tokenAdmin))).data.data;
+  const grooming = layanan.find((item) => item.kode === 'grooming');
+  const cukur = layanan.find((item) => item.kode === 'cukur');
+  assert.equal(grooming.nama, 'Grooming/Cukur');
+  assert.equal(grooming.jalur, 'grooming');
+  assert.equal(cukur.aktif, false);
+  assert.equal(cukur.bisa_dibooking, false);
+
+  const katalogBooking = await api('GET', '/api/chatbot/layanan-booking', {
+    header: { 'X-Service-Key': KUNCI_LAYANAN },
+  });
+  assert.equal(katalogBooking.status, 200);
+  assert.ok(katalogBooking.data.data.some((item) => item.kode === 'grooming' && item.nama === 'Grooming/Cukur'));
+  assert.ok(!katalogBooking.data.data.some((item) => item.kode === 'cukur'));
+
+  const tanggal = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
+  const ketersediaan = await api('GET', `/api/availability?service=cukur&date=${tanggal}`, {
+    header: { 'X-Service-Key': KUNCI_LAYANAN },
+  });
+  assert.equal(ketersediaan.status, 200, JSON.stringify(ketersediaan.data));
+  assert.equal(ketersediaan.data.service, 'grooming');
+
+  const booking = await api('POST', '/api/bookings', {
+    header: { 'X-Service-Key': KUNCI_LAYANAN },
+    body: {
+      idempotency_key: 'grooming-cukur-alias-001', channel: 'whatsapp',
+      owner_name: 'Pemilik Grooming Alias', owner_phone: '081299991234',
+      pet_name: 'Cukur Alias', pet_species: 'Kucing', service: 'cukur',
+      date: tanggal, time: '10:00',
+    },
+  });
+  assert.equal(booking.status, 201, JSON.stringify(booking.data));
+  const bookingTersimpan = await db.query(
+    `SELECT l.kode, l.nama FROM booking b JOIN layanan l ON l.id = b.layanan_id WHERE b.booking_id = $1`,
+    [booking.data.booking_id],
+  );
+  assert.deepEqual(bookingTersimpan.rows[0], { kode: 'grooming', nama: 'Grooming/Cukur' });
+
+  const jadwalUlang = await api('PATCH', `/api/booking/${booking.data.booking_id}/jadwal`, {
+    token: tokenAdmin,
+    body: { keperluan: 'cukur', tanggal_kedatangan: tanggal, jam_kedatangan: '11:00' },
+  });
+  assert.equal(jadwalUlang.status, 200, JSON.stringify(jadwalUlang.data));
+  assert.equal(jadwalUlang.data.keperluan.kode, 'grooming');
+});
+
 test('/auth/saya mengembalikan nama dan jabatan', async () => {
   const saya = await api('GET', '/api/auth/saya', dengan(tokenAdmin));
   assert.equal(saya.status, 200);
@@ -289,7 +336,7 @@ test('item tagihan: diskon persen dan rupiah, harga manual, kategori, ubah disko
   const periksa = daftarLayanan.find((l) => l.kode === 'pemeriksaan_pengobatan');
   const cukur = daftarLayanan.find((l) => l.kode === 'cukur');
   await db.query(`UPDATE layanan SET harga = 150000 WHERE kode = 'pemeriksaan_pengobatan'`);
-  await db.query(`UPDATE layanan SET harga = 80000 WHERE kode = 'cukur'`);
+  await db.query(`UPDATE layanan SET harga = 80000, aktif = true WHERE kode = 'cukur'`);
   const { rows: [obat] } = await db.query(
     `INSERT INTO barang (nama, jenis, harga) VALUES ('Obat Cacing Tes', 'obat', 35000) RETURNING id`,
   );
@@ -355,7 +402,7 @@ test('tagihan: nomor INV per hari, pembayaran awal, revisi tagihan dan gelombang
   const periksa = daftarLayanan.find((l) => l.kode === 'pemeriksaan_pengobatan');
   const cukur = daftarLayanan.find((l) => l.kode === 'cukur');
   await db.query(`UPDATE layanan SET harga = 150000 WHERE kode = 'pemeriksaan_pengobatan'`);
-  await db.query(`UPDATE layanan SET harga = 80000 WHERE kode = 'cukur'`);
+  await db.query(`UPDATE layanan SET harga = 80000, aktif = true WHERE kode = 'cukur'`);
   const { rows: [obat] } = await db.query(
     `INSERT INTO barang (nama, jenis, harga) VALUES ('Vitamin Tes', 'obat', 20000) RETURNING id`,
   );

@@ -33,8 +33,8 @@ function Layanan() {
     useEffect(() => {
         Promise.all([getSemuaLayanan(), getKategoriLayanan()])
             .then(([layanan, kategori]) => {
-                setList(layanan.data)
-                setKategoriList(kategori.data)
+                setList(layanan.data.filter((item) => item.kode !== 'cukur'))
+                setKategoriList(kategori.data.filter((item) => item.kode !== 'cukur'))
             })
             .catch((err) => setPesanError(err.message))
             .finally(() => setLoading(false))

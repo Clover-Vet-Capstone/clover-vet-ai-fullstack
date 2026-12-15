@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { LuInstagram, LuPhone, LuMapPin, LuMail } from "react-icons/lu";
+import { LuInstagram, LuMapPin, LuMail } from "react-icons/lu";
+import { FaWhatsapp } from "react-icons/fa";
 import logo from "../assets/images/logo-clover.png";
 import { WA_LINK, kontak, sosmed, layananFooter, formatTelepon } from "../constants/kontak";
 import './Footer.css'
@@ -16,13 +17,13 @@ function Footer() {
                             <p className="footer-sub">Pamulang</p>
                         </div>
                     </div>
-                    <p>Karena mereka juga keluarga.</p>
-
-                    <div className="footer-sosmed">
-                        <a href={sosmed.instagram} target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-                            <LuInstagram />
-                        </a>
-                    </div>
+                    <p className="footer-description">
+                        Rawat anabul sepenuh hati, agar
+                        <br />
+                        sehat dan bahagia. Karena mereka
+                        <br />
+                        juga keluarga.
+                    </p>
                 </div>
 
                 <div>
@@ -49,10 +50,20 @@ function Footer() {
                     <h4>Kontak</h4>
                     <ul className="footer-kontak">
                         <li>
-                            <LuPhone aria-hidden="true" />
+                            <LuInstagram aria-hidden="true" />
+                            <a href={sosmed.instagram} target="_blank" rel="noopener noreferrer">
+                                @clover.vet
+                            </a>
+                        </li>
+                        <li>
+                            <FaWhatsapp aria-hidden="true" />
                             <a href={WA_LINK} target="_blank" rel="noopener noreferrer">
                                 {formatTelepon(kontak.telepon)}
                             </a>
+                        </li>
+                        <li>
+                            <LuMail aria-hidden="true" />
+                            <a href={`mailto:${kontak.email}`}>{kontak.email}</a>
                         </li>
                         <li>
                             <LuMapPin aria-hidden="true" />
@@ -63,10 +74,6 @@ function Footer() {
                             >
                                 {kontak.alamat}
                             </a>
-                        </li>
-                        <li>
-                            <LuMail aria-hidden="true" />
-                            <a href={`mailto:${kontak.email}`}>{kontak.email}</a>
                         </li>
                     </ul>
                 </div>

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { daftarNilai } from '../config/aturan.js';
 import {  normalisasiNoHp, normalisasiUmur, cocokkanKategori, bakukanTeks } from '../utils/normalisasi.js';
+import { normalisasiKodeLayananBooking } from '../utils/layananBooking.js';
 
 // Teks kosong ("" atau spasi saja) dianggap tidak diisi (null)
 const kosongJadiNull = (nilai) =>
@@ -76,7 +77,7 @@ export const skemaBooking = skemaFieldBooking
       warna_bulu: d.warna_bulu ?? null,
       umur: umur ? umur.umur : null,
       umur_bulan: umur ? umur.umurBulan : null,
-      keperluan: d.keperluan,
+      keperluan: normalisasiKodeLayananBooking(d.keperluan),
       tanggal_kedatangan: d.tanggal_kedatangan,
       jam_kedatangan: d.jam_kedatangan,
       notes: d.notes ?? null,

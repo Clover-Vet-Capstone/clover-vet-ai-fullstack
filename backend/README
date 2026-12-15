@@ -148,6 +148,14 @@ clover-vet-ai-fullstack/
    Skema ini sekaligus mengisi data awal: kategori sistem dan daftar layanan.
  
    > **Data dokter tidak disertakan di repo** (demi privasi). Tambahkan sendiri minimal satu dokter, lihat langkah berikutnya.
+
+   Untuk database yang sudah dibuat sebelum penggabungan layanan Grooming/Cukur, jalankan migrasi ini satu kali:
+
+   ```bash
+   psql -U postgres -d clover_vet -f src/db/migrations/20261215_grooming_cukur.sql
+   ```
+
+   Baris layanan Cukur lama dipertahankan nonaktif agar referensi tagihan dan riwayat tetap utuh.
  
 4. **Tambahkan data dokter.** Tabel `dokter` dibiarkan kosong di repo. Tanpa isi, dropdown dokter di dashboard kosong, pemeriksaan `npm run cek:integrasi` melaporkan gagal pada "Ada dokter aktif", dan **tes integrasi gagal**. Isi dengan nama dokter yang sebenarnya:
  

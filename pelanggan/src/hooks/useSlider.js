@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 
 const SWIPE_THRESHOLD = 50
 
-function useSlider(total, autoPlay = 5000) {
-    const [index, setIndex] = useState(0)
+function useSlider(total, autoPlay = 5000, initialIndex = 0) {
+    const [index, setIndex] = useState(initialIndex)
     const [paused, setPaused] = useState(false)
     const [dragging, setDragging] = useState(false)
     const [dragOffset, setDragOffset] = useState(0)

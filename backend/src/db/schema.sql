@@ -446,14 +446,14 @@ SELECT v.kode, v.nama, v.jalur, v.aktif, k.id
     ('vaksinasi',              'Vaksinasi',                'medis',    TRUE,  NULL),
     ('sterilisasi',            'Sterilisasi',              'medis',    TRUE,  NULL),
     ('operasi',                'Operasi Mayor & Minor',    'medis',    TRUE,  'operasi'),
-    ('grooming',               'Grooming',                 'grooming', TRUE,  'grooming'),
+    ('grooming',               'Grooming/Cukur',           'grooming', TRUE,  'grooming'),
     ('rawat_inap',             'Rawat Inap',               NULL,       TRUE,  'rawat_inap'),
     ('pet_hotel',              'Pet Hotel',                NULL,       TRUE,  NULL),
     ('house_call',             'House Call',               NULL,       TRUE,  NULL),
     ('antar_jemput',           'Antar Jemput',             NULL,       TRUE,  NULL),
     ('cek_laboratorium',       'Cek Laboratorium',         NULL,       FALSE, NULL),
     ('dental_scaling',         'Dental Scaling',           NULL,       FALSE, NULL),
-    ('cukur',                  'Cukur',                    'grooming', TRUE,  'cukur')
+    ('cukur',                  'Cukur',                    'grooming', FALSE, 'cukur')
   ) AS v(kode, nama, jalur, aktif, kategori_kode)
   LEFT JOIN kategori_layanan k ON k.kode = v.kategori_kode;
 

@@ -13,7 +13,9 @@ const maksMenunggu = () => Number(process.env.PUBLIK_MAKS_MENUNGGU) || 3;
 // Pilihan untuk form: hanya yang perlu bagi pelanggan (tanpa harga, dokter, atau data internal)
 export async function referensiPublik() {
   const ref = dataReferensi();
-  const { rows } = await pool.query('SELECT kode, nama FROM layanan WHERE aktif ORDER BY id');
+  const { rows } = await pool.query(
+    'SELECT kode, nama FROM layanan WHERE aktif = TRUE AND bisa_dibooking = TRUE ORDER BY id',
+  );
   return {
     jenis_hewan: ref.jenis_hewan,
     ras_per_jenis: ref.ras_per_jenis,

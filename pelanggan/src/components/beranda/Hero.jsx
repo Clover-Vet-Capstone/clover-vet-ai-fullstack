@@ -3,7 +3,7 @@ import { WA_LINK } from '../../constants/kontak.js'
 
 function Hero() {
     return (
-        <section className="container">
+        <section className="container beranda-hero-section">
             <div className="hero">
                 <img src={hero.image} alt="Dokter Clover Vet" className="hero-bg" />
 

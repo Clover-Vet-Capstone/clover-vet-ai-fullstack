@@ -78,6 +78,7 @@ test('jadwal ulang: semua field wajib, dokter_id boleh null atau tidak dikirim',
   const ok = validasiJadwalBooking(dasarJadwal);
   assert.equal(ok.ok, true);
   assert.equal(ok.data.keperluan, 'grooming');
+  assert.equal(validasiJadwalBooking({ ...dasarJadwal, keperluan: 'cukur' }).data.keperluan, 'grooming');
   assert.equal(ok.data.dokter_id, undefined);
   assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: null }).data.dokter_id, null);
   assert.equal(validasiJadwalBooking({ ...dasarJadwal, dokter_id: 2 }).data.dokter_id, 2);

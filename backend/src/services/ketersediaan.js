@@ -1,6 +1,7 @@
 import { pool } from '../db/pool.js';
 import { aturanBooking } from '../config/aturan.js';
 import { galat } from '../utils/galat.js';
+import { normalisasiKodeLayananBooking } from '../utils/layananBooking.js';
 import {
   jamKeMenit, menitKeJam, tanggalHariIni, tambahHari, waktuSlot,
 } from '../utils/waktu.js';
@@ -52,9 +53,10 @@ export function hitungSlot({ tanggal, terisi = {}, tanpaKapasitas = false, sekar
 }
 
 export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Date()) {
+  const kodeKanonik = normalisasiKodeLayananBooking(kodeLayanan);
   const { rows: layanan } = await pool.query(
     'SELECT id, kode, jalur, aktif, bisa_dibooking FROM layanan WHERE kode = $1',
-    [kodeLayanan],
+    [kodeKanonik],
   );
   if (layanan.length === 0 || !layanan[0].aktif || !layanan[0].bisa_dibooking) {
     throw galat.dataTidakValid([{ field: 'service', pesan: 'Layanan tidak dikenal, tidak aktif, atau tidak bisa dibooking' }]);
@@ -85,7 +87,7 @@ export async function ambilKetersediaan(kodeLayanan, tanggal, sekarang = new Dat
 
   return {
     date: tanggal,
-    service: kodeLayanan,
+    service: kodeKanonik,
     slots: hitungSlot({ tanggal, terisi, tanpaKapasitas: !jalur, sekarang }),
   };
 }
