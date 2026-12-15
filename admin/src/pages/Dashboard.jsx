@@ -4,44 +4,16 @@ import {
     FiArrowRight, FiCalendar, FiDollarSign,
     FiHeart,
 } from 'react-icons/fi'
-import { getTagihanList, getPasienList } from '../services/tagihanService'
+import { apiFetch } from '../services/apiClient'
 import { formatRupiah } from '../utils/format'
 import './Dashboard.css'
 
 const STATUS_BOOKING = {
     menunggu: 'Menunggu',
-    dikonfirmasi: 'dikonfirmasi',
+    dikonfirmasi: 'Dikonfirmasi',
     dibatalkan: 'Dibatalkan',
     selesai: 'Selesai',
 }
-
-const DAFTAR_ANTREAN = [
-    { time: '09:00', pet: 'Mochi', species: 'Kucing', owner: 'Rina', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'menunggu_konfirmasi' },
-    { time: '09:30', pet: 'Bolu', species: 'Anjing', owner: 'Dewi', service: 'Vaksinasi', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '10:00', pet: 'Oyen', species: 'Kucing', owner: 'Andi', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'sedang_diperiksa' },
-    { time: '10:30', pet: 'Luna', species: 'Kelinci', owner: 'Nadia', service: 'Grooming', doctor: 'Bagas (Groomer)', status: 'terjadwal' },
-    { time: '11:00', pet: 'Kiki', species: 'Hamster', owner: 'Rina', service: 'Pemeriksaan', doctor: 'drh. Indra Permana', status: 'selesai' },
-    { time: '11:30', pet: 'Milo', species: 'Kucing', owner: 'Fajar', service: 'Grooming', doctor: 'Bagas (Groomer)', status: 'selesai' },
-    { time: '13:00', pet: 'Coco', species: 'Anjing', owner: 'Budi', service: 'Kontrol Ulang', doctor: 'drh. Syaiful Islam', status: 'menunggu_konfirmasi' },
-    { time: '13:30', pet: 'Mimi', species: 'Kucing', owner: 'Sari', service: 'Vaksinasi', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '14:00', pet: 'Snowy', species: 'Kelinci', owner: 'Ayu', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'terjadwal' },
-    { time: '14:30', pet: 'Toby', species: 'Anjing', owner: 'Arman', service: 'Grooming', doctor: 'Bagas (Groomer)', status: 'menunggu_konfirmasi' },
-    { time: '15:00', pet: 'Moka', species: 'Kucing', owner: 'Lia', service: 'Kontrol Ulang', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '16:00', pet: 'Piko', species: 'Burung', owner: 'Dimas', service: 'Pemeriksaan', doctor: 'drh. Syaiful Islam', status: 'selesai' },
-    { time: '08:30', pet: 'Daisy', species: 'Anjing', owner: 'Rafi', service: 'Pemeriksaan', doctor: 'drh. Syaiful Islam', status: 'terjadwal' },
-    { time: '09:15', pet: 'Kitty', species: 'Kucing', owner: 'Yuni', service: 'Vaksinasi', doctor: 'drh. Indra Permana', status: 'menunggu_konfirmasi' },
-    { time: '09:45', pet: 'Bruno', species: 'Anjing', owner: 'Dito', service: 'Grooming', doctor: 'Bagas (Groomer)', status: 'terjadwal' },
-    { time: '10:15', pet: 'Poppy', species: 'Kucing', owner: 'Nisa', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'sedang_diperiksa' },
-    { time: '10:45', pet: 'Koko', species: 'Burung', owner: 'Tomi', service: 'Pemeriksaan', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '11:15', pet: 'Snow', species: 'Kucing', owner: 'Fina', service: 'Vaksinasi', doctor: 'drh. Syaiful Islam', status: 'selesai' },
-    { time: '11:45', pet: 'Momo', species: 'Kelinci', owner: 'Sinta', service: 'Kontrol Ulang', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '12:00', pet: 'Taro', species: 'Kucing', owner: 'Rizky', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'menunggu_konfirmasi' },
-    { time: '12:30', pet: 'Bibi', species: 'Anjing', owner: 'Maya', service: 'Grooming', doctor: 'Bagas (Groomer)', status: 'terjadwal' },
-    { time: '13:15', pet: 'Tofu', species: 'Kucing', owner: 'Dina', service: 'Pemeriksaan', doctor: 'drh. Indra Permana', status: 'terjadwal' },
-    { time: '13:45', pet: 'Chiko', species: 'Burung', owner: 'Bayu', service: 'Konsultasi', doctor: 'drh. Syaiful Islam', status: 'selesai' },
-    { time: '14:15', pet: 'Nala', species: 'Kucing', owner: 'Putri', service: 'Vaksinasi', doctor: 'drh. Indra Permana', status: 'menunggu_konfirmasi' },
-].sort((a, b) => a.time.localeCompare(b.time))
-    .map((item, index) => ({ ...item, id: `dashboard-${index + 1}` }))
 
 const WAKTU_MUAT = Date.now()
 
@@ -52,9 +24,8 @@ function tanggalHariIni(waktu) {
 }
 
 function Dashboard() {
-    const [tagihan, setTagihan] = useState([])
-    const [pasien, setPasien] = useState([])
-    const antrean = DAFTAR_ANTREAN
+    const [ringkasan, setRingkasan] = useState(null)
+    const [kunjungan, setKunjungan] = useState([])
     const [error, setError] = useState('')
     const [now, setNow] = useState(WAKTU_MUAT)
 
@@ -65,20 +36,19 @@ function Dashboard() {
         async function muatRingkasan() {
             if (memuat) return
             memuat = true
-            try {
-                const [dataTagihan, dataPasien] = await Promise.all([
-                    getTagihanList(),
-                    getPasienList(),
-                ])
-                if (!aktif) return
-                setTagihan(dataTagihan)
-                setPasien(dataPasien)
-                setError('')
-            } catch {
-                if (aktif) setError('Sebagian ringkasan belum dapat dimuat. Coba muat ulang halaman.')
-            } finally {
-                memuat = false
+            const [hasilRingkasan, hasilKunjungan] = await Promise.allSettled([
+                apiFetch('/api/ringkasan'),
+                apiFetch('/api/statistik/kunjungan'),
+            ])
+            if (aktif) {
+                const galat = []
+                if (hasilRingkasan.status === 'fulfilled') setRingkasan(hasilRingkasan.value)
+                else galat.push('Ringkasan dashboard belum dapat dimuat.')
+                if (hasilKunjungan.status === 'fulfilled') setKunjungan(hasilKunjungan.value.per_hari)
+                else galat.push('Grafik kunjungan belum dapat dimuat.')
+                setError(galat.join(' '))
             }
+            memuat = false
         }
 
         muatRingkasan()
@@ -94,63 +64,17 @@ function Dashboard() {
         }
     }, [])
 
-    const tagihanBulanIni = useMemo(() => tagihan.filter((item) => {
-        const date = new Date(item.date)
-        const current = new Date(now)
-        return date.getMonth() === current.getMonth() && date.getFullYear() === current.getFullYear()
-    }), [tagihan, now])
-    const omzetBulanIni = tagihanBulanIni
-        .filter((item) => item.status === 'dibayar')
-        .reduce((sum, item) => sum + Number(item.total || 0), 0)
-    const tagihanMenunggu = tagihanBulanIni.filter((item) => item.status === 'menunggu_pembayaran').length
-    const bookingHariIni = antrean.filter((item) => item.status !== 'dibatalkan').slice(0, 12)
-    const menungguKonfirmasi = bookingHariIni.filter((item) => item.status === 'menunggu_konfirmasi').length
-    const terjadwal = bookingHariIni.filter((item) => ['terjadwal', 'sedang_diperiksa'].includes(item.status)).length
-    const selesai = bookingHariIni.filter((item) => item.status === 'selesai').length
-
-    const pasienTerdaftar = 5 + pasien.length
-    const pasienBaruBulanIni = pasien.filter((item) => {
-        if (!item.registered_at && !item.created_at) return false
-        const date = new Date(item.registered_at || item.created_at)
-        const current = new Date(now)
-        return date.getMonth() === current.getMonth() && date.getFullYear() === current.getFullYear()
-    }).length
-    const dataGrafikKunjungan = useMemo(() => {
-        const sekarang = new Date(now)
-        const mulai = new Date(sekarang.getFullYear(), sekarang.getMonth() - 1, 26)
-        const akhir = new Date(sekarang.getFullYear(), sekarang.getMonth(), 25)
-        const hari = []
-        for (const tanggal = new Date(mulai); tanggal <= akhir; tanggal.setDate(tanggal.getDate() + 1)) {
-            const salin = new Date(tanggal)
-            const key = `${salin.getFullYear()}-${String(salin.getMonth() + 1).padStart(2, '0')}-${String(salin.getDate()).padStart(2, '0')}`
-            hari.push({ key, tanggal: salin, jumlah: 0, rincian: [] })
-        }
-
-        const kunjunganPerTanggal = new Map(hari.map((item) => [item.key, item]))
-        pasien.forEach((item) => {
-            const riwayatMedis = Array.isArray(item.medical_history) ? item.medical_history : []
-            const riwayatAktivitas = Array.isArray(item.activity_history) ? item.activity_history : []
-            const kunjungan = riwayatMedis.length
-                ? riwayatMedis
-                : riwayatAktivitas.filter((aktivitas) => /rekam medis|kunjungan/i.test(aktivitas.type || ''))
-            const catatan = kunjungan.length
-                ? kunjungan
-                : item.last_visit ? [{ date: item.last_visit, service: item.last_visit_service }] : []
-
-            catatan.forEach((record) => {
-                const tanggal = record.date || record.tanggal || record.created_at
-                if (!tanggal) return
-                const hariKunjungan = kunjunganPerTanggal.get(String(tanggal).slice(0, 10))
-                if (!hariKunjungan) return
-                hariKunjungan.jumlah += 1
-                const layanan = record.service || record.layanan || record.poli || record.kategori ||
-                    record.diagnosis || record.complaint || record.keluhan || record.description || 'Kunjungan'
-                hariKunjungan.rincian.push(`${item.name}: ${layanan}`)
-            })
-        })
-
-        return hari
-    }, [pasien, now])
+    const bookingHariIni = ringkasan?.antrean_hari_ini || []
+    const jumlahBooking = ringkasan?.booking_hari_ini
+    const pasien = ringkasan?.pasien
+    const dataGrafikKunjungan = useMemo(() => kunjungan.map((item) => ({
+        key: item.tanggal,
+        tanggal: new Date(`${item.tanggal}T00:00:00`),
+        jumlah: item.jumlah,
+        rincian: (item.rincian || []).map((rincian) => `${rincian.nama_hewan}: ${rincian.layanan}`),
+    })), [kunjungan])
+    const tampilkanKeuangan = ringkasan?.pendapatan_bulan_ini !== undefined &&
+        ringkasan?.tagihan_menunggu_pembayaran !== undefined
 
     return (
         <div className="dashboard-page">
@@ -162,25 +86,27 @@ function Dashboard() {
             </header>
 
             {error && <div className="dashboard-error" role="alert">{error}</div>}
-            <section className="dashboard-kpis" aria-label="Ringkasan klinik">
+            <section className={`dashboard-kpis ${tampilkanKeuangan ? '' : 'dashboard-kpis-operasional'}`} aria-label="Ringkasan klinik">
                 <KpiCard
                     icon={<FiCalendar />}
                     label="Booking Hari Ini"
-                    value={`${bookingHariIni.length} jadwal`}
-                    caption={<><span className={menungguKonfirmasi ? 'dashboard-pending-text' : ''}>{menungguKonfirmasi} menunggu konfirmasi</span> · {terjadwal} terjadwal · {selesai} selesai</>}
+                    value={jumlahBooking ? `${jumlahBooking.total} jadwal` : '—'}
+                    caption={<><span className={jumlahBooking?.menunggu ? 'dashboard-pending-text' : ''}>{jumlahBooking?.menunggu ?? 0} menunggu konfirmasi</span> · {jumlahBooking?.dikonfirmasi ?? 0} dikonfirmasi · {jumlahBooking?.selesai ?? 0} selesai</>}
                 />
                 <KpiCard
                     icon={<FiHeart />}
                     label="Pasien Terdaftar"
-                    value={`${pasienTerdaftar} ekor`}
-                    caption={<span className="dashboard-positive">+{4 + pasienBaruBulanIni} pasien baru bulan ini</span>}
+                    value={pasien ? `${pasien.total} ekor` : '—'}
+                    caption={<span className="dashboard-positive">+{pasien?.baru_bulan_ini ?? 0} pasien baru bulan ini</span>}
                 />
-                <KpiCard
-                    icon={<FiDollarSign />}
-                    label="Pendapatan Bulan Ini"
-                    value={formatRupiah(omzetBulanIni)}
-                    caption={`${tagihanMenunggu} tagihan menunggu pembayaran`}
-                />
+                {tampilkanKeuangan && (
+                    <KpiCard
+                        icon={<FiDollarSign />}
+                        label="Pendapatan Bulan Ini"
+                        value={formatRupiah(ringkasan.pendapatan_bulan_ini)}
+                        caption={`${ringkasan.tagihan_menunggu_pembayaran.jumlah} tagihan menunggu pembayaran`}
+                    />
+                )}
             </section>
 
             <VisitChart data={dataGrafikKunjungan} />
@@ -189,7 +115,7 @@ function Dashboard() {
                 <div className="dashboard-card-header dashboard-queue-header">
                     <div className="dashboard-queue-heading">
                         <h2>Jadwal & Antrean Hari Ini</h2>
-                        <p>{bookingHariIni.length} jadwal · {menungguKonfirmasi} menunggu konfirmasi</p>
+                        <p>{bookingHariIni.length} jadwal · {jumlahBooking?.menunggu ?? 0} menunggu konfirmasi</p>
                     </div>
                     <Link to="/booking" className="dashboard-text-link">Selengkapnya <FiArrowRight /></Link>
                 </div>
@@ -200,14 +126,17 @@ function Dashboard() {
                         </thead>
                         <tbody>
                             {bookingHariIni.map((booking) => (
-                                <tr key={booking.id}>
-                                    <td><span className="dashboard-time">{booking.time}</span></td>
-                                    <td><strong>{booking.pet} · {booking.species}</strong><small>{booking.owner}</small></td>
-                                    <td>{booking.service}</td>
-                                    <td>{booking.doctor}</td>
-                                    <td><BookingBadge status={booking.status} /></td>
+                                <tr key={booking.booking_id}>
+                                    <td><span className="dashboard-time">{booking.jam}</span></td>
+                                    <td><strong>{booking.nama_hewan} · {booking.jenis_hewan}</strong><small>{booking.nama_owner}</small></td>
+                                    <td>{booking.keperluan.nama}</td>
+                                    <td>{booking.dokter?.nama || 'Belum ditentukan'}</td>
+                                    <td><BookingBadge status={booking.status_booking} /></td>
                                 </tr>
                             ))}
+                            {!bookingHariIni.length && (
+                                <tr><td className="dashboard-chart-empty" colSpan="5">Tidak ada booking untuk hari ini.</td></tr>
+                            )}
                         </tbody>
                     </table>
                 </div>
@@ -312,7 +241,7 @@ function KpiCard({ icon, label, value, caption }) {
 }
 
 function BookingBadge({ status }) {
-    return <span className={`dashboard-booking-badge ${status}`}>{STATUS_BOOKING[status]}</span>
+    return <span className={`dashboard-booking-badge ${status}`}>{STATUS_BOOKING[status] || status}</span>
 }
 
 export default Dashboard

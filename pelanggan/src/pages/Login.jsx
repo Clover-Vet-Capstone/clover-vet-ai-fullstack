@@ -61,16 +61,9 @@ function Login() {
                     />
                     {error && <p className="staff-login-error" role="alert">{error}</p>}
                     <button className="staff-login-submit" type="submit" disabled={loading}>
-                        {loading ? 'Memeriksa...' : 'Login'}
+                        {loading ? 'Memeriksa...' : 'Masuk'}
                     </button>
                 </form>
-                <aside className="staff-login-demo">
-                    <strong>Akun demo</strong>
-                    <span>superadmin@clovervet.id</span>
-                    <span>dokter@clovervet.id</span>
-                    <span>admin@clovervet.id</span>
-                    <small>Password untuk semua akun: <b>Clover123!</b></small>
-                </aside>
                 <Link to="/" className="staff-login-back">Kembali ke halaman utama</Link>
             </section>
         </main>

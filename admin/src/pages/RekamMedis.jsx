@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
     FiActivity, FiCalendar, FiClipboard,
@@ -6,94 +6,9 @@ import {
 } from 'react-icons/fi'
 import LocalizedDateInput from '../components/LocalizedDateInput'
 import { formatRupiah } from '../utils/format'
+import { getPasienList } from '../services/pasienService'
+import { getDokterAktif, getRekamMedisList, tambahRekamMedis } from '../services/rekamMedisService'
 import './RekamMedis.css'
-
-const PASIEN = [
-    {
-        id: 'PSN-001', nama: 'Mochi', spesies: 'Kucing Persia', jenis: 'Kucing', ras: 'Persia',
-        sex: 'Betina', tanggalLahir: '2024-07-12', pemilik: 'Rina', telepon: '081234567890',
-        berat: '4.2', suhu: '38.5', steril: true, alergi: '', kontrolBerikutnya: '2026-11-25',
-    },
-    {
-        id: 'PSN-002', nama: 'Bolu', spesies: 'Anjing Pomeranian', jenis: 'Anjing', ras: 'Pomeranian',
-        sex: 'Jantan', tanggalLahir: '2023-08-20', pemilik: 'Dewi', telepon: '081298765432',
-        berat: '3.8', suhu: '38.7', steril: false, alergi: 'Alergi ayam', kontrolBerikutnya: '',
-    },
-    {
-        id: 'PSN-003', nama: 'Oyen', spesies: 'Kucing Domestik', jenis: 'Kucing', ras: 'Domestik',
-        sex: 'Jantan', tanggalLahir: '2022-02-14', pemilik: 'Andi', telepon: '081377766655',
-        berat: '4.6', suhu: '39.1', steril: true, alergi: '', kontrolBerikutnya: '',
-    },
-    {
-        id: 'PSN-004', nama: 'Luna', spesies: 'Kelinci Holland Lop', jenis: 'Kelinci', ras: 'Holland Lop',
-        sex: 'Betina', tanggalLahir: '2025-03-08', pemilik: 'Nadia', telepon: '081211122233',
-        berat: '2.1', suhu: '38.4', steril: false, alergi: 'Sensitif terhadap antibiotik tertentu', kontrolBerikutnya: '',
-    },
-]
-
-function tanggalBooking(offset = 0) {
-    const date = new Date()
-    date.setDate(date.getDate() + offset)
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
-function bookingContoh(offset, urutan, waktu) {
-    const tanggal = tanggalBooking(offset)
-    return {
-        id: `BKG-${tanggal.slice(0, 4)}${tanggal.slice(5, 7)}-${String(urutan).padStart(3, '0')}`,
-        waktu: `${tanggal}T${waktu}:00`,
-    }
-}
-
-const BOOKING_TERAKHIR = {
-    'PSN-001': bookingContoh(0, 4, '09:00'),
-    'PSN-002': bookingContoh(0, 3, '10:00'),
-    'PSN-003': bookingContoh(0, 2, '11:00'),
-    'PSN-004': bookingContoh(1, 5, '14:00'),
-}
-
-const DATA_AWAL = [
-    {
-        id: 'RM-202611-004', tanggal: '2026-11-22T10:30:00', pasienId: 'PSN-001',
-        booking: BOOKING_TERAKHIR['PSN-001'],
-        dokter: 'drh. Syaiful Islam Tzar M. Yahya', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)',
-        status: 'Kontrol Ulang', kategori: 'Pemeriksaan Umum', berat: '4.2', suhu: '38.5',
-        keluhan: 'Mochi kesulitan buang air kecil sejak kemarin dan lebih sering ke litter box.',
-        pemeriksaan: 'Kandung kemih teraba penuh, mukosa merah muda, suhu dalam batas normal.',
-        tindakan: 'Pemeriksaan fisik dan palpasi abdomen',
-        items: [{ nama: 'Konsultasi dan pemeriksaan', biaya: 70000 }],
-    },
-    {
-        id: 'RM-202611-003', tanggal: '2026-11-21T14:15:00', pasienId: 'PSN-002',
-        booking: BOOKING_TERAKHIR['PSN-002'],
-        dokter: 'drh. Indra Permana', diagnosis: 'Dermatitis alergi ringan',
-        status: 'Selesai', kategori: 'Pemeriksaan Umum', berat: '3.8', suhu: '38.7',
-        keluhan: 'Sering menggaruk area telinga dan leher.',
-        pemeriksaan: 'Kemerahan ringan pada kulit leher, tidak ditemukan luka terbuka.',
-        tindakan: 'Pemeriksaan kulit dan pemberian obat topikal',
-        items: [{ nama: 'Obat kutu tetes', dosis: 'Satu kali pemakaian', biaya: 75000 }],
-    },
-    {
-        id: 'RM-202611-002', tanggal: '2026-11-20T09:00:00', pasienId: 'PSN-003',
-        booking: BOOKING_TERAKHIR['PSN-003'],
-        dokter: 'drh. Syaiful Islam Tzar M. Yahya', diagnosis: 'Vaksinasi rutin F3',
-        status: 'Selesai', kategori: 'Vaksinasi', berat: '4.6', suhu: '39.1',
-        keluhan: 'Kunjungan vaksinasi rutin. Nafsu makan dan aktivitas baik.',
-        pemeriksaan: 'Kondisi umum baik, suhu dan mukosa normal.',
-        tindakan: 'Pemberian vaksin F3',
-        items: [{ nama: 'Vaksin F3', dosis: 'Dosis sesuai berat badan', biaya: 200000 }],
-    },
-    {
-        id: 'RM-202611-001', tanggal: '2026-11-18T16:45:00', pasienId: 'PSN-004',
-        booking: BOOKING_TERAKHIR['PSN-004'],
-        dokter: 'drh. Indra Permana', diagnosis: 'Pemulihan pasca tindakan sterilisasi',
-        status: 'Rawat Inap', kategori: 'Tindakan / Bedah', berat: '2.1', suhu: '38.4',
-        keluhan: 'Pemantauan pasca tindakan sterilisasi.',
-        pemeriksaan: 'Luka operasi kering, respons baik, perlu observasi lanjutan.',
-        tindakan: 'Perawatan luka dan observasi pasca operasi',
-        items: [{ nama: 'Rawat inap', dosis: 'Observasi 1 malam', biaya: 150000 }],
-    },
-]
 
 const FILTER = [
     { value: 'Semua', label: 'Semua' },
@@ -126,14 +41,15 @@ function formatTanggalRingkas(tanggal) {
 }
 
 function tanggalRekam(record) {
-    return record.tanggalKunjungan
-        ? `${record.tanggalKunjungan}T00:00:00`
-        : record.tanggal
+    return record.tanggal
 }
 
 function RekamMedis() {
     const navigate = useNavigate()
-    const [records, setRecords] = useState(DATA_AWAL)
+    const [records, setRecords] = useState([])
+    const [pasienList, setPasienList] = useState([])
+    const [dokterList, setDokterList] = useState([])
+    const [memuat, setMemuat] = useState(true)
     const [keyword, setKeyword] = useState('')
     const [filterKategori, setFilterKategori] = useState('Semua')
     const [detailPasien, setDetailPasien] = useState(null)
@@ -141,13 +57,32 @@ function RekamMedis() {
     const [modeForm, setModeForm] = useState(false)
     const [formPasienId, setFormPasienId] = useState('')
     const [pesan, setPesan] = useState('')
+    const [errorMuat, setErrorMuat] = useState('')
+
+    useEffect(() => {
+        let aktif = true
+        Promise.all([getRekamMedisList(), getPasienList(), getDokterAktif()])
+            .then(([dataRekam, dataPasien, dataDokter]) => {
+                if (!aktif) return
+                setRecords(dataRekam)
+                setPasienList(dataPasien)
+                setDokterList(dataDokter)
+            })
+            .catch((error) => {
+                if (aktif) setErrorMuat(error.message || 'Data rekam medis belum dapat dimuat.')
+            })
+            .finally(() => {
+                if (aktif) setMemuat(false)
+            })
+        return () => { aktif = false }
+    }, [])
 
     const listTampil = useMemo(() => records.filter((record) => {
-        const pasien = PASIEN.find((item) => item.id === record.pasienId)
         const query = keyword.trim().toLowerCase()
         const cocokKata = !query || [
-            record.id, record.diagnosis, record.dokter, pasien?.id, pasien?.nama, pasien?.pemilik,
-        ].some((value) => value?.toLowerCase().includes(query))
+            record.id, record.diagnosis, record.dokter, record.pasien?.id,
+            record.pasien?.nama, record.pasien?.pemilik,
+        ].some((value) => String(value ?? '').toLowerCase().includes(query))
         return cocokKata && (filterKategori === 'Semua' || record.kategori === filterKategori)
     }), [records, keyword, filterKategori])
 
@@ -160,26 +95,19 @@ function RekamMedis() {
         return {
             total: records.length,
             bulanIni: bulanIni.length,
-            preventif: bulanIni.filter((record) => record.kategori !== 'Pemeriksaan Umum').length,
+            preventif: bulanIni.filter((record) =>
+                ['Vaksinasi', 'Tindakan / Bedah'].includes(record.kategori)
+            ).length,
             observasi: records.filter((record) => record.status === 'Kontrol Ulang' || record.status === 'Rawat Inap').length,
         }
     }, [records])
 
-    function simpanRekamMedis(data, buatTagihan) {
-        const tanggal = new Date()
-        const urutan = String(records.length + 1).padStart(3, '0')
-        const nomor = `RM-${tanggal.getFullYear()}${String(tanggal.getMonth() + 1).padStart(2, '0')}-${urutan}`
-        const record = {
-            ...data,
-            id: nomor,
-            tanggal: `${data.tanggalKunjungan}T00:00:00`,
-            booking: BOOKING_TERAKHIR[data.pasienId],
-            status: 'Selesai',
-        }
+    async function simpanRekamMedis(data, buatTagihan) {
+        const record = await tambahRekamMedis(data)
         setRecords((sebelumnya) => [record, ...sebelumnya])
         setModeForm(false)
         setFormPasienId('')
-        setPesan(`Rekam medis ${nomor} berhasil disimpan`)
+        setPesan(`Rekam medis ${record.id} berhasil disimpan`)
         if (buatTagihan) navigate('/tagihan/baru')
     }
 
@@ -207,12 +135,13 @@ function RekamMedis() {
                     <button onClick={() => setPesan('')} aria-label="Tutup notifikasi"><FiX /></button>
                 </div>
             )}
+            {errorMuat && <div className="rekam-form-error" role="alert">{errorMuat}</div>}
 
             <section className="rekam-summary" aria-label="Ringkasan rekam medis">
                 <SummaryCard icon={<FiClipboard />} label="Total Rekam Medis" value={ringkasan.total} />
                 <SummaryCard icon={<FiCalendar />} label="Pemeriksaan Bulan Ini" value={`${ringkasan.bulanIni} kasus`} />
-                <SummaryCard icon={<FiActivity />} label="Vaksinasi & Steril" value={`${ringkasan.preventif} tindakan`} />
-                <SummaryCard icon={<FiUser />} label="Pasien Observasi" value={`${ringkasan.observasi} pasien`} />
+                <SummaryCard icon={<FiActivity />} label="Vaksinasi & Bedah" value={`${ringkasan.preventif} tindakan`} />
+                <SummaryCard icon={<FiUser />} label="Catatan Kontrol / Rawat Inap" value={`${ringkasan.observasi} rekam medis`} />
             </section>
 
             <section className="rekam-table-card">
@@ -256,19 +185,19 @@ function RekamMedis() {
                             {listTampil.length === 0 ? (
                                 <tr>
                                     <td colSpan="6" className="rekam-empty">
-                                        {records.length === 0 ? 'Belum ada data rekam medis' : 'Tidak ada rekam medis yang cocok'}
+                                        {memuat ? 'Memuat data rekam medis...' : records.length === 0 ? 'Belum ada data rekam medis' : 'Tidak ada rekam medis yang cocok'}
                                     </td>
                                 </tr>
                             ) : listTampil.map((record) => {
-                                const pasien = PASIEN.find((item) => item.id === record.pasienId)
+                                const pasien = pasienList.find((item) => String(item.id) === record.pasienId) || record.pasien
                                 return (
                                     <tr key={record.id}>
                                         <td>
                                             <span className="rekam-code">{record.id}</span>
                                         </td>
                                         <td>
-                                            <span className="rekam-code">{pasien?.id}</span>
-                                            <small>{pasien?.nama} · Pemilik {pasien?.pemilik}</small>
+                                            <span className="rekam-code">{pasien?.patient_no || pasien?.id}</span>
+                                            <small>{pasien?.name || pasien?.nama} · Pemilik {pasien?.owner_name || pasien?.pemilik}</small>
                                         </td>
                                         <td>
                                             <span className={record.booking ? 'rekam-code' : 'rekam-booking-empty'}>
@@ -283,7 +212,7 @@ function RekamMedis() {
                                                 <button
                                                     className="rekam-outline"
                                                     onClick={() => setDetailPasien(pasien)}
-                                                    disabled={!pasien}
+                                                    disabled={!pasien?.id}
                                                 >
                                                     Detail
                                                 </button>
@@ -300,6 +229,8 @@ function RekamMedis() {
             {modeForm && (
                 <FormDrawer
                     initialPatientId={formPasienId}
+                    patients={pasienList}
+                    doctors={dokterList}
                     onClose={() => { setModeForm(false); setFormPasienId('') }}
                     onSave={simpanRekamMedis}
                 />
@@ -307,10 +238,10 @@ function RekamMedis() {
             {detailPasien && (
                 <DetailPasienMedis
                     pasien={detailPasien}
-                    records={records.filter((record) => record.pasienId === detailPasien.id)}
+                    records={records.filter((record) => record.pasienId === String(detailPasien.id))}
                     onClose={() => setDetailPasien(null)}
                     onOpenSesi={setDetailSesi}
-                    onBukaProfilPasien={() => navigate('/pasien', { state: { patientNo: detailPasien.id } })}
+                    onBukaProfilPasien={() => navigate('/pasien', { state: { patientId: detailPasien.id } })}
                 />
             )}
             {detailSesi && (
@@ -371,9 +302,11 @@ function DetailPasienMedis({
     const [tab, setTab] = useState('ringkasan')
     const riwayat = [...records].sort((a, b) => new Date(tanggalRekam(b)) - new Date(tanggalRekam(a)))
     const sesiTerbaru = riwayat[0]
-    const hpWhatsApp = (pasien.telepon || '').replace(/\D/g, '').replace(/^0/, '62')
-    const spesiesIkon = pasien.jenis === 'Kucing' ? '🐈' : pasien.jenis === 'Anjing' ? '🐕' : '🐾'
-    const tanggalKontrol = pasien.kontrolBerikutnya ? formatTanggalRingkas(pasien.kontrolBerikutnya) : 'Belum dijadwalkan'
+    const hpWhatsApp = (pasien.owner_phone || '').replace(/\D/g, '').replace(/^0/, '62')
+    const spesiesIkon = pasien.species === 'Kucing' ? '🐈' : pasien.species === 'Anjing' ? '🐕' : '🐾'
+    const tanggalKontrol = sesiTerbaru?.kontrolBerikutnya
+        ? formatTanggalRingkas(sesiTerbaru.kontrolBerikutnya)
+        : 'Belum dijadwalkan'
 
     return (
         <Drawer
@@ -411,31 +344,31 @@ function DetailPasienMedis({
                                 <span className="rekam-master-avatar" aria-hidden="true">{spesiesIkon}</span>
                                 <div className="rekam-master-identity-text">
                                     <div className="rekam-master-name">
-                                        <h3>{pasien.nama}</h3>
+                                        <h3>{pasien.name || pasien.nama}</h3>
                                     </div>
-                                    <p>{pasien.jenis} · {pasien.ras} · {pasien.sex}</p>
+                                    <p>{pasien.species || pasien.jenis} · {pasien.breed || pasien.ras || 'Ras belum dicatat'} · {pasien.sex || 'Jenis kelamin belum dicatat'}</p>
                                 </div>
                             </div>
                             <div className="rekam-master-actions">
-                                <button type="button" className="rekam-patient-id" onClick={onBukaProfilPasien}>{pasien.id}</button>
-                                {pasien.alergi && (
+                                <button type="button" className="rekam-patient-id" onClick={onBukaProfilPasien}>{pasien.patient_no || pasien.id}</button>
+                                {pasien.allergy && (
                                     <span className="rekam-profile-badge alergi">Alergi</span>
                                 )}
                             </div>
                         </div>
                         <div className="rekam-profile-summary">
                             <div className="rekam-profile-summary-item">
-                                <span>Pemilik</span><strong>{pasien.pemilik}</strong>
+                                <span>Pemilik</span><strong>{pasien.owner_name || pasien.pemilik}</strong>
                             </div>
                             <div className="rekam-profile-summary-item">
                                 <span>WhatsApp</span>
-                                {pasien.telepon
-                                    ? <a href={`https://wa.me/${hpWhatsApp}`} target="_blank" rel="noreferrer">{pasien.telepon}</a>
+                                {pasien.owner_phone
+                                    ? <a href={`https://wa.me/${hpWhatsApp}`} target="_blank" rel="noreferrer">{pasien.owner_phone}</a>
                                     : <strong>Belum dicatat</strong>}
                             </div>
                             <div className="rekam-profile-summary-item">
                                 <span>Vital Terakhir</span>
-                                <strong>{sesiTerbaru?.berat || pasien.berat} kg · {sesiTerbaru?.suhu || pasien.suhu} °C</strong>
+                                <strong>{sesiTerbaru?.berat ?? pasien.weight ?? '-'} kg · {sesiTerbaru?.suhu ?? '-'} °C</strong>
                             </div>
                             <div className="rekam-profile-summary-item">
                                 <span>Kunjungan Terakhir</span>
@@ -443,7 +376,7 @@ function DetailPasienMedis({
                             </div>
                             <div className="rekam-profile-summary-item">
                                 <span>Alergi / Catatan Khusus</span>
-                                <strong>{pasien.alergi || 'Tidak ada catatan alergi'}</strong>
+                                <strong>{pasien.allergy || 'Tidak ada catatan alergi'}</strong>
                             </div>
                             <div className="rekam-profile-summary-item">
                                 <span>Kunjungan & Status Selanjutnya</span>
@@ -487,44 +420,54 @@ function DetailPasienMedis({
     )
 }
 
-function FormDrawer({ initialPatientId = '', onClose, onSave }) {
-    const [pasienId, setPasienId] = useState(initialPatientId)
+function FormDrawer({ initialPatientId = '', patients, doctors, onClose, onSave }) {
+    const [pasienId, setPasienId] = useState(String(initialPatientId))
     const [tanggalKunjungan, setTanggalKunjungan] = useState('')
-    const [dokter, setDokter] = useState('')
+    const [dokterId, setDokterId] = useState('')
     const [berat, setBerat] = useState('')
     const [suhu, setSuhu] = useState('')
     const [keluhan, setKeluhan] = useState('')
     const [pemeriksaan, setPemeriksaan] = useState('')
     const [diagnosis, setDiagnosis] = useState('')
+    const [perawatan, setPerawatan] = useState('')
     const [kategori, setKategori] = useState('')
+    const [status, setStatus] = useState('Selesai')
+    const [kontrolBerikutnya, setKontrolBerikutnya] = useState('')
     const [items, setItems] = useState([{ nama: '', dosis: '', biaya: '' }])
     const [error, setError] = useState('')
-    const pasien = PASIEN.find((item) => item.id === pasienId)
+    const pasien = patients.find((item) => String(item.id) === pasienId)
 
     function ubahItem(index, field, value) {
         setItems((sebelumnya) => sebelumnya.map((item, i) => i === index ? { ...item, [field]: value } : item))
     }
 
-    function simpan(event, buatTagihan = false) {
+    async function simpan(event, buatTagihan = false) {
         event.preventDefault()
-        if (!pasien || !tanggalKunjungan || !dokter || !kategori || !diagnosis.trim()) {
-            setError('Pilih pasien, tanggal kunjungan, dokter, layanan, dan isi diagnosis utama sebelum menyimpan.')
+        setError('')
+        if (!pasien || !tanggalKunjungan || !kategori || !diagnosis.trim() || !perawatan.trim()) {
+            setError('Pilih pasien, tanggal kunjungan, layanan, serta isi diagnosis dan perawatan sebelum menyimpan.')
             return
         }
         const itemValid = items.filter((item) => item.nama.trim())
-        onSave({
-            pasienId,
-            tanggalKunjungan,
-            dokter,
-            berat,
-            suhu,
-            keluhan,
-            pemeriksaan,
-            diagnosis: diagnosis.trim(),
-            kategori,
-            tindakan: itemValid.map((item) => item.nama).join(', ') || '-',
-            items: itemValid.map((item) => ({ ...item, biaya: Number(item.biaya) || 0 })),
-        }, buatTagihan)
+        try {
+            await onSave({
+                pasienId,
+                dokterId,
+                tanggal: tanggalKunjungan,
+                berat,
+                suhu,
+                keluhan,
+                pemeriksaan,
+                diagnosis: diagnosis.trim(),
+                perawatan: perawatan.trim(),
+                kategori,
+                status,
+                kontrolBerikutnya,
+                items: itemValid.map((item) => ({ ...item, biaya: Number(item.biaya) || 0 })),
+            }, buatTagihan)
+        } catch (saveError) {
+            setError(saveError.message || 'Rekam medis belum berhasil disimpan.')
+        }
     }
 
     return (
@@ -543,11 +486,11 @@ function FormDrawer({ initialPatientId = '', onClose, onSave }) {
                                     required
                                 >
                                     <option value="" disabled>Pilih pasien</option>
-                                    {PASIEN.map((item) => (
-                                        <option key={item.id} value={item.id}>{item.nama} · {item.spesies} · {item.pemilik}</option>
+                                    {patients.map((item) => (
+                                        <option key={item.id} value={item.id}>{item.patient_no} · {item.name} · {item.species} · {item.owner_name}</option>
                                     ))}
                                 </select>
-                                {pasien && <small>{pasien.spesies} · Pemilik {pasien.pemilik}</small>}
+                                {pasien && <small>{pasien.species} · Pemilik {pasien.owner_name}</small>}
                             </label>
                             <label className="rekam-field">
                                 Tanggal Kunjungan *
@@ -561,24 +504,22 @@ function FormDrawer({ initialPatientId = '', onClose, onSave }) {
                             </label>
                         </div>
                         <label className="rekam-field">
-                            Pilih Dokter Pemeriksa *
+                            Pilih Dokter Pemeriksa
                             <select
-                                className={dokter ? '' : 'rekam-placeholder'}
-                                value={dokter}
-                                onChange={(event) => setDokter(event.target.value)}
-                                required
+                                className={dokterId ? '' : 'rekam-placeholder'}
+                                value={dokterId}
+                                onChange={(event) => setDokterId(event.target.value)}
                             >
-                                <option value="" disabled>Pilih dokter pemeriksa</option>
-                                <option>drh. Syaiful Islam Tzar M. Yahya</option>
-                                <option>drh. Indra Permana</option>
+                                <option value="">Dokter tidak ditentukan</option>
+                                {doctors.map((dokter) => <option key={dokter.id} value={dokter.id}>{dokter.nama}</option>)}
                             </select>
                         </label>
                         <div className="rekam-form-grid">
                             <label className="rekam-field">Berat Badan (kg)
-                                <input type="number" min="0" step="0.1" value={berat} onChange={(event) => setBerat(event.target.value)} placeholder={pasien?.berat || 'Contoh: 4.2'} />
+                                <input type="number" min="0.01" max="999.99" step="0.01" value={berat} onChange={(event) => setBerat(event.target.value)} placeholder={pasien?.weight || 'Contoh: 4.2'} />
                             </label>
                             <label className="rekam-field">Suhu Tubuh (°C)
-                                <input type="number" min="0" step="0.1" value={suhu} onChange={(event) => setSuhu(event.target.value)} placeholder={pasien?.suhu || 'Contoh: 38.5'} />
+                                <input type="number" min="30" max="45" step="0.1" value={suhu} onChange={(event) => setSuhu(event.target.value)} placeholder="Contoh: 38.5" />
                             </label>
                         </div>
                     </section>
@@ -594,6 +535,9 @@ function FormDrawer({ initialPatientId = '', onClose, onSave }) {
                         <label className="rekam-field">Diagnosis *
                             <input value={diagnosis} onChange={(event) => setDiagnosis(event.target.value)} placeholder="Diagnosis utama" required />
                         </label>
+                        <label className="rekam-field">Perawatan / Rencana Tindakan *
+                            <textarea rows="2" value={perawatan} onChange={(event) => setPerawatan(event.target.value)} placeholder="Ringkasan rencana atau perawatan yang diberikan" required />
+                        </label>
                         <label className="rekam-field">Pilih Layanan *
                             <select
                                 className={kategori ? '' : 'rekam-placeholder'}
@@ -605,6 +549,23 @@ function FormDrawer({ initialPatientId = '', onClose, onSave }) {
                                 {FILTER.slice(1).map((filter) => <option key={filter.value}>{filter.value}</option>)}
                             </select>
                         </label>
+                        <div className="rekam-form-grid">
+                            <label className="rekam-field">Status
+                                <select value={status} onChange={(event) => setStatus(event.target.value)}>
+                                    <option value="Selesai">Selesai</option>
+                                    <option value="Kontrol Ulang">Kontrol Ulang</option>
+                                    <option value="Rawat Inap">Rawat Inap</option>
+                                </select>
+                            </label>
+                            <label className="rekam-field">Kontrol Berikutnya
+                                <LocalizedDateInput
+                                    className="rekam-form-date"
+                                    value={kontrolBerikutnya}
+                                    onChange={setKontrolBerikutnya}
+                                    ariaLabel="Tanggal kontrol berikutnya"
+                                />
+                            </label>
+                        </div>
                         <div className="rekam-items-heading">
                             <h4>Tindakan & Resep Obat</h4>
                             <button
@@ -682,8 +643,9 @@ function DetailDrawer({ record, onClose }) {
                     <SoapSection title="Subjective · Keluhan" content={record.keluhan} />
                     <SoapSection title="Objective · Pemeriksaan Fisik" content={record.pemeriksaan} />
                     <SoapSection title="Assessment · Diagnosis" content={record.diagnosis} />
+                    <SoapSection title="Plan · Perawatan" content={record.perawatan} />
                     <section className="rekam-soap-section">
-                        <h3>Plan · Tindakan & Resep</h3>
+                        <h3>Tindakan & Resep</h3>
                         {record.items?.length ? (
                             <div className="rekam-plan-list">
                                 {record.items.map((item, index) => (
@@ -693,7 +655,7 @@ function DetailDrawer({ record, onClose }) {
                                     </div>
                                 ))}
                             </div>
-                        ) : <p>{record.tindakan || '-'}</p>}
+                        ) : <p>Tidak ada item tindakan atau resep.</p>}
                     </section>
                 </section>
             </div>

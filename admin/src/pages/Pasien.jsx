@@ -6,68 +6,9 @@ import {
 import { MdPets } from 'react-icons/md'
 import { useLocation, useNavigate } from 'react-router-dom'
 import LocalizedDateInput from '../components/LocalizedDateInput'
-import { getPasienList, tambahPasien } from '../services/tagihanService'
+import { getPasienDetail, getPasienList, tambahPasien } from '../services/pasienService'
 import { formatTanggal, noHpValid, normalisasiNoHp } from '../utils/format'
 import './Pasien.css'
-
-const DATA_CONTOH = [
-    {
-        id: 'demo-1', patient_no: 'PSN-001', name: 'Mochi', species: 'Kucing', breed: 'Persia',
-        sex: 'Betina', birth_date: '2024-07-12', weight: 4.2, owner_name: 'Rina', owner_phone: '081234567890',
-        owner_email: 'rina@example.com', owner_address: 'Kemang, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
-        registered_at: '2026-11-02', last_visit: '2026-11-22',
-        medical_history: [
-            { date: '2026-11-22', complaint: 'Sering ke litter box', diagnosis: 'Feline Lower Urinary Tract Disease (FLUTD)', doctor: 'DrH. Syaiful Islam Tzar M. Yahya' },
-            { date: '2026-08-03', complaint: 'Kontrol kesehatan rutin', diagnosis: 'Kondisi umum baik', doctor: 'DrH. Indra Permana' },
-        ],
-        activity_history: [
-            { date: '2026-11-22', type: 'Rekam Medis', description: 'Pemeriksaan FLUTD', status: 'Kontrol Ulang' },
-            { date: '2026-11-22', type: 'Tagihan', description: 'INV-20261122-002', status: 'Menunggu Pembayaran' },
-        ],
-    },
-    {
-        id: 'demo-2', patient_no: 'PSN-002', name: 'Bolu', species: 'Anjing', breed: 'Pomeranian',
-        sex: 'Jantan', birth_date: '2023-08-20', weight: 3.8, owner_name: 'Dewi', owner_phone: '081298765432',
-        owner_email: 'dewi@example.com', owner_address: 'Cilandak, Jakarta Selatan', vaccinated: true, sterilized: false, allergy: 'Alergi ayam',
-        registered_at: '2026-11-06', last_visit: '2026-11-21',
-        medical_history: [
-            { date: '2026-11-21', complaint: 'Sering menggaruk telinga', diagnosis: 'Dermatitis alergi ringan', doctor: 'DrH. Indra Permana' },
-        ],
-        activity_history: [
-            { date: '2026-11-21', type: 'Rekam Medis', description: 'Pemeriksaan kulit', status: 'Selesai' },
-            { date: '2026-10-12', type: 'Booking', description: 'Konsultasi umum', status: 'Selesai' },
-        ],
-    },
-    {
-        id: 'demo-3', patient_no: 'PSN-003', name: 'Oyen', species: 'Kucing', breed: 'Domestik',
-        sex: 'Jantan', birth_date: '2022-02-14', weight: 4.6, owner_name: 'Andi', owner_phone: '081377766655',
-        owner_email: 'andi@example.com', owner_address: 'Pancoran, Jakarta Selatan', vaccinated: true, sterilized: true, allergy: '',
-        registered_at: '2026-11-11', last_visit: '2026-11-20',
-        medical_history: [
-            { date: '2026-11-20', complaint: 'Vaksinasi rutin', diagnosis: 'Vaksinasi F3', doctor: 'DrH. Syaiful Islam Tzar M. Yahya' },
-        ],
-        activity_history: [{ date: '2026-11-20', type: 'Rekam Medis', description: 'Vaksinasi F3', status: 'Selesai' }],
-    },
-    {
-        id: 'demo-4', patient_no: 'PSN-004', name: 'Luna', species: 'Kelinci', breed: 'Holland Lop',
-        sex: 'Betina', birth_date: '2025-03-08', weight: 2.1, owner_name: 'Nadia', owner_phone: '081211122233',
-        owner_email: 'nadia@example.com', owner_address: 'Tebet, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: 'Sensitif terhadap antibiotik tertentu',
-        registered_at: '2026-11-15', last_visit: '2026-11-18',
-        medical_history: [
-            { date: '2026-11-18', complaint: 'Pemantauan pasca tindakan', diagnosis: 'Pemulihan pasca sterilisasi', doctor: 'DrH. Indra Permana' },
-        ],
-        activity_history: [
-            { date: '2026-11-18', type: 'Rekam Medis', description: 'Observasi pasca tindakan', status: 'Rawat Inap' },
-            { date: '2026-11-18', type: 'Tagihan', description: 'INV-20261118-001', status: 'Sudah Dibayar' },
-        ],
-    },
-    {
-        id: 'demo-5', patient_no: 'PSN-005', name: 'Kiki', species: 'Hamster', breed: 'Syrian',
-        sex: 'Jantan', birth_date: '2025-06-01', weight: 0.14, owner_name: 'Rina', owner_phone: '081234567890',
-        owner_email: 'rina@example.com', owner_address: 'Kemang, Jakarta Selatan', vaccinated: false, sterilized: false, allergy: '',
-        registered_at: '2026-10-18', last_visit: null, medical_history: [], activity_history: [],
-    },
-]
 
 const FILTER_SPESIES = ['Semua', 'Kucing', 'Anjing', 'Lainnya']
 const FORM_AWAL = {
@@ -92,15 +33,15 @@ function usiaPasien(tanggalLahir) {
 }
 
 function pemilikKey(pasien) {
-    return pasien.owner_phone || pasien.owner_name?.toLowerCase() || pasien.id
+    return `${pasien.owner_phone || ''}:${pasien.owner_name?.toLowerCase() || ''}`
 }
 
 function formatNamaDokter(nama) {
     return nama?.replace(/^\s*drh\./i, 'drh.')
 }
 
-function kodePasien(pasien, index) {
-    return pasien.patient_no || pasien.patient_code || `PSN-${String(index + 1).padStart(3, '0')}`
+function kodePasien(pasien) {
+    return pasien.patient_no || '-'
 }
 
 function isBulanIni(tanggal) {
@@ -113,30 +54,41 @@ function isBulanIni(tanggal) {
 function Pasien() {
     const location = useLocation()
     const navigate = useNavigate()
-    const patientNo = location.state?.patientNo
-    const [pasienTersimpan, setPasienTersimpan] = useState([])
+    const pasienTujuan = location.state?.patientId ?? location.state?.patientNo
+    const [pasienList, setPasienList] = useState([])
+    const [memuat, setMemuat] = useState(true)
     const [keyword, setKeyword] = useState('')
     const [filterSpesies, setFilterSpesies] = useState('Semua')
-    const [detail, setDetail] = useState(() => DATA_CONTOH.find((item) =>
-        item.id === patientNo || item.patient_no === patientNo || item.patient_code === patientNo
-    ) || null)
+    const [detail, setDetail] = useState(null)
     const [tambahTerbuka, setTambahTerbuka] = useState(false)
     const [pesan, setPesan] = useState('')
-    const pasienList = useMemo(() => [...DATA_CONTOH, ...pasienTersimpan], [pasienTersimpan])
-
-    useEffect(() => {
-        if (patientNo) navigate(location.pathname, { replace: true, state: null })
-    }, [location.pathname, navigate, patientNo])
 
     useEffect(() => {
         let aktif = true
-        getPasienList().then((data) => {
-            if (aktif) setPasienTersimpan(data)
-        }).catch(() => {
-            if (aktif) setPesan('Data pasien dari layanan belum dapat dimuat.')
-        })
+        async function muatPasien() {
+            try {
+                const data = await getPasienList()
+                if (!aktif) return
+                setPasienList(data)
+                if (pasienTujuan) {
+                    const target = data.find((pasien) =>
+                        String(pasien.id) === String(pasienTujuan) || pasien.patient_no === pasienTujuan
+                    )
+                    if (target) {
+                        const detailPasien = await getPasienDetail(target.id)
+                        if (aktif) setDetail(detailPasien)
+                    } else setPesan('Pasien yang diminta tidak ditemukan.')
+                    navigate(location.pathname, { replace: true, state: null })
+                }
+            } catch (error) {
+                if (aktif) setPesan(error.message || 'Data pasien belum dapat dimuat.')
+            } finally {
+                if (aktif) setMemuat(false)
+            }
+        }
+        muatPasien()
         return () => { aktif = false }
-    }, [])
+    }, [location.pathname, navigate, pasienTujuan])
 
     const pemilikUnik = useMemo(() => {
         const pemilik = new Map()
@@ -149,7 +101,7 @@ function Pasien() {
     const pasienTampil = useMemo(() => pasienList.filter((pasien) => {
         const kata = keyword.trim().toLowerCase()
         const sesuaiKata = !kata || [
-            pasien.patient_no, pasien.patient_code, pasien.code, pasien.name,
+            pasien.patient_no, pasien.id?.toString(), pasien.name,
             pasien.owner_name, pasien.owner_phone, pasien.breed,
         ].some((nilai) => nilai?.toLowerCase().includes(kata))
         const sesuaiSpesies = filterSpesies === 'Semua' ||
@@ -160,20 +112,23 @@ function Pasien() {
     const ringkasan = useMemo(() => ({
         total: pasienList.length,
         pemilik: pemilikUnik.length,
-        baru: pasienList.filter((pasien) => isBulanIni(pasien.registered_at || pasien.created_at)).length,
+        baru: pasienList.filter((pasien) => isBulanIni(pasien.registered_at)).length,
         belumSteril: pasienList.filter((pasien) => !pasien.sterilized).length,
     }), [pasienList, pemilikUnik])
 
     async function simpanPasien(data) {
-        const nomorUrut = pasienList.length + 1
-        const baru = await tambahPasien({
-            ...data,
-            patient_no: `PSN-${String(nomorUrut).padStart(3, '0')}`,
-            registered_at: new Date().toISOString(),
-        })
-        setPasienTersimpan((sebelumnya) => [...sebelumnya, baru])
+        const baru = await tambahPasien(data)
+        setPasienList((sebelumnya) => [baru, ...sebelumnya])
         setTambahTerbuka(false)
         setPesan(`Data pasien ${baru.name} berhasil disimpan`)
+    }
+
+    async function bukaDetail(pasien) {
+        try {
+            setDetail(await getPasienDetail(pasien.id))
+        } catch (error) {
+            setPesan(error.message || 'Detail pasien belum dapat dimuat.')
+        }
     }
 
     return (
@@ -203,6 +158,7 @@ function Pasien() {
             </section>
 
             <section className="pasien-directory">
+                {memuat && <p role="status">Memuat data pasien...</p>}
                 <div className="pasien-toolbar">
                     <label className="pasien-search">
                         <FiSearch aria-hidden="true" />
@@ -236,7 +192,7 @@ function Pasien() {
                                 <th>Usia & Berat</th>
                                 <th>Pemilik & Kontak</th>
                                 <th>Status Steril</th>
-                                <th>Kunjungan Terakhir</th>
+                                <th>Jumlah Booking</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
@@ -244,14 +200,13 @@ function Pasien() {
                             {pasienTampil.length === 0 ? (
                                 <tr>
                                     <td colSpan="7" className="pasien-empty">
-                                        {pasienList.length === 0 ? 'Belum ada data pasien. Tambahkan pasien pertama Anda.' : 'Tidak ada pasien yang cocok dengan pencarian.'}
+                                        {memuat ? 'Memuat data pasien...' : pasienList.length === 0 ? 'Belum ada data pasien. Tambahkan pasien pertama Anda.' : 'Tidak ada pasien yang cocok dengan pencarian.'}
                                     </td>
                                 </tr>
                             ) : pasienTampil.map((pasien) => {
-                                const index = pasienList.findIndex((item) => item.id === pasien.id)
                                 return (
                                     <tr key={pasien.id}>
-                                        <td className="pasien-code">{kodePasien(pasien, index)}</td>
+                                        <td className="pasien-code">{kodePasien(pasien)}</td>
                                         <td>
                                             <div className="pasien-pet-line">
                                                 <strong>{pasien.name}</strong>
@@ -274,9 +229,9 @@ function Pasien() {
                                                 {pasien.sterilized ? 'Sudah Steril' : 'Belum Steril'}
                                             </span>
                                         </td>
-                                        <td>{pasien.last_visit ? formatTanggal(pasien.last_visit) : 'Belum ada kunjungan'}</td>
+                                        <td>{pasien.jumlah_booking}</td>
                                         <td>
-                                            <button className="pasien-outline" onClick={() => setDetail(pasien)}>Detail</button>
+                                            <button className="pasien-outline" onClick={() => bukaDetail(pasien)}>Detail</button>
                                         </td>
                                     </tr>
                                 )
@@ -295,7 +250,7 @@ function Pasien() {
             {detail && (
                 <DetailPasien
                     pasien={detail}
-                    kode={kodePasien(detail, pasienList.findIndex((pasien) => pasien.id === detail.id))}
+                    kode={kodePasien(detail)}
                     onClose={() => setDetail(null)}
                 />
             )}
@@ -376,8 +331,8 @@ function TambahPasienDrawer({ onClose, onSave }) {
                 weight: data.weight ? Number(data.weight) : null,
                 allergy: data.allergy.trim(),
             })
-        } catch {
-            setError('Data pasien belum berhasil disimpan. Silakan coba kembali.')
+        } catch (saveError) {
+            setError(saveError.message || 'Data pasien belum berhasil disimpan. Silakan coba kembali.')
             setMenyimpan(false)
         }
     }
@@ -390,10 +345,6 @@ function TambahPasienDrawer({ onClose, onSave }) {
                         <div className="pasien-section-heading">
                             <span className="pasien-section-number">01</span>
                             <div><h3>Data Pemilik</h3><p>Informasi kontak untuk booking dan komunikasi klinik</p></div>
-                        </div>
-                        <div className="pasien-owner-last-visit">
-                            <span>Kunjungan Terakhir</span>
-                            <strong>Belum ada kunjungan</strong>
                         </div>
                         <div className="pasien-form-grid pasien-owner-fields">
                             <label className="pasien-field pasien-owner-name">
@@ -571,7 +522,7 @@ function DetailPasien({ pasien, kode, onClose }) {
 
                 <div className="pasien-tabs" role="tablist" aria-label="Riwayat pasien">
                     <button role="tab" aria-selected={tab === 'medis'} className={tab === 'medis' ? 'aktif' : ''} onClick={() => setTab('medis')}>Riwayat Rekam Medis</button>
-                    <button role="tab" aria-selected={tab === 'aktivitas'} className={tab === 'aktivitas' ? 'aktif' : ''} onClick={() => setTab('aktivitas')}>Riwayat Booking & Tagihan</button>
+                    <button role="tab" aria-selected={tab === 'aktivitas'} className={tab === 'aktivitas' ? 'aktif' : ''} onClick={() => setTab('aktivitas')}>Riwayat Booking</button>
                 </div>
                 {tab === 'medis' ? (
                     <section className="pasien-history-list" role="tabpanel">
@@ -580,16 +531,25 @@ function DetailPasien({ pasien, kode, onClose }) {
                                 <span className="pasien-history-dot" />
                                 <div><time>{formatTanggal(record.date)}</time><strong>{record.diagnosis}</strong><p>{record.complaint}</p><small>{formatNamaDokter(record.doctor)}</small></div>
                             </article>
-                        )) : <p className="pasien-history-empty">Belum ada riwayat rekam medis untuk pasien ini.</p>}
+                        )) : <p className="pasien-history-empty">
+                            {pasien.medical_history_available
+                                ? 'Belum ada riwayat rekam medis untuk pasien ini.'
+                                : 'Riwayat rekam medis tidak tersedia untuk peran akun ini.'}
+                        </p>}
                     </section>
                 ) : (
                     <section className="pasien-history-list" role="tabpanel">
                         {riwayatAktivitas.length ? riwayatAktivitas.map((item, index) => (
                             <article className="pasien-activity-item" key={`${item.date}-${index}`}>
                                 <div><time>{formatTanggal(item.date)}</time><strong>{item.description}</strong><small>{item.type}</small></div>
-                                <span className="pasien-activity-status">{item.status}</span>
+                                <span className="pasien-activity-status">{{
+                                    menunggu: 'Menunggu',
+                                    dikonfirmasi: 'Dikonfirmasi',
+                                    selesai: 'Selesai',
+                                    dibatalkan: 'Dibatalkan',
+                                }[item.status] || item.status}</span>
                             </article>
-                        )) : <p className="pasien-history-empty">Belum ada riwayat booking atau tagihan untuk pasien ini.</p>}
+                        )) : <p className="pasien-history-empty">Belum ada riwayat booking untuk pasien ini.</p>}
                     </section>
                 )}
             </div>
