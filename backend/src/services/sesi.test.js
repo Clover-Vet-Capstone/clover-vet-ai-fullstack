@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nomorDariRoom, hitungKurang, bentukSesi, FIELD_WAJIB } from './sesi.js';
+import { nomorDariRoom, hitungKurang, bentukSesi, sesiKeNamaChatbot, FIELD_WAJIB } from './sesi.js';
 
 test('nomorDariRoom: remoteJid WhatsApp, nomor polos, dan penanda perangkat', () => {
   assert.equal(nomorDariRoom('6281234567890@s.whatsapp.net'), '081234567890');
@@ -62,4 +62,17 @@ test('bentukSesi: data asli dari database tidak diubah', () => {
   const asli = { nama_owner: 'Andi' };
   bentukSesi(baris('6281299990000@s.whatsapp.net', asli));
   assert.deepEqual(asli, { nama_owner: 'Andi' });
+});
+test('sesiKeNamaChatbot: data, field_ditanya, field_kurang, field_berikutnya memakai nama AE', () => {
+  const sesi = bentukSesi({
+    id: 1, room_id: 'room-web-01', status: 'aktif', tahap: 'mengumpulkan_data', tahap_sebelumnya: null,
+    field_ditanya: 'warna_bulu', data: { nama_owner: 'Aisyah', alamat: 'Jl. Melati 5', jenis_kelamin: 'Betina' },
+    diperbarui_pada: null, kedaluwarsa_pada: null,
+  });
+  const ae = sesiKeNamaChatbot(sesi);
+  assert.deepEqual(ae.data, { owner_name: 'Aisyah', owner_address: 'Jl. Melati 5', pet_gender: 'Betina' });
+  assert.equal(ae.field_ditanya, 'pet_color');
+  assert.equal(ae.field_berikutnya, 'owner_phone');
+  assert.ok(ae.field_kurang.includes('pet_color') && !ae.field_kurang.includes('warna_bulu'));
+  assert.equal(sesiKeNamaChatbot(null), null);
 });

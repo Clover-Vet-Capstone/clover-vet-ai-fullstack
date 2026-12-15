@@ -81,6 +81,7 @@ CREATE TABLE harga_layanan (
   aktif            BOOLEAN      NOT NULL DEFAULT TRUE,
   -- Kategori gaji (grooming, cukur, rawat_inap, operasi); diisi seed dari config/kategoriGajiDS.js
   kategori_id      SMALLINT REFERENCES kategori_layanan(id),
+  harga_manual     BOOLEAN      NOT NULL DEFAULT FALSE,  -- TRUE = harga diubah dari dashboard; seed tidak menimpanya
   dibuat_pada      TIMESTAMPTZ  NOT NULL DEFAULT now(),
   diperbarui_pada  TIMESTAMPTZ  NOT NULL DEFAULT now(),
   CONSTRAINT harga_layanan_unik UNIQUE (kategori, nama, spesies)
@@ -433,7 +434,8 @@ INSERT INTO kategori_layanan (kode, nama, sistem) VALUES
   ('grooming',   'Grooming',   TRUE),
   ('cukur',      'Cukur',      TRUE),
   ('rawat_inap', 'Rawat Inap', TRUE),
-  ('operasi',    'Operasi',    TRUE);
+  ('operasi',    'Operasi',    TRUE),
+  ('antar_jemput', 'Antar Jemput', TRUE);
 
 -- Layanan (placeholder). Harga diisi belakangan lewat PATCH /api/layanan/:id;
 -- selama harga kosong, layanan belum bisa dimasukkan ke tagihan.

@@ -116,3 +116,22 @@ test('booking dari sesi: tanggal yang tidak ada di kalender ditolak', () => {
   assert.equal(hasil.ok, false);
   assert.deepEqual(namaField(hasil), ['tanggal_kedatangan']);
 });
+test('nama field chatbot (AE) diterima dan disimpan dengan nama DS', () => {
+  const hasil = validasiDataSesi({ owner_address: ' Jl. Melati 5 ', pet_gender: 'betina', pet_color: 'Putih' });
+  assert.equal(hasil.ok, true);
+  assert.deepEqual(hasil.data, { alamat: 'Jl. Melati 5', jenis_kelamin: 'Betina', warna_bulu: 'Putih' });
+});
+
+test('galat memakai nama yang dikirim pengirim (AE atau DS)', () => {
+  const ae = validasiDataSesi({ pet_gender: 'campur' });
+  assert.deepEqual(namaField(ae), ['pet_gender']);
+  const ds = validasiDataSesi({ jenis_kelamin: 'campur' });
+  assert.deepEqual(namaField(ds), ['jenis_kelamin']);
+});
+
+test('kiriman sesi: field_ditanya boleh memakai nama AE', () => {
+  const hasil = validasiKirimanSesi({ data: { pet_color: 'Hitam' }, field_ditanya: 'owner_address' });
+  assert.equal(hasil.ok, true);
+  assert.equal(hasil.fieldDitanya, 'alamat');
+  assert.deepEqual(hasil.data, { warna_bulu: 'Hitam' });
+});

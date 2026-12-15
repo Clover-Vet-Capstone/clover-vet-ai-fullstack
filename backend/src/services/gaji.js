@@ -10,7 +10,7 @@ async function ambilTagihan({ awal, akhir }) {
   const { rows } = await pool.query(
     `SELECT t.no_tagihan, t.dokter_id, h.nama_hewan AS pasien,
             (SELECT json_agg(json_build_object(
-                      'nama', i.nama_item, 'kategori', i.kategori, 'qty', i.jumlah,
+                      'nama', i.nama_item, 'kategori', i.kategori, 'qty', i.jumlah, 'karyawan_id', i.karyawan_id,
                       'gelombang', i.gelombang, 'subtotal', i.jumlah * i.harga_satuan - i.diskon) ORDER BY i.id)
                FROM tagihan_item i WHERE i.no_tagihan = t.no_tagihan) AS items,
             (SELECT json_agg(json_build_object(
@@ -66,7 +66,7 @@ export async function hitungGajiBulanan(bulan) {
   const periode = periodeAtauGalat(bulan);
   const [karyawan, tagihan, penyesuaian, pengaturan] = await Promise.all([
     pool.query(
-      `SELECT id::int AS id, nama, jabatan, dokter_id, peran_tambahan, fee,
+      `SELECT id::int AS id, nama, jabatan, dokter_id, peran_tambahan, fee, email, tanggal_masuk::text AS tanggal_masuk,
               gaji_pokok::float8 AS gaji_pokok, uang_mesh::float8 AS uang_mesh,
               lembur_per_jam::float8 AS lembur_per_jam
          FROM karyawan

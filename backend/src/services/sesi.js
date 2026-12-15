@@ -1,5 +1,6 @@
 import { pool } from '../db/pool.js';
 import { normalisasiNoHp } from '../utils/normalisasi.js';
+import { petaBalik } from '../validasi/skemaBooking.js';
 
 // Urutan ini sekaligus urutan pertanyaan dan urutan rekap: field yang masih kosong dan paling
 // atas menjadi "field_berikutnya". Nama field mengikuti skema booking (nama DS).
@@ -52,6 +53,21 @@ export function bentukSesi(baris) {
     siap_diselesaikan: kurang.length === 0,
     diperbarui_pada: baris.diperbarui_pada,
     kedaluwarsa_pada: baris.kedaluwarsa_pada,
+  };
+}
+
+// Bentuk untuk chatbot (AE): semua nama field booking memakai nama AE (owner_address, pet_gender, ...).
+// Di dalam backend dan database tetap nama DS; penerjemahan hanya di batas API.
+const keAE = (nama) => (nama == null ? nama : (petaBalik[nama] ?? nama));
+
+export function sesiKeNamaChatbot(sesi) {
+  if (!sesi) return sesi;
+  return {
+    ...sesi,
+    field_ditanya: keAE(sesi.field_ditanya),
+    data: Object.fromEntries(Object.entries(sesi.data ?? {}).map(([k, v]) => [keAE(k), v])),
+    field_kurang: sesi.field_kurang.map(keAE),
+    field_berikutnya: keAE(sesi.field_berikutnya),
   };
 }
 

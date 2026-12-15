@@ -84,7 +84,7 @@ export const skemaBooking = skemaFieldBooking
   });
 
 // ---------- Adaptor untuk chatbot (nama field AE) ----------
-const petaChatbot = {
+export const petaChatbot = {
   owner_name: 'nama_owner', owner_phone: 'no_hp', owner_address: 'alamat',
   pet_name: 'nama_hewan', pet_species: 'jenis_hewan', pet_breed: 'ras_hewan',
   pet_gender: 'jenis_kelamin', pet_color: 'warna_bulu', pet_age: 'umur',
