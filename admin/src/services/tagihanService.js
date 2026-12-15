@@ -242,17 +242,25 @@ export async function getTagihan(id) {
 }
 
 export async function getLayananList() {
-    const [layananRes, barangRes] = await Promise.all([
+    const [layananRes, katalogRes, barangRes] = await Promise.all([
+        apiFetch('/api/layanan?aktif=true'),
         apiFetch('/api/katalog-layanan?aktif=true'),
         apiFetch('/api/barang?aktif=true'),
     ])
 
-    const itemLayanan = (layananRes.data || [])
-        .filter((l) =>
-            l.aktif !== false &&
-            l.bisa_ditagih !== false &&
-            l.harga != null
-        )
+    const itemMenuLayanan = (layananRes.data || [])
+        .filter((l) => l.aktif !== false && l.harga != null)
+        .map((l) => ({
+            id: `M${l.id}`,
+            tipe: 'layanan',
+            layanan_id: Number(l.id),
+            nama: l.nama,
+            kategori: KATEGORI_GAJI[l.kategori_kode] || 'Tindakan',
+            harga: Number(l.harga),
+        }))
+
+    const itemKatalog = (katalogRes.data || [])
+        .filter((l) => l.aktif !== false && l.bisa_ditagih !== false && l.harga != null)
         .map((l) => ({
             id: `L${l.id}`,
             tipe: 'layanan',
@@ -271,7 +279,7 @@ export async function getLayananList() {
         harga: Number(b.harga),
     }))
 
-    return [...itemLayanan, ...itemBarang]
+    return [...itemMenuLayanan, ...itemKatalog, ...itemBarang]
 }
 
 export async function getGroomerList() {
@@ -287,7 +295,6 @@ export async function getDokterList() {
         '/api/karyawan?aktif=true&jabatan=dokter'
     )
 
-    // tagihan.dokter_id = id di tabel dokter, BUKAN id karyawan
     return (respons.data || [])
         .filter((k) => k.dokter_id != null)
         .map((k) => ({ ...k, id: Number(k.dokter_id) }))
@@ -328,7 +335,6 @@ export async function tambahPasien(data) {
 
 export async function createTagihan(data) {
     const body = {
-        // BE minta salah satu: booking_id (tagihan dari halaman Booking) atau hewan_id
         ...(data.booking_id
             ? { booking_id: data.booking_id }
             : { hewan_id: Number(data.patient_id) }),

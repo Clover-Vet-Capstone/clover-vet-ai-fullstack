@@ -15,7 +15,6 @@ const PILIHAN_BAYAR = [
     { value: 'lunas', label: 'Langsung Lunas' },
 ]
 
-// Item kategori ini wajib diisi siapa yang mengerjakan (dasar fee groomer)
 const KATEGORI_GROOMER = ['Grooming', 'Cukur']
 
 function buatItemLayanan(layanan) {
@@ -23,6 +22,7 @@ function buatItemLayanan(layanan) {
         layananId: layanan.id,
         tipe: layanan.tipe,
         harga_layanan_id: layanan.harga_layanan_id,
+        layanan_id: layanan.layanan_id,
         barang_id: layanan.barang_id,
         nama: layanan.nama,
         kategori: layanan.kategori,
@@ -91,7 +91,6 @@ function TagihanForm() {
             .finally(() => setMemuat(false))
     }, [id, modeEdit])
 
-    // Kalau groomer aktifnya cuma satu, langsung terisi otomatis
     const groomerOtomatis = groomerList.length === 1 ? groomerList[0].id : ''
     const total = hitungTotal(items)
     const totalDiskon = hitungTotalDiskon(items)
