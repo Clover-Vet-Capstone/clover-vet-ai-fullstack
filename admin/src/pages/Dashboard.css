@@ -427,3 +427,28 @@
     }
 
 }
+
+.dashboard-analytics-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 8px;
+    background: var(--color-button);
+    color: var(--color-button-text);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+
+.dashboard-analytics-link:hover {
+    opacity: 0.9;
+}
+
+@media (max-width: 600px) {
+    .dashboard-analytics-link {
+        width: 100%;
+        justify-content: center;
+    }
+}
