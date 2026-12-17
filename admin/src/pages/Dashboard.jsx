@@ -20,7 +20,6 @@ const STATUS_BOOKING = {
 const WAKTU_MUAT = Date.now()
 const PERAN_ANALITIK = ['super_admin', 'admin']
 const ANALYTICS_URL = import.meta.env.VITE_ANALYTICS_URL
-    || `${window.location.protocol}//${window.location.hostname}:8501`
 
 function tanggalHariIni(waktu) {
     return new Intl.DateTimeFormat('id-ID', {
@@ -30,7 +29,7 @@ function tanggalHariIni(waktu) {
 
 function Dashboard() {
         const { user } = useAuth()
-    const bisaLihatAnalitik = PERAN_ANALITIK.includes(user?.role)
+    const bisaLihatAnalitik = PERAN_ANALITIK.includes(user?.role) && Boolean(ANALYTICS_URL)
     const [ringkasan, setRingkasan] = useState(null)
     const [kunjungan, setKunjungan] = useState([])
     const [error, setError] = useState('')
