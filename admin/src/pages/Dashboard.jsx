@@ -1,10 +1,12 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-    FiArrowRight, FiCalendar, FiDollarSign,
+    FiArrowRight, FiBarChart2, FiCalendar, FiDollarSign,
     FiHeart,
 } from 'react-icons/fi'
 import { apiFetch } from '../services/apiClient'
+import { useAuth } from '../components/useAuth'
 import { formatRupiah } from '../utils/format'
 import './Dashboard.css'
 
@@ -16,6 +18,8 @@ const STATUS_BOOKING = {
 }
 
 const WAKTU_MUAT = Date.now()
+const PERAN_ANALITIK = ['super_admin', 'admin']
+const ANALYTICS_URL = import.meta.env.VITE_ANALYTICS_URL
 
 function tanggalHariIni(waktu) {
     return new Intl.DateTimeFormat('id-ID', {
@@ -24,6 +28,8 @@ function tanggalHariIni(waktu) {
 }
 
 function Dashboard() {
+        const { user } = useAuth()
+    const bisaLihatAnalitik = PERAN_ANALITIK.includes(user?.role) && Boolean(ANALYTICS_URL)
     const [ringkasan, setRingkasan] = useState(null)
     const [kunjungan, setKunjungan] = useState([])
     const [error, setError] = useState('')
@@ -83,6 +89,13 @@ function Dashboard() {
                     <h1>Dashboard</h1>
                     <p>Ringkasan operasional Clover Vet · {tanggalHariIni(now)}</p>
                 </div>
+                {bisaLihatAnalitik && (
+                    <a href={ANALYTICS_URL} className="dashboard-analytics-link">
+                        <FiBarChart2 aria-hidden="true" />
+                        <span>Business Analytics</span>
+                        <FiArrowRight aria-hidden="true" />
+                    </a>
+                )}
             </header>
 
             {error && <div className="dashboard-error" role="alert">{error}</div>}
