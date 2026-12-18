@@ -17,6 +17,12 @@ const PILIHAN_BAYAR = [
 
 const KATEGORI_GROOMER = ['Grooming', 'Cukur']
 
+// Nama layanan booking yang punya satu item katalog yang jelas. Layanan lain (vaksinasi, steril, dst.)
+// punya banyak item per spesies/ukuran, jadi item tagihannya dipilih manual.
+const NAMA_ITEM_BOOKING = {
+    'Pemeriksaan & Pengobatan': 'Konsultasi dan pemeriksaan dokter',
+}
+
 function buatItemLayanan(layanan) {
     return {
         layananId: layanan.id,
@@ -60,7 +66,7 @@ function TagihanForm() {
     const [error, setError] = useState('')
     const [menyimpan, setMenyimpan] = useState(false)
 
-    const namaLayananBooking = bookingDraft?.service === 'Grooming' ? 'Grooming Basic' : bookingDraft?.service
+    const namaLayananBooking = NAMA_ITEM_BOOKING[bookingDraft?.service] ?? bookingDraft?.service
     const layananBooking = bookingDraft && layananList.find(
         (item) => item.nama.toLowerCase() === namaLayananBooking?.toLowerCase()
     )

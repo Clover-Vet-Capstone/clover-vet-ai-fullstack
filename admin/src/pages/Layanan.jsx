@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FiEdit2, FiPlus, FiSearch, FiTrash2, FiX } from 'react-icons/fi'
 import {
     getSemuaLayanan, getKategoriLayanan, tambahLayanan, ubahLayanan, ubahStatusLayanan, hapusLayanan,
+    getKatalogHarga, ubahHargaKatalog, ubahStatusKatalog,
     JALUR_LAYANAN, MAKS_NAMA, MAKS_KODE, POLA_KODE,
 } from '../services/layananService'
 import { getPenggunaAktif } from '../services/authService'
@@ -9,7 +10,7 @@ import { formatRupiah } from '../utils/format'
 import './Tagihan.css'
 import './Manajemen.css'
 
-const FORM_KOSONG = { kode: '', nama: '', jalur: '', kategori_id: '', harga: '' }
+const FORM_KOSONG = { kode: '', nama: '', jalur: '', kategori_id: '' }
 const LABEL_JALUR = { medis: 'Medis', grooming: 'Grooming' }
 
 function buatKode(nama) {
@@ -44,7 +45,6 @@ function Layanan() {
         total: list.length,
         aktif: list.filter((l) => l.aktif).length,
         nonaktif: list.filter((l) => !l.aktif).length,
-        tanpaHarga: list.filter((l) => l.harga == null).length,
     }), [list])
 
     const listTampil = list.filter((l) => {
@@ -105,7 +105,7 @@ function Layanan() {
             <div className="page-header">
                 <div>
                     <h1>Manajemen Layanan</h1>
-                    <p>Atur layanan klinik beserta kategori, jalur booking, dan harganya</p>
+                    <p>Atur layanan klinik beserta kategori dan jalur booking. Harga diatur di daftar harga di bawah</p>
                 </div>
                 {superAdmin && (
                     <button className="btn-primary btn-icon" onClick={() => setFormData(FORM_KOSONG)}>
@@ -131,7 +131,6 @@ function Layanan() {
                 <div className="ringkasan-card"><span>Total Layanan</span><strong>{ringkasan.total}</strong></div>
                 <div className="ringkasan-card"><span>Aktif</span><strong>{ringkasan.aktif}</strong></div>
                 <div className="ringkasan-card"><span>Nonaktif</span><strong>{ringkasan.nonaktif}</strong></div>
-                <div className="ringkasan-card"><span>Belum Ada Harga</span><strong>{ringkasan.tanpaHarga}</strong></div>
             </div>
 
             <div className="card">
@@ -164,15 +163,14 @@ function Layanan() {
                                 <th>Nama Layanan</th>
                                 <th>Kategori</th>
                                 <th>Jalur</th>
-                                <th className="kanan">Harga</th>
                                 <th>Status</th>
                                 <th></th>
                             </tr>
                         </thead>
                         <tbody>
-                            {loading && <tr><td colSpan="6" className="kosong">Memuat data...</td></tr>}
+                            {loading && <tr><td colSpan="5" className="kosong">Memuat data...</td></tr>}
                             {!loading && listTampil.length === 0 && (
-                                <tr><td colSpan="6" className="kosong">
+                                <tr><td colSpan="5" className="kosong">
                                     {list.length === 0 ? 'Belum ada layanan' : 'Tidak ada layanan yang cocok'}
                                 </td></tr>
                             )}
@@ -185,11 +183,6 @@ function Layanan() {
                                             : <small className="kategori">Tindakan</small>}
                                     </td>
                                     <td>{LABEL_JALUR[l.jalur] ?? <small className="kategori">-</small>}</td>
-                                    <td className="kanan">
-                                        {l.harga == null
-                                            ? <small className="teks-error">Belum diisi</small>
-                                            : formatRupiah(l.harga)}
-                                    </td>
                                     <td>
                                         <label className="switch" title={l.aktif ? 'Nonaktifkan' : 'Aktifkan'}>
                                             <input type="checkbox" checked={l.aktif} disabled={!superAdmin} onChange={() => handleToggle(l)} />
@@ -213,10 +206,12 @@ function Layanan() {
                     </table>
                 </div>
                 <p className="catatan-bawah">
-                    Layanan nonaktif atau yang harganya belum diisi tidak muncul di pilihan item tagihan.
+                    Layanan di sini dipakai untuk booking dan perhitungan gaji. Harga tagihan diambil dari daftar harga di bawah.
                     Layanan yang sudah pernah dipakai di booking atau tagihan tidak bisa dihapus, cukup dinonaktifkan.
                 </p>
             </div>
+
+            <KatalogHarga superAdmin={superAdmin} onSukses={tampilSukses} onError={tampilError} />
 
             {formData && (
                 <FormLayanan
@@ -253,7 +248,6 @@ function FormLayanan({ awal, kategoriList, onClose, onSimpan }) {
         nama: awal.nama || '',
         jalur: awal.jalur || '',
         kategori_id: awal.kategori_id == null ? '' : String(awal.kategori_id),
-        harga: awal.harga == null ? '' : String(awal.harga),
     })
     const [kodeDiubahManual, setKodeDiubahManual] = useState(false)
     const [error, setError] = useState('')
@@ -274,15 +268,11 @@ function FormLayanan({ awal, kategoriList, onClose, onSimpan }) {
         if (!modeEdit && !POLA_KODE.test(data.kode)) {
             return setError('Kode hanya boleh huruf kecil, angka, dan garis bawah (_)')
         }
-        if (data.harga !== '' && (!Number.isInteger(Number(data.harga)) || Number(data.harga) < 0)) {
-            return setError('Harga harus bilangan bulat dan tidak boleh minus')
-        }
 
         const body = {
             nama,
             jalur: data.jalur || null,
             kategori_id: data.kategori_id === '' ? null : Number(data.kategori_id),
-            harga: data.harga === '' ? null : Number(data.harga),
         }
         if (!modeEdit) body.kode = data.kode
 
@@ -336,14 +326,190 @@ function FormLayanan({ awal, kategoriList, onClose, onSimpan }) {
                     </select>
                     <small>Menentukan kapasitas slot booking yang dicek</small>
                 </label>
+
+                {error && <p className="teks-error">{error}</p>}
+
+                <div className="aksi-kanan">
+                    <button type="button" className="btn-outline" onClick={onClose}>Batal</button>
+                    <button type="submit" className="btn-primary btn-kecil" disabled={menyimpan}>
+                        {menyimpan ? 'Menyimpan...' : 'Simpan'}
+                    </button>
+                </div>
+            </form>
+        </div>
+    )
+}
+
+function namaKategori(kode) {
+    return String(kode || '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
+}
+
+function KatalogHarga({ superAdmin, onSukses, onError }) {
+    const [list, setList] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [keyword, setKeyword] = useState('')
+    const [filterKategori, setFilterKategori] = useState('semua')
+    const [editData, setEditData] = useState(null)
+
+    useEffect(() => {
+        getKatalogHarga()
+            .then((hasil) => setList(hasil.data))
+            .catch((err) => onError(err))
+            .finally(() => setLoading(false))
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [])
+
+    const kategoriList = useMemo(() => [...new Set(list.map((l) => l.kategori))].sort(), [list])
+    const perluKonfirmasi = list.filter((l) => l.aktif && l.harga == null).length
+
+    const listTampil = list.filter((l) => {
+        const cocokKata = l.nama.toLowerCase().includes(keyword.toLowerCase())
+        const cocokKategori = filterKategori === 'semua' || l.kategori === filterKategori
+        return cocokKata && cocokKategori
+    })
+
+    async function handleSimpan(id, harga) {
+        const updated = await ubahHargaKatalog(id, harga)
+        setList((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+        onSukses(`Harga "${updated.nama}" diperbarui`)
+        setEditData(null)
+    }
+
+    async function handleToggle(item) {
+        try {
+            const updated = await ubahStatusKatalog(item.id, !item.aktif)
+            setList((prev) => prev.map((l) => (l.id === updated.id ? updated : l)))
+            onSukses(`"${updated.nama}" ${updated.aktif ? 'diaktifkan' : 'dinonaktifkan'}`)
+        } catch (err) {
+            onError(err)
+        }
+    }
+
+    return (
+        <div className="card" style={{ marginTop: 24 }}>
+            <div className="page-header">
+                <div>
+                    <h2 className="card-title">Daftar Harga</h2>
+                    <p>
+                        Sumber harga untuk tagihan dan chatbot, jadi satu perubahan berlaku di keduanya.
+                        {perluKonfirmasi > 0 && ` ${perluKonfirmasi} item belum punya harga dan belum bisa ditagih.`}
+                    </p>
+                </div>
+            </div>
+
+            <div className="toolbar">
+                <div className="search-box">
+                    <FiSearch />
+                    <input
+                        type="text"
+                        placeholder="Cari nama item"
+                        value={keyword}
+                        onChange={(e) => setKeyword(e.target.value)}
+                    />
+                </div>
+                <select
+                    className="select-filter"
+                    value={filterKategori}
+                    onChange={(e) => setFilterKategori(e.target.value)}
+                    aria-label="Filter kategori harga"
+                >
+                    <option value="semua">Semua Kategori</option>
+                    {kategoriList.map((k) => <option key={k} value={k}>{namaKategori(k)}</option>)}
+                </select>
+            </div>
+
+            <div className="table-wrap">
+                <table className="tabel">
+                    <thead>
+                        <tr>
+                            <th>Nama Item</th>
+                            <th>Kategori</th>
+                            <th>Spesies</th>
+                            <th className="kanan">Harga</th>
+                            <th>Status</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {loading && <tr><td colSpan="6" className="kosong">Memuat data...</td></tr>}
+                        {!loading && listTampil.length === 0 && (
+                            <tr><td colSpan="6" className="kosong">
+                                {list.length === 0 ? 'Daftar harga masih kosong. Jalankan npm run seed-harga di backend' : 'Tidak ada item yang cocok'}
+                            </td></tr>
+                        )}
+                        {listTampil.map((l) => (
+                            <tr key={l.id} className={l.aktif ? '' : 'baris-nonaktif'}>
+                                <td className="tebal">{l.nama}</td>
+                                <td><span className="chip-kategori">{namaKategori(l.kategori)}</span></td>
+                                <td>{(l.spesies || []).join(', ')}</td>
+                                <td className="kanan">
+                                    {l.harga == null
+                                        ? <small className="teks-error">Belum diisi</small>
+                                        : <>{formatRupiah(l.harga)}{l.satuan && <small> / {l.satuan.replace(/^per\s+/i, '')}</small>}</>}
+                                </td>
+                                <td>
+                                    <label className="switch" title={l.aktif ? 'Nonaktifkan' : 'Aktifkan'}>
+                                        <input type="checkbox" checked={l.aktif} disabled={!superAdmin} onChange={() => handleToggle(l)} />
+                                        <span className="switch-track"><span className="switch-bulat" /></span>
+                                        <span className="switch-teks">{l.aktif ? 'Aktif' : 'Nonaktif'}</span>
+                                    </label>
+                                </td>
+                                <td className="kanan">
+                                    {superAdmin && (
+                                        <button className="btn-outline" onClick={() => setEditData(l)}>
+                                            <FiEdit2 /> Ubah Harga
+                                        </button>
+                                    )}
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+            <p className="catatan-bawah">
+                Harga baru hanya berlaku untuk tagihan berikutnya, tagihan lama tidak berubah.
+                Mengosongkan harga membuat item belum bisa ditagih. Item nonaktif tidak muncul di pilihan tagihan
+                dan tidak dijawab chatbot. Menjalankan npm run seed-harga akan mengaktifkan kembali semua item yang ada di file JSON.
+            </p>
+
+            {editData && (
+                <FormHargaKatalog awal={editData} onClose={() => setEditData(null)} onSimpan={handleSimpan} />
+            )}
+        </div>
+    )
+}
+
+function FormHargaKatalog({ awal, onClose, onSimpan }) {
+    const [harga, setHarga] = useState(awal.harga == null ? '' : String(awal.harga))
+    const [error, setError] = useState('')
+    const [menyimpan, setMenyimpan] = useState(false)
+
+    async function submit(e) {
+        e.preventDefault()
+        if (harga !== '' && (!Number.isInteger(Number(harga)) || Number(harga) < 0)) {
+            return setError('Harga harus bilangan bulat dan tidak boleh minus')
+        }
+        setMenyimpan(true)
+        try {
+            await onSimpan(awal.id, harga === '' ? null : Number(harga))
+        } catch (err) {
+            setError(err.message)
+            setMenyimpan(false)
+        }
+    }
+
+    return (
+        <div className="modal-overlay" onClick={onClose}>
+            <form className="modal modal-kecil" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+                <div className="modal-header">
+                    <h2>Ubah Harga</h2>
+                    <button type="button" className="btn-tutup" onClick={onClose} aria-label="Tutup"><FiX /></button>
+                </div>
+                <p><strong>{awal.nama}</strong></p>
                 <label className="field">
                     Harga (Rp)
-                    <input type="number" min="0" step="1" value={data.harga} onChange={(e) => ubah('harga', e.target.value)} />
-                    <small>
-                        {modeEdit
-                            ? 'Harga baru hanya berlaku untuk tagihan berikutnya. Kosongkan = belum bisa masuk tagihan'
-                            : 'Boleh dikosongkan dulu, tapi layanan belum bisa masuk tagihan'}
-                    </small>
+                    <input type="number" min="0" step="1" value={harga} onChange={(e) => setHarga(e.target.value)} autoFocus />
+                    <small>Kosongkan = perlu konfirmasi, belum bisa masuk tagihan</small>
                 </label>
 
                 {error && <p className="teks-error">{error}</p>}

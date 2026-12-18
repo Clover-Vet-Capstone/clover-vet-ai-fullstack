@@ -117,3 +117,34 @@ export function hapusLayanan(id) {
 export async function getBarangAktif() {
     return apiFetch('/api/barang?aktif=true')
 }
+
+export async function getKatalogHarga() {
+    // Endpoint hanya menerima aktif=true atau aktif=false, jadi dua-duanya diambil lalu digabung
+    const [aktif, nonaktif] = await Promise.all([
+        apiFetch('/api/katalog-layanan?aktif=true'),
+        apiFetch('/api/katalog-layanan?aktif=false'),
+    ])
+    const data = [...(aktif.data || []), ...(nonaktif.data || [])]
+        .map((item) => ({ ...item, harga: item.harga == null ? null : Number(item.harga) }))
+        .sort((a, b) => a.kategori.localeCompare(b.kategori) || a.nama.localeCompare(b.nama))
+
+    return { total: data.length, data }
+}
+
+export async function ubahHargaKatalog(id, harga) {
+    const item = await apiFetch(`/api/katalog-layanan/${id}`, {
+        method: 'PATCH',
+        body: { harga: harga === '' || harga == null ? null : Number(harga) },
+    })
+
+    return { ...item, harga: item.harga == null ? null : Number(item.harga) }
+}
+
+export async function ubahStatusKatalog(id, aktif) {
+    const item = await apiFetch(`/api/katalog-layanan/${id}`, {
+        method: 'PATCH',
+        body: { aktif },
+    })
+
+    return { ...item, harga: item.harga == null ? null : Number(item.harga) }
+}

@@ -242,22 +242,11 @@ export async function getTagihan(id) {
 }
 
 export async function getLayananList() {
-    const [layananRes, katalogRes, barangRes] = await Promise.all([
-        apiFetch('/api/layanan?aktif=true'),
+    // Harga layanan hanya dari katalog (harga_layanan); tabel layanan dipakai untuk booking dan gaji saja
+    const [katalogRes, barangRes] = await Promise.all([
         apiFetch('/api/katalog-layanan?aktif=true'),
         apiFetch('/api/barang?aktif=true'),
     ])
-
-    const itemMenuLayanan = (layananRes.data || [])
-        .filter((l) => l.aktif !== false && l.harga != null)
-        .map((l) => ({
-            id: `M${l.id}`,
-            tipe: 'layanan',
-            layanan_id: Number(l.id),
-            nama: l.nama,
-            kategori: KATEGORI_GAJI[l.kategori_kode] || 'Tindakan',
-            harga: Number(l.harga),
-        }))
 
     const itemKatalog = (katalogRes.data || [])
         .filter((l) => l.aktif !== false && l.bisa_ditagih !== false && l.harga != null)
@@ -279,7 +268,7 @@ export async function getLayananList() {
         harga: Number(b.harga),
     }))
 
-    return [...itemMenuLayanan, ...itemKatalog, ...itemBarang]
+    return [...itemKatalog, ...itemBarang]
 }
 
 export async function getGroomerList() {
